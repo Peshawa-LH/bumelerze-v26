@@ -132,8 +132,8 @@ async function aggregateOneEvent(
 
   let written = 0;
   let unchanged = 0;
-  // Cells whose every report was withdrawn (migration 0064): a zero version
-  // replaces the old numbers.
+  // Cells whose every report was withdrawn (migration 0064) or is not counted
+  // (migration 0086): a zero version replaces the old numbers.
   for (const emptied of emptiedCellRows(eventId, groups, latestByGeohash)) {
     await insertCellVersion(client, emptied);
     written += 1;

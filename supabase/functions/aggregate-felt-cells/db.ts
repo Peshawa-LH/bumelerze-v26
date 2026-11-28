@@ -33,9 +33,10 @@ export function createServiceRoleClient(): SupabaseClient {
   return createClient(url, serviceRoleKey, { auth: { persistSession: false } });
 }
 
-/** All live `felt_reports` rows associated with one event (`event_id is not
+/** All counted `felt_reports` rows associated with one event (`event_id is not
  * null` is the DB's own invariant for any row this query returns, since we
- * filter on it; withdrawn reports, migration 0064, are left out). Unassociated reports (`event_id is null`) are out of
+ * filter on it; withdrawn reports, migration 0064, and reports a reviewer
+ * chose not to count, migration 0086, are left out). Unassociated reports (`event_id is null`) are out of
  * scope for `felt_cells`, which is keyed on `event_id` — they simply don't
  * contribute until the (separate, not-this-wave) association job attaches
  * them to an event. */
@@ -50,7 +51,9 @@ export async function fetchReportsForEvent(
     .select("report_id, device_id, user_id, event_id, created_at, cartoon_level, lat, lon, geohash_p5")
     .eq("event_id", eventId)
     // Migration 0064: a withdrawn report no longer counts anywhere public.
-    .is("withdrawn_at", null);
+    .is("withdrawn_at", null)
+    // Migration 0086: nor does a report a reviewer chose not to count.
+    .is("excluded_at", null);
   if (error) {
     throw new Error(`fetchReportsForEvent(${eventId}): ${error.message}`);
   }
@@ -111,7 +114,9 @@ export async function fetchDetailsForReports(
 
 /** Distinct event ids that have at least one associated felt report whose
  * `submitted_at` (or, since migration 0064, `withdrawn_at` or `restored_at`)
- * falls within the lookback window — the sweep mode's
+ * falls within the lookback window, not counting reports a reviewer chose
+ * not to count (migration 0086: marking or counting one again queues its
+ * event's rebuild in `felt_cells_refresh` instead) — the sweep mode's
  * candidate list (`index.ts`'s "no `eventId` in the request body" branch).
  * Bounded by `sinceHours` specifically so a sweep stays cheap without a
  * dedicated "needs recompute" tracking table (the project's minimal-ops rule: no
@@ -126,6 +131,7 @@ export async function fetchEventIdsWithRecentReports(
     .from("felt_reports")
     .select("event_id")
     .not("event_id", "is", null)
+    .is("excluded_at", null)
     // New reports, and (migration 0064) reports withdrawn or restored in the
     // window, so their cells are recomputed without (or with) them.
     .or(`submitted_at.gte.${sinceIso},withdrawn_at.gte.${sinceIso},restored_at.gte.${sinceIso}`);

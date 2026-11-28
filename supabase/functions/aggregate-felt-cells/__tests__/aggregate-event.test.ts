@@ -274,6 +274,20 @@ describe("db.ts reads live reports only (migration 0064)", () => {
       "`submitted_at.gte.${sinceIso},withdrawn_at.gte.${sinceIso},restored_at.gte.${sinceIso}`",
     );
   });
+
+  it("leaves reports a reviewer chose not to count out of a cell (migration 0086)", () => {
+    const fetch = source.slice(
+      source.indexOf("export async function fetchReportsForEvent"),
+      source.indexOf("export async function resolveEventIdFromProvider"),
+    );
+    expect(fetch).toContain('.is("withdrawn_at", null)');
+    expect(fetch).toContain('.is("excluded_at", null)');
+  });
+
+  it("does not sweep for a report that is not counted (its event is rebuilt through felt_cells_refresh)", () => {
+    const sweep = source.slice(source.indexOf("export async function fetchEventIdsWithRecentReports"));
+    expect(sweep.slice(0, sweep.indexOf("if (error)"))).toContain('.is("excluded_at", null)');
+  });
 });
 
 describe("isDebounced", () => {
