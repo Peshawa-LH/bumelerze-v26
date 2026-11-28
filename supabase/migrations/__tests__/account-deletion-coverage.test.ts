@@ -281,6 +281,12 @@ const MANIFEST: Record<string, Entry> = {
     handling: "unlink",
     why: "the admin who hid an earthquake; it stays hidden",
   },
+  // Admin > Felt reports (0086): who chose not to count a report; it stays not counted.
+  "felt_reports.excluded_by": {
+    onDelete: "set null",
+    handling: "unlink",
+    why: "the reviewer who chose not to count a felt report; the mark stays without the name",
+  },
   "content_holds.user_id": {
     onDelete: "cascade",
     handling: "cascade",
