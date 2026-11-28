@@ -83,6 +83,10 @@ export interface ContributionRowViewModel {
   /** "Withdraw" can be offered (review note 10.1): not while a send is in
    * flight. */
   canWithdraw: boolean;
+  /** Migration 0086: a reviewer left this report out of the maps and
+   * counts. The status then reads "Not counted" (3.22) and a line under the
+   * report says what that means (3.23); nothing else changes. */
+  notCounted: boolean;
 }
 
 /**
@@ -119,6 +123,7 @@ export function buildContributionRow(
       : null;
 
   const syncStatus = resolveSyncStatus(item);
+  const notCounted = syncStatus === "submitted" && item.notCounted === true;
 
   return {
     reportId: item.tier1.reportId,
@@ -133,9 +138,12 @@ export function buildContributionRow(
     levelLabel,
     damage,
     syncStatus,
-    syncStatusText: t(`myData.syncStatus.${syncStatus}`),
+    syncStatusText: notCounted
+      ? t("myData.syncStatus.notCounted")
+      : t(`myData.syncStatus.${syncStatus}`),
     hasPhoto: item.tier2?.photoUri != null,
     canWithdraw: item.state !== "syncing",
+    notCounted,
   };
 }
 

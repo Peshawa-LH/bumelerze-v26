@@ -15,7 +15,9 @@ interface ContributionRowProps {
 /**
  * One My Data list row (D26 item 7 brief): date, event (if the report
  * is attached to one), felt level with its artwork thumbnail, damage grade
- * with its own thumbnail when window 2 was answered, and sync status.
+ * with its own thumbnail when window 2 was answered, and sync status ("Not
+ * counted" with a line under the report when a reviewer left it out of the
+ * maps and counts, migration 0086).
  * The one action on a past contribution is "Withdraw" (review note 10.1;
  * never "Delete": the server keeps the row, it just stops counting it),
  * shown when the list passes `onWithdraw`. No re-open or edit.
@@ -49,9 +51,13 @@ export function ContributionRow({ row, onWithdraw }: ContributionRowProps) {
           {row.dateText}
         </Text>
         <Text
+          testID={`mydata-status-${row.reportId}`}
           style={{
-            color:
-              row.syncStatus === "submitted" ? colors.status.success : colors.text.tertiary,
+            color: row.notCounted
+              ? colors.text.secondary
+              : row.syncStatus === "submitted"
+                ? colors.status.success
+                : colors.text.tertiary,
             fontSize: typography.labelCaption.fontSize,
             fontFamily: nativeFontFamily(typography.labelCaption, "600"),
             ...READING_START,
@@ -140,6 +146,21 @@ export function ContributionRow({ row, onWithdraw }: ContributionRowProps) {
           }}
         >
           {t("myData.photoAttachedLabel")}
+        </Text>
+      ) : null}
+
+      {row.notCounted ? (
+        <Text
+          testID={`mydata-not-counted-${row.reportId}`}
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+            lineHeight: typography.bodyMeta.lineHeight,
+          }}
+        >
+          {t("myData.notCountedLine")}
         </Text>
       ) : null}
 

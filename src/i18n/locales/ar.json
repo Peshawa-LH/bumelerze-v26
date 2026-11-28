@@ -1744,8 +1744,10 @@
     "photoAttachedLabel": "صورة مرفقة",
     "syncStatus": {
       "submitted": "أُرسل",
-      "on-device": "على هذا الجهاز"
+      "on-device": "على هذا الجهاز",
+      "notCounted": "غير محتسب"
     },
+    "notCountedLine": "استبعد ⁦Bumelerze⁩ هذا البلاغ من الخرائط والأعداد. يبقى في قائمتك.",
     "emptyStateCta": "أرسل تقرير زلزال",
     "account": {
       "create": "إنشاء حساب",

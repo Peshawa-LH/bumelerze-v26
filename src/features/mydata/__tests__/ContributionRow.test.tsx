@@ -16,6 +16,7 @@ const BASE_ROW: ContributionRowViewModel = {
   syncStatusText: "On this device",
   hasPhoto: false,
   canWithdraw: true,
+  notCounted: false,
 };
 
 describe("ContributionRow", () => {
@@ -28,7 +29,7 @@ describe("ContributionRow", () => {
   });
 
   afterEach(async () => {
-    cleanup();
+    await cleanup();
     await i18n.changeLanguage(originalLanguage);
   });
 
@@ -95,8 +96,49 @@ describe("ContributionRow", () => {
     await render(<ContributionRow row={{ ...BASE_ROW, hasPhoto: true }} />);
     expect(screen.getByText("Photo attached")).toBeTruthy();
 
-    cleanup();
+    await cleanup();
     await render(<ContributionRow row={BASE_ROW} />);
     expect(screen.queryByText("Photo attached")).toBeNull();
+  });
+
+  it("shows \"Not counted\" and the line under it for a report a reviewer left out (3.22, 3.23)", async () => {
+    const onWithdraw = jest.fn();
+    const view = await render(
+      <ContributionRow
+        row={{
+          ...BASE_ROW,
+          syncStatus: "submitted",
+          syncStatusText: "Not counted",
+          notCounted: true,
+        }}
+        onWithdraw={onWithdraw}
+      />,
+    );
+    expect(view.getByTestId("mydata-status-report-1")).toHaveTextContent("Not counted");
+    expect(view.getByTestId("mydata-not-counted-report-1")).toHaveTextContent(
+      "Bumelerze left this report out of the maps and counts. It stays in your list.",
+    );
+    // Withdraw is still offered.
+    expect(view.getByTestId("withdraw-report-1")).toBeTruthy();
+  });
+
+  it("has no not-counted line for a counted report", async () => {
+    const view = await render(
+      <ContributionRow row={{ ...BASE_ROW, syncStatus: "submitted", syncStatusText: "Submitted" }} />,
+    );
+    expect(view.queryByTestId("mydata-not-counted-report-1")).toBeNull();
+  });
+
+  it("reads \"Not counted\" in Sorani", async () => {
+    await i18n.changeLanguage("ckb");
+    const view = await render(
+      <ContributionRow
+        row={{ ...BASE_ROW, syncStatus: "submitted", syncStatusText: "x", notCounted: true }}
+      />,
+    );
+    expect(view.getByTestId("mydata-not-counted-report-1")).toHaveTextContent(
+      i18n.t("myData.notCountedLine"),
+    );
+    expect(i18n.t("myData.notCountedLine")).not.toMatch(/[A-Za-z]/);
   });
 });

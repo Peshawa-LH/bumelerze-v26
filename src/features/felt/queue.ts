@@ -105,6 +105,16 @@ export interface FeltTransport {
     reportIds: readonly string[],
     deviceId: string,
   ): Promise<Set<string> | null>;
+  /**
+   * Optional (migration 0086) — which of these sent reports a reviewer left
+   * out of the maps and counts ("Not counted"), for one device id, proven
+   * the same way as `existingReportIds`. `null` when it can't tell
+   * (offline, an older server without the function): nothing changes then.
+   */
+  excludedReportIds?(
+    reportIds: readonly string[],
+    deviceId: string,
+  ): Promise<Set<string> | null>;
   /** Optional (migration 0064): withdraw one sent report, proving ownership
    * by its client-generated id together with the device id. */
   withdrawReport?(reportId: string, deviceId: string): Promise<WithdrawResult>;
@@ -179,6 +189,10 @@ export interface QueueItem {
   withdrawnAt?: number | null;
   /** True when the withdraw reached the server (Undo must ask it too). */
   withdrawnOnServer?: boolean;
+  /** Migration 0086: a reviewer left this sent report out of the maps and
+   * counts. Set AND cleared by `reconcileSubmittedReports` from the server's
+   * answer; missing (never asked, or an older server) reads as counted. */
+  notCounted?: boolean;
 }
 
 const QUEUE_STORAGE_KEY = "bumelerze.felt.queue";
@@ -578,6 +592,7 @@ export async function reconcileSubmittedReports(
     byDevice.set(item.tier1.deviceId, ids);
   }
   const gone = new Set<string>();
+  const notCounted = new Map<string, boolean>();
   for (const [deviceId, ids] of byDevice) {
     for (let start = 0; start < ids.length; start += RECONCILE_BATCH) {
       const batch = ids.slice(start, start + RECONCILE_BATCH);
@@ -590,10 +605,40 @@ export async function reconcileSubmittedReports(
           gone.add(id);
         }
       }
+      // "Not counted" (migration 0086): only from a real answer; offline or
+      // an older server leaves every flag as it is.
+      const excluded = await askExcluded(transport, batch, deviceId);
+      if (excluded) {
+        for (const id of batch) {
+          notCounted.set(id, excluded.has(id));
+        }
+      }
     }
   }
   if (gone.size > 0) {
     useFeltQueueStore.getState()._removeItems(gone);
+  }
+  const { items, _patchItem } = useFeltQueueStore.getState();
+  for (const item of items) {
+    const next = notCounted.get(item.tier1.reportId);
+    if (next !== undefined && Boolean(item.notCounted) !== next) {
+      _patchItem(item.tier1.reportId, { notCounted: next });
+    }
+  }
+}
+
+async function askExcluded(
+  transport: FeltTransport,
+  batch: readonly string[],
+  deviceId: string,
+): Promise<Set<string> | null> {
+  if (typeof transport.excludedReportIds !== "function") {
+    return null;
+  }
+  try {
+    return await transport.excludedReportIds(batch, deviceId);
+  } catch {
+    return null;
   }
 }
 

@@ -1736,8 +1736,10 @@
     "photoAttachedLabel": "Photo attached",
     "syncStatus": {
       "submitted": "Submitted",
-      "on-device": "On this device"
+      "on-device": "On this device",
+      "notCounted": "Not counted"
     },
+    "notCountedLine": "Bumelerze left this report out of the maps and counts. It stays in your list.",
     "emptyStateCta": "Report an earthquake",
     "account": {
       "create": "Create an account",

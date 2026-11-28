@@ -678,6 +678,32 @@ export const SupabaseTransport: FeltTransport = {
     return new Set(data.map((row: unknown) => String(row)));
   },
 
+  /** Which of these reports a reviewer left out of the maps and counts
+   * (migration 0086's `excluded_report_ids`, the twin of
+   * `existing_report_ids`); `null` on any failure, including a server
+   * without the function, so nothing changes on the phone. */
+  async excludedReportIds(
+    reportIds: readonly string[],
+    deviceId: string,
+  ): Promise<Set<string> | null> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return null;
+    }
+    try {
+      const { data, error } = await client.rpc("excluded_report_ids", {
+        p_report_ids: [...reportIds],
+        p_device_id: deviceId,
+      });
+      if (error || !Array.isArray(data)) {
+        return null;
+      }
+      return new Set(data.map((row: unknown) => String(row)));
+    } catch {
+      return null;
+    }
+  },
+
   /** Migration 0064's `withdraw_felt_report`: ownership is the report id
    * together with the device id (and the account, when signed in). */
   async withdrawReport(reportId: string, deviceId: string): Promise<WithdrawResult> {

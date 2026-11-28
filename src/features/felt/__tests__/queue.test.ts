@@ -685,6 +685,126 @@ describe("reconcileSubmittedReports (reports removed on the server)", () => {
   });
 });
 
+describe("reconcileSubmittedReports: \"Not counted\" (migration 0086)", () => {
+  function transportWith(
+    excluded: () => Promise<Set<string> | null>,
+    existing: (ids: readonly string[]) => Set<string> | null = (ids) => new Set(ids),
+  ) {
+    return {
+      submitTier1: jest.fn(async (report: { reportId: string }) => ({
+        outcome: "submitted" as const,
+        serverReportId: report.reportId,
+      })),
+      submitTier2: jest.fn(async () => ({ outcome: "awaiting-backend" as const })),
+      existingReportIds: jest.fn(async (ids: readonly string[]) => existing(ids)),
+      excludedReportIds: jest.fn(async (_ids: readonly string[], _device: string) =>
+        excluded(),
+      ),
+    };
+  }
+
+  async function twoSent(
+    queue: ReturnType<typeof loadQueue>,
+    transport: Parameters<ReturnType<typeof loadQueue>["enqueueTier1Report"]>[1],
+  ) {
+    const a = await queue.enqueueTier1Report(
+      { cartoonLevel: 3, location: SAMPLE_LOCATION, eventId: null },
+      transport,
+    );
+    const b = await queue.enqueueTier1Report(
+      { cartoonLevel: 4, location: SAMPLE_LOCATION, eventId: null },
+      transport,
+    );
+    await waitFor(
+      () =>
+        itemState(queue.useFeltQueueStore, a.reportId) === "submitted" &&
+        itemState(queue.useFeltQueueStore, b.reportId) === "submitted",
+    );
+    return [a.reportId, b.reportId] as const;
+  }
+
+  const flag = (queue: ReturnType<typeof loadQueue>, id: string) =>
+    queue.useFeltQueueStore.getState().items.find((item) => item.tier1.reportId === id)
+      ?.notCounted;
+
+  it("sets the flag from the answer and clears it again when counted again", async () => {
+    const queue = loadQueue();
+    let answer: Set<string> | null = new Set();
+    const transport = transportWith(async () => answer);
+    const [a, b] = await twoSent(queue, transport);
+
+    answer = new Set([a]);
+    await queue.reconcileSubmittedReports(transport);
+    expect(transport.excludedReportIds).toHaveBeenCalledWith(
+      expect.arrayContaining([a, b]),
+      expect.any(String),
+    );
+    expect(flag(queue, a)).toBe(true);
+    expect(flag(queue, b)).toBeFalsy();
+    // Still listed: a not-counted report stays with its sender.
+    expect(queue.useFeltQueueStore.getState().items).toHaveLength(2);
+
+    answer = new Set();
+    await queue.reconcileSubmittedReports(transport);
+    expect(flag(queue, a)).toBe(false);
+  });
+
+  it("changes nothing when the check fails, throws, or the server is older", async () => {
+    const queue = loadQueue();
+    let mode: "set" | "null" | "throw" = "set";
+    const transport = transportWith(async () => {
+      if (mode === "throw") throw new Error("offline");
+      return mode === "null" ? null : new Set([queue.useFeltQueueStore.getState().items[0]!.tier1.reportId]);
+    });
+    const [a] = await twoSent(queue, transport);
+    await queue.reconcileSubmittedReports(transport);
+    expect(flag(queue, a)).toBe(true);
+
+    mode = "null";
+    await queue.reconcileSubmittedReports(transport);
+    expect(flag(queue, a)).toBe(true);
+
+    mode = "throw";
+    await expect(queue.reconcileSubmittedReports(transport)).resolves.toBeUndefined();
+    expect(flag(queue, a)).toBe(true);
+    expect(queue.useFeltQueueStore.getState().items).toHaveLength(2);
+  });
+
+  it("works as before without the method (26.5.2 transports)", async () => {
+    const queue = loadQueue();
+    const { excludedReportIds: _unused, ...old } = transportWith(async () => new Set());
+    const [a] = await twoSent(queue, old);
+    await queue.reconcileSubmittedReports(old);
+    expect(flag(queue, a)).toBeUndefined();
+    expect(queue.useFeltQueueStore.getState().items).toHaveLength(2);
+  });
+
+  it("still forgets a report the server no longer has, and a not-counted one can be withdrawn", async () => {
+    const queue = loadQueue();
+    let existing: string[] = [];
+    let excluded = new Set<string>();
+    const transport = {
+      ...transportWith(
+        async () => excluded,
+        () => new Set(existing),
+      ),
+      withdrawReport: jest.fn(async () => "withdrawn" as const),
+    };
+    const [a, b] = await twoSent(queue, transport);
+    existing = [b];
+    excluded = new Set([b]);
+    await queue.reconcileSubmittedReports(transport);
+    const items = queue.useFeltQueueStore.getState().items;
+    expect(items.map((item) => item.tier1.reportId)).toEqual([b]);
+    expect(flag(queue, b)).toBe(true);
+    expect(a).not.toBe(b);
+
+    await expect(queue.withdrawReport(b, transport)).resolves.toBe("withdrawn");
+    expect(transport.withdrawReport).toHaveBeenCalledWith(b, expect.any(String));
+    expect(queue.isWithdrawn(queue.useFeltQueueStore.getState().items[0]!)).toBe(true);
+  });
+});
+
 describe("details added before the first part reached the server (review note 3.1)", () => {
   const REGISTRATION = {
     provider: "usgs" as const,

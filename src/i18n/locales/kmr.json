@@ -1736,8 +1736,10 @@
     "photoAttachedLabel": "Wêne hate zêdekirin",
     "syncStatus": {
       "submitted": "Hate şandin",
-      "on-device": "Li ser vê cîhazê"
+      "on-device": "Li ser vê cîhazê",
+      "notCounted": "Nayê hejmartin"
     },
+    "notCountedLine": "Bumelerze ev rapor ji nexşe û hejmaran derxist. Ew di lîsteya te de dimîne.",
     "emptyStateCta": "Erdhejê rapor bike",
     "account": {
       "create": "Hesabekî çêke",

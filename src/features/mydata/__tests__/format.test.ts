@@ -194,6 +194,36 @@ describe("buildContributionRow", () => {
 
     expect(row.levelLabel.startsWith("٤")).toBe(true);
   });
+
+  it('says "Not counted" instead of "Submitted" for a sent report a reviewer left out (3.22)', () => {
+    const t = i18n.t.bind(i18n);
+    const counted = buildContributionRow(makeQueueItem({ state: "submitted" }), "en", t);
+    expect(counted.notCounted).toBe(false);
+    expect(counted.syncStatusText).toBe("Submitted");
+
+    const left = buildContributionRow(
+      makeQueueItem({ state: "submitted", notCounted: true }),
+      "en",
+      t,
+    );
+    expect(left.notCounted).toBe(true);
+    expect(left.syncStatus).toBe("submitted");
+    expect(left.syncStatusText).toBe("Not counted");
+    expect(left.canWithdraw).toBe(true);
+
+    // Only a sent report can be not counted; an item saved before the flag
+    // existed reads as counted.
+    expect(
+      buildContributionRow(makeQueueItem({ notCounted: true }), "en", t).notCounted,
+    ).toBe(false);
+    expect(
+      buildContributionRow(
+        makeQueueItem({ state: "submitted", notCounted: false }),
+        "en",
+        t,
+      ).syncStatusText,
+    ).toBe("Submitted");
+  });
 });
 
 describe("formatMonthYear (Member since)", () => {
