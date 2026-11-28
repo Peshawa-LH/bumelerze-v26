@@ -70,6 +70,9 @@ export const PERMISSIONS = [
   // Migration 0085: Admin > Hidden earthquakes, hide an earthquake for
   // everyone and show it again (the private admin rank only).
   "events.hide",
+  // Migration 0086: Admin > Felt reports, leave a bad felt report out of the
+  // maps and counts and count it again (admin, official, moderator).
+  "felt.review",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

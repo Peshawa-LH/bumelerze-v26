@@ -2684,7 +2684,9 @@
         "home_pin": "Showed an earthquake on Home",
         "home_unpin": "Removed an earthquake from Home",
         "event_hide": "Hid an earthquake",
-        "event_unhide": "Showed an earthquake again"
+        "event_unhide": "Showed an earthquake again",
+        "felt_report_exclude": "Stopped counting a felt report",
+        "felt_report_include": "Counted a felt report again"
       },
       "undo": "Undo"
     },
@@ -3116,7 +3118,18 @@
       "hiddenEventsCount": "{{number}} hidden",
       "hiddenEventsCount_one": "{{number}} hidden",
       "hiddenEventsCount_other": "{{number}} hidden",
-      "hiddenEventsNone": "Nothing hidden"
+      "hiddenEventsNone": "Nothing hidden",
+      "feltReports": "Felt reports",
+      "feltReportsTotal": "{{number}} in 30 days",
+      "feltReportsTotal_one": "{{number}} in 30 days",
+      "feltReportsTotal_other": "{{number}} in 30 days",
+      "feltReportsWarned": "{{number}} with a warning",
+      "feltReportsWarned_one": "{{number}} with a warning",
+      "feltReportsWarned_other": "{{number}} with a warning",
+      "feltReportsExcluded": "{{number}} not counted",
+      "feltReportsExcluded_one": "{{number}} not counted",
+      "feltReportsExcluded_other": "{{number}} not counted",
+      "feltReportsNone": "No reports in 30 days"
     },
     "moderation": {
       "hint": "Everything waiting for a decision. Felt photos and limited accounts open from the top."
@@ -3300,6 +3313,54 @@
         "keptRequired": "Choose the card that stays.",
         "noteRequired": "Write a short note.",
         "isKeptCard": "Another hidden earthquake points to this card. Show that one again first."
+      }
+    },
+    "feltReports": {
+      "hint": "Felt reports from the last 30 days. A report you choose not to count leaves the felt maps and the counts for everyone within about 5 minutes. Nothing is deleted. No names and no exact locations are shown here.",
+      "filters": {
+        "all": "All",
+        "warned": "With a warning",
+        "excluded": "Not counted"
+      },
+      "oneEvent": "One earthquake only",
+      "allEvents": "All earthquakes",
+      "empty": {
+        "all": "No felt reports in the last 30 days.",
+        "warned": "No reports with a warning.",
+        "excluded": "Every report is counted."
+      },
+      "near": "Near {{town}}",
+      "distance": "{{number}} km from the earthquake",
+      "phone": "Phone {{code}}",
+      "marks": {
+        "photo": "Photo",
+        "comment": "Comment"
+      },
+      "warnings": {
+        "far": "Far from the earthquake",
+        "repeat": "Several from one phone"
+      },
+      "notCounted": "Not counted · {{reason}}",
+      "exclude": "Don’t count",
+      "showMore": "Show more",
+      "sheetTitle": "Don’t count this report?",
+      "why": "Why",
+      "reasons": {
+        "joke_spam": "Joke or spam",
+        "wrong_place": "Wrong place",
+        "wrong_event": "Wrong earthquake",
+        "test": "Test",
+        "other": "Other"
+      },
+      "sheetNote": "The sender sees \"Not counted\" in My reports and gets no notification. The comment and photo are hidden with it.",
+      "possibleHint": "This report is part of a possible earthquake. To remove the earthquake itself, use Hidden earthquakes.",
+      "excludedDone": "Not counted. Maps and counts update within about 5 minutes.",
+      "include": "Count again",
+      "includeTitle": "Count this report again?",
+      "includedDone": "Counted again",
+      "errors": {
+        "changed": "This report was already changed. The list is up to date now.",
+        "withdrawn": "The sender withdrew this report. There is nothing left to do."
       }
     }
   },

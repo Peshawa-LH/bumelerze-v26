@@ -58,6 +58,10 @@ const FORM_HOSTS: Record<string, string[]> = {
   // note in the hide sheet.
   "src/features/admin/hidden-events/HiddenEventsContent.tsx": [TOOL_PAGE],
   "src/features/admin/hidden-events/HideSheet.tsx": [SHEET],
+  // Admin > Felt reports (migration 0086): the earthquake search on the
+  // page, the note in the "Don't count" sheet.
+  "src/features/admin/felt-reports/FeltReportsContent.tsx": [TOOL_PAGE],
+  "src/features/admin/felt-reports/ExcludeSheet.tsx": [SHEET],
   "src/features/admin/hubs/HubsContent.tsx": [TOOL_PAGE],
   "src/features/admin/inbox/components/FeedbackDetailContent.tsx": [
     "src/features/admin/inbox/components/FeedbackDetailContent.tsx",

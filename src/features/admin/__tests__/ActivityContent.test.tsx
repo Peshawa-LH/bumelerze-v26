@@ -498,6 +498,39 @@ describe("Admin > Activity: personal admin accounts (migration 0060)", () => {
       "Rejected a felt photo",
     );
   });
+
+  it("words the felt-report review actions and their reason (migration 0086, 3.24)", async () => {
+    await renderWithProviders(
+      <>
+        <ActivityRow
+          entry={entry(1, {
+            action: "felt_report_exclude",
+            targetType: "felt_report",
+            targetUserId: null,
+            targetSummary: null,
+            reason: "wrong_place",
+          })}
+        />
+        <ActivityRow
+          entry={entry(2, {
+            action: "felt_report_include",
+            targetType: "felt_report",
+            targetUserId: null,
+            targetSummary: null,
+            reason: "joke_spam",
+          })}
+        />
+      </>,
+    );
+    expect(screen.getByTestId("activity-action-l1")).toHaveTextContent(
+      "Stopped counting a felt report",
+    );
+    expect(screen.getByText("Wrong place")).toBeTruthy();
+    expect(screen.getByTestId("activity-action-l2")).toHaveTextContent(
+      "Counted a felt report again",
+    );
+    expect(screen.getByText("Joke or spam")).toBeTruthy();
+  });
 });
 
 describe("Admin > Activity: Undo (migration 0053)", () => {

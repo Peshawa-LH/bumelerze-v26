@@ -118,6 +118,11 @@ function reasonText(entry: ActivityEntry, t: TFunction): string | null {
   if (entry.action === "feedback_status") {
     return t(`admin.feedback.status.${reason}`, { defaultValue: reason });
   }
+  // Migration 0086: the reasons of the felt-report review sheet (3.15);
+  // "Count again" logs the reason the report had.
+  if (entry.action === "felt_report_exclude" || entry.action === "felt_report_include") {
+    return t(`admin.feltReports.reasons.${reason}`, { defaultValue: reason });
+  }
   if (entry.action === "role_grant" || entry.action === "role_revoke") {
     return t(`eventHub.roles.${reason}`, { defaultValue: reason });
   }

@@ -153,6 +153,9 @@ export const ACTIVITY_ACTIONS = [
   // Migration 0085: Admin > Hidden earthquakes (admin).
   { action: "event_hide", content: false },
   { action: "event_unhide", content: false },
+  // Migration 0086: Admin > Felt reports (admin, official, moderator).
+  { action: "felt_report_exclude", content: false },
+  { action: "felt_report_include", content: false },
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number]["action"];
 
@@ -184,6 +187,7 @@ export const ACTIVITY_FILTER_ACTIONS: readonly ActivityAction[] = [
   "home_notice_post",
   "home_pin",
   "event_hide",
+  "felt_report_exclude",
 ];
 
 /** One row of `admin_activity()` (migration 0052). */

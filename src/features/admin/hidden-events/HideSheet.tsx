@@ -63,8 +63,8 @@ export function impactLine(t: TFunction, language: string, impact: HideImpact): 
 }
 
 /** One choice of a vertical radio list: a full-width row at least 48 px
- * tall, its hint under the label. */
-function RadioRow({
+ * tall, its hint under the label. Also the felt-report review sheet's. */
+export function RadioRow({
   label,
   hint,
   selected,
@@ -121,7 +121,7 @@ function RadioRow({
   );
 }
 
-function Group({
+export function Group({
   label,
   testID,
   children,

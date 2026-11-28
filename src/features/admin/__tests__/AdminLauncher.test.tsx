@@ -351,3 +351,75 @@ describe("Admin launcher: Hidden earthquakes (B2.6 stage 2, migration 0085)", ()
     );
   });
 });
+
+describe("Admin launcher: Felt reports tile (migration 0086)", () => {
+  beforeEach(async () => {
+    mockPush.mockClear();
+    if (i18n.language !== "en") {
+      await i18n.changeLanguage("en");
+    }
+  });
+  afterEach(cleanup);
+
+  const MODERATOR: Permission[] = ["comments.moderate", "photos.moderate", "felt.review"];
+
+  it("shows for felt.review (a moderator too) and opens its own page (3.1)", async () => {
+    await render(
+      MODERATOR,
+      counts({ feltReports: { total: 0, warned: 0, excluded: 0 } }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("admin-tile-felt-reports")).toHaveTextContent(
+        /Felt reportsNo reports in 30 days$/,
+      ),
+    );
+    fireEvent.press(screen.getByTestId("admin-tile-felt-reports"));
+    expect(mockPush).toHaveBeenCalledWith("/admin/felt-reports");
+  });
+
+  it("joins the parts with ' · ', each only when above 0 (3.2)", async () => {
+    await render(
+      ["felt.review"],
+      counts({ feltReports: { total: 120, warned: 4, excluded: 2 } }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("admin-tile-felt-reports")).toHaveTextContent(
+        /Felt reports120 in 30 days · 4 with a warning · 2 not counted$/,
+      ),
+    );
+    await cleanup();
+    await render(
+      ["felt.review"],
+      counts({ feltReports: { total: 9, warned: 0, excluded: 1 } }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("admin-tile-felt-reports")).toHaveTextContent(
+        /Felt reports9 in 30 days · 1 not counted$/,
+      ),
+    );
+  });
+
+  it("shows no number while the server cannot count yet (before 0086)", async () => {
+    await render(["felt.review"], counts());
+    expect(await screen.findByTestId("admin-tile-felt-reports")).toHaveTextContent(
+      /Felt reports$/,
+    );
+  });
+
+  it("is not there without felt.review", async () => {
+    await render([...ADMIN, "home.manage", "events.hide"]);
+    await screen.findByTestId("admin-tiles");
+    expect(screen.queryByTestId("admin-tile-felt-reports")).toBeNull();
+  });
+
+  it("counts in Eastern Arabic-Indic digits in Sorani", async () => {
+    await i18n.changeLanguage("ckb");
+    await render(
+      ["felt.review"],
+      counts({ feltReports: { total: 12, warned: 3, excluded: 0 } }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("admin-tile-felt-reports")).toHaveTextContent(/١٢.*·.*٣/),
+    );
+  });
+});

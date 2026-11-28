@@ -30,7 +30,7 @@ interface Tile {
  * every tool opens its own page. Each tile shows only for the permission its
  * tool needs (`people.view`, `comments.moderate`, `filter.manage`,
  * `alerts.test`, `stats.read`, `hubs.open`, `home.manage`, `events.hide`,
- * `feedback.manage`, `audit.read`),
+ * `felt.review`, `feedback.manage`, `audit.read`),
  * and everything is hidden for people without any, so a stray link shows
  * nothing. Felt photos and limited accounts live inside the Moderation queue;
  * badges are given from People > person. Above the tiles, the statistics ranks
@@ -192,6 +192,42 @@ export function AdminContent({
               })
             : t("admin.tools.hiddenEventsNone"),
       href: "/admin/hidden-earthquakes",
+    });
+  }
+  if (access.has("felt.review")) {
+    // Migration 0086: felt reports of the last 30 days (wording 3.1, 3.2),
+    // joined with " · " like the Home screen tile; a part only when > 0.
+    const felt = counts?.feltReports ?? null;
+    const parts = felt
+      ? [
+          t("admin.tools.feltReportsTotal", { count: felt.total, number: n(felt.total) }),
+          felt.warned > 0
+            ? t("admin.tools.feltReportsWarned", {
+                count: felt.warned,
+                number: n(felt.warned),
+              })
+            : null,
+          felt.excluded > 0
+            ? t("admin.tools.feltReportsExcluded", {
+                count: felt.excluded,
+                number: n(felt.excluded),
+              })
+            : null,
+        ].filter((part): part is string => part !== null)
+      : null;
+    tiles.push({
+      key: "felt-reports",
+      icon: "pulse-outline",
+      title: t("admin.tools.feltReports"),
+      status:
+        felt === null
+          ? null
+          : felt.total === 0
+            ? t("admin.tools.feltReportsNone")
+            : (parts ?? []).join(" · "),
+      // The warned ones are the to-do list.
+      dot: felt !== null && felt.warned > 0 ? "attention" : null,
+      href: "/admin/felt-reports",
     });
   }
   if (access.canManageFeedback) {

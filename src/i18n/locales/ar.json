@@ -2696,7 +2696,9 @@
         "home_pin": "عرض زلزالًا على الشاشة الرئيسية",
         "home_unpin": "أزال زلزالًا من الشاشة الرئيسية",
         "event_hide": "أخفى زلزالًا",
-        "event_unhide": "أظهر زلزالًا مجددًا"
+        "event_unhide": "أظهر زلزالًا مجددًا",
+        "felt_report_exclude": "أوقف احتساب بلاغ شعور",
+        "felt_report_include": "أعاد احتساب بلاغ شعور"
       },
       "undo": "تراجع"
     },
@@ -3136,7 +3138,30 @@
       "hiddenEventsCount_few": "عدد الزلازل المخفية: {{number}}",
       "hiddenEventsCount_many": "عدد الزلازل المخفية: {{number}}",
       "hiddenEventsCount_other": "عدد الزلازل المخفية: {{number}}",
-      "hiddenEventsNone": "لا شيء مخفي"
+      "hiddenEventsNone": "لا شيء مخفي",
+      "feltReports": "بلاغات الشعور",
+      "feltReportsTotal": "عدد البلاغات خلال ٣٠ يومًا: {{number}}",
+      "feltReportsTotal_zero": "عدد البلاغات خلال ٣٠ يومًا: {{number}}",
+      "feltReportsTotal_one": "بلاغ واحد خلال ٣٠ يومًا",
+      "feltReportsTotal_two": "بلاغان خلال ٣٠ يومًا",
+      "feltReportsTotal_few": "عدد البلاغات خلال ٣٠ يومًا: {{number}}",
+      "feltReportsTotal_many": "عدد البلاغات خلال ٣٠ يومًا: {{number}}",
+      "feltReportsTotal_other": "عدد البلاغات خلال ٣٠ يومًا: {{number}}",
+      "feltReportsWarned": "عليها تحذير: {{number}}",
+      "feltReportsWarned_zero": "عليها تحذير: {{number}}",
+      "feltReportsWarned_one": "بلاغ واحد عليه تحذير",
+      "feltReportsWarned_two": "بلاغان عليهما تحذير",
+      "feltReportsWarned_few": "عليها تحذير: {{number}}",
+      "feltReportsWarned_many": "عليها تحذير: {{number}}",
+      "feltReportsWarned_other": "عليها تحذير: {{number}}",
+      "feltReportsExcluded": "غير محتسبة: {{number}}",
+      "feltReportsExcluded_zero": "غير محتسبة: {{number}}",
+      "feltReportsExcluded_one": "بلاغ واحد غير محتسب",
+      "feltReportsExcluded_two": "بلاغان غير محتسبين",
+      "feltReportsExcluded_few": "غير محتسبة: {{number}}",
+      "feltReportsExcluded_many": "غير محتسبة: {{number}}",
+      "feltReportsExcluded_other": "غير محتسبة: {{number}}",
+      "feltReportsNone": "لا بلاغات خلال ٣٠ يومًا"
     },
     "moderation": {
       "hint": "كل ما ينتظر قرارًا. صور الشعور بالهزة والحسابات المقيّدة تُفتح من الأعلى."
@@ -3328,6 +3353,54 @@
         "keptRequired": "اختر البطاقة التي تبقى.",
         "noteRequired": "اكتب ملاحظة قصيرة.",
         "isKeptCard": "زلزال مخفي آخر يشير إلى هذه البطاقة. أظهره مجددًا أولًا."
+      }
+    },
+    "feltReports": {
+      "hint": "بلاغات الشعور خلال آخر ٣٠ يومًا. البلاغ الذي تختار عدم احتسابه يخرج من خرائط الشعور والأعداد لدى الجميع خلال نحو ٥ دقائق. لا يُحذف شيء. لا تُعرض هنا أسماء ولا مواقع دقيقة.",
+      "filters": {
+        "all": "الكل",
+        "warned": "عليها تحذير",
+        "excluded": "غير محتسبة"
+      },
+      "oneEvent": "زلزال واحد فقط",
+      "allEvents": "كل الزلازل",
+      "empty": {
+        "all": "لا بلاغات شعور خلال آخر ٣٠ يومًا.",
+        "warned": "لا بلاغات عليها تحذير.",
+        "excluded": "كل البلاغات محتسبة."
+      },
+      "near": "قرب {{town}}",
+      "distance": "على بعد {{number}} كم من الزلزال",
+      "phone": "الهاتف {{code}}",
+      "marks": {
+        "photo": "صورة",
+        "comment": "تعليق"
+      },
+      "warnings": {
+        "far": "بعيد عن الزلزال",
+        "repeat": "عدة بلاغات من هاتف واحد"
+      },
+      "notCounted": "غير محتسب · {{reason}}",
+      "exclude": "لا تحتسبه",
+      "showMore": "عرض المزيد",
+      "sheetTitle": "هل تريد عدم احتساب هذا البلاغ؟",
+      "why": "السبب",
+      "reasons": {
+        "joke_spam": "مزاح أو رسائل مزعجة",
+        "wrong_place": "مكان خاطئ",
+        "wrong_event": "زلزال خاطئ",
+        "test": "اختبار",
+        "other": "سبب آخر"
+      },
+      "sheetNote": "يرى المُرسِل «غير محتسب» في «تقاريري» ولا يصله أي إشعار. يُخفى التعليق والصورة معه.",
+      "possibleHint": "هذا البلاغ جزء من اهتزاز غير مؤكد. لإزالة الزلزال نفسه استخدم «الزلازل المخفية».",
+      "excludedDone": "لم يُحتسب. تتحدّث الخرائط والأعداد خلال نحو ٥ دقائق.",
+      "include": "احتسبه مجددًا",
+      "includeTitle": "هل تريد احتساب هذا البلاغ مجددًا؟",
+      "includedDone": "احتُسب مجددًا",
+      "errors": {
+        "changed": "تغيّر هذا البلاغ من قبل. القائمة محدّثة الآن.",
+        "withdrawn": "سحب المُرسِل هذا البلاغ. لم يبقَ ما يُفعل."
       }
     }
   },

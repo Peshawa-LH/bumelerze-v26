@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { parseFeltReportCounts, type FeltReportCounts } from "../felt-reports/transport";
 import { call } from "../transport";
 
 /** The status line of each launcher tile (`admin_tool_counts()`, migration
@@ -15,6 +16,8 @@ export interface ToolCounts {
   feedbackNew: number | null;
   /** Earthquakes hidden for everyone now (migration 0085). */
   hiddenEvents: number | null;
+  /** Felt reports of the last 30 days (migration 0086, `felt.review`). */
+  feltReports: FeltReportCounts | null;
 }
 
 export const EMPTY_TOOL_COUNTS: ToolCounts = {
@@ -26,6 +29,7 @@ export const EMPTY_TOOL_COUNTS: ToolCounts = {
   hubsOpen: null,
   feedbackNew: null,
   hiddenEvents: null,
+  feltReports: null,
 };
 
 const count = z.coerce.number().int().nonnegative().nullable().optional().catch(null);
@@ -38,6 +42,7 @@ const schema = z.object({
   hubs_open: count,
   feedback_new: count,
   hidden_events: count,
+  felt_reports: z.unknown().optional(),
 });
 
 export function parseToolCounts(data: unknown): ToolCounts {
@@ -55,6 +60,7 @@ export function parseToolCounts(data: unknown): ToolCounts {
     hubsOpen: d.hubs_open ?? null,
     feedbackNew: d.feedback_new ?? null,
     hiddenEvents: d.hidden_events ?? null,
+    feltReports: parseFeltReportCounts(d.felt_reports),
   };
 }
 

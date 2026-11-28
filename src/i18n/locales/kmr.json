@@ -2684,7 +2684,9 @@
         "home_pin": "Erdhejek li Destpêkê nîşan da",
         "home_unpin": "Erdhejek ji Destpêkê rakir",
         "event_hide": "Erdhejek veşart",
-        "event_unhide": "Erdhejek dîsa nîşan da"
+        "event_unhide": "Erdhejek dîsa nîşan da",
+        "felt_report_exclude": "Hejmartina raporeke hestpêkirinê rawestand",
+        "felt_report_include": "Raporeke hestpêkirinê dîsa hejmart"
       },
       "undo": "Vegerîne"
     },
@@ -3116,7 +3118,18 @@
       "hiddenEventsCount": "{{number}} veşartî",
       "hiddenEventsCount_one": "{{number}} veşartî",
       "hiddenEventsCount_other": "{{number}} veşartî",
-      "hiddenEventsNone": "Tiştek nehatiye veşartin"
+      "hiddenEventsNone": "Tiştek nehatiye veşartin",
+      "feltReports": "Raporên hestpêkirinê",
+      "feltReportsTotal": "{{number}} di 30 rojan de",
+      "feltReportsTotal_one": "{{number}} di 30 rojan de",
+      "feltReportsTotal_other": "{{number}} di 30 rojan de",
+      "feltReportsWarned": "{{number}} bi hişyarî",
+      "feltReportsWarned_one": "{{number}} bi hişyarî",
+      "feltReportsWarned_other": "{{number}} bi hişyarî",
+      "feltReportsExcluded": "{{number}} nayên hejmartin",
+      "feltReportsExcluded_one": "{{number}} nayê hejmartin",
+      "feltReportsExcluded_other": "{{number}} nayên hejmartin",
+      "feltReportsNone": "Di 30 rojan de rapor tune"
     },
     "moderation": {
       "hint": "Her tiştê ku li benda biryarê ye. Wêneyên hestkirinê û hesabên sînorkirî ji jor vedibin."
@@ -3300,6 +3313,54 @@
         "keptRequired": "Karta ku dimîne hilbijêre.",
         "noteRequired": "Nîşeyeke kurt binivîse.",
         "isKeptCard": "Erdhejeke din a veşartî vê kartê nîşan dide. Pêşî wê dîsa nîşan bide."
+      }
+    },
+    "feltReports": {
+      "hint": "Raporên hestpêkirinê yên 30 rojên dawî. Raporeke ku tu hilbijêrî neyê hejmartin, di nav nêzîkî 5 deqeyan de ji bo her kesî ji nexşeyên hestpêkirinê û hejmaran derdikeve. Tiştek nayê jêbirin. Li vir nav û cihên rast nayên nîşandan.",
+      "filters": {
+        "all": "Hemû",
+        "warned": "Bi hişyarî",
+        "excluded": "Nayê hejmartin"
+      },
+      "oneEvent": "Tenê yek erdhej",
+      "allEvents": "Hemû erdhej",
+      "empty": {
+        "all": "Di 30 rojên dawî de rapora hestpêkirinê tune.",
+        "warned": "Rapora bi hişyarî tune.",
+        "excluded": "Hemû rapor tên hejmartin."
+      },
+      "near": "Nêzîkî {{town}}",
+      "distance": "{{number}} km dûrî erdhejê",
+      "phone": "Telefon {{code}}",
+      "marks": {
+        "photo": "Wêne",
+        "comment": "Şîrove"
+      },
+      "warnings": {
+        "far": "Ji erdhejê dûr",
+        "repeat": "Çend rapor ji yek telefonê"
+      },
+      "notCounted": "Nayê hejmartin · {{reason}}",
+      "exclude": "Nehejmêre",
+      "showMore": "Bêtir nîşan bide",
+      "sheetTitle": "Ev rapor neyê hejmartin?",
+      "why": "Çima",
+      "reasons": {
+        "joke_spam": "Henek an spam",
+        "wrong_place": "Cihê şaş",
+        "wrong_event": "Erdheja şaş",
+        "test": "Ceribandin",
+        "other": "Sedemeke din"
+      },
+      "sheetNote": "Şandêr di «Raporên min» de «Nayê hejmartin» dibîne û agahdariyek nagire. Şîrove û wêne jî bi wê re tên veşartin.",
+      "possibleHint": "Ev rapor beşek ji lerizîneke nepiştrastkirî ye. Ji bo rakirina erdhejê bi xwe, «Erdhejên veşartî» bi kar bîne.",
+      "excludedDone": "Nayê hejmartin. Nexşe û hejmar di nav nêzîkî 5 deqeyan de nû dibin.",
+      "include": "Dîsa bihejmêre",
+      "includeTitle": "Ev rapor dîsa were hejmartin?",
+      "includedDone": "Dîsa hat hejmartin",
+      "errors": {
+        "changed": "Ev rapor berê hatibû guhertin. Lîste niha nû ye.",
+        "withdrawn": "Şandêr ev rapor paşve kişand. Tiştek nemaye ku were kirin."
       }
     }
   },

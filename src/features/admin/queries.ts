@@ -124,7 +124,8 @@ export function useAdminAccess(hubTransport?: EventHubTransport): AdminAccess {
       (server && perms.has("stats.read")) ||
       (server && perms.has("hubs.open")) ||
       (server && perms.has("home.manage")) ||
-      (server && perms.has("events.hide")),
+      (server && perms.has("events.hide")) ||
+      (server && perms.has("felt.review")),
     isLoading: perms.isLoading,
     has: (permission) => server && perms.has(permission),
   };
