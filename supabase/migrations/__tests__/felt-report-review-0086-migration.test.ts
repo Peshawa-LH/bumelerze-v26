@@ -12,7 +12,7 @@ import {
  * Static checks of migration 0086 (pre-launch checklist B2.6 stage 3):
  * felt-report review. Exercised against PGlite when it was written (live
  * order 0001-0075, 0077-0083, 0076, 0084, 0085, then 0086 twice in its
- * one-line form, 137 checks; the 0073, 0074, 0076, 0077, 0078, 0079, 0083,
+ * one-line form, 144 checks; the 0073, 0074, 0076, 0077, 0078, 0079, 0083,
  * 0084 and 0085 suites again on a chain ending in 0086, results identical
  * to the chain ending in 0085): admin, official and moderator in a two-step
  * session may list, find, mark and count again (authority, plain accounts,
@@ -40,7 +40,11 @@ const ADMIN_FUNCTIONS = [
   "admin_exclude_felt_report",
   "admin_include_felt_report",
 ];
-const HELPERS = ["felt_report_warnings", "felt_report_warned", "felt_review_row"];
+const HELPERS: [string, string][] = [
+  ["felt_review_set", "text\\[\\]"],
+  ["felt_review_row", "uuid, text\\[\\]"],
+];
+const HELPER_NAMES = HELPERS.map(([name]) => name);
 
 /** Every function 0086 replaces, the file of its live body, and exactly what it changes. */
 const REPLACED: Record<
@@ -104,7 +108,7 @@ const REPLACED: Record<
   admin_tool_counts: {
     from: "0085_hidden_earthquakes.sql",
     added: [
-      " if public.has_permission(v_uid, 'felt.review') then v_out := v_out || jsonb_build_object('felt_reports', ( select jsonb_build_object( 'total', count(*), 'warned', count(*) filter (where public.felt_report_warned(x.report_id)), 'excluded', count(*) filter (where x.excluded_at is not null)) from public.felt_reports x where x.submitted_at > now() - interval '30 days' and x.withdrawn_at is null)); end if;",
+      " if public.has_permission(v_uid, 'felt.review') then v_out := v_out || jsonb_build_object('felt_reports', ( select jsonb_build_object( 'total', count(*), 'warned', count(*) filter (where x.excluded_at is null and cardinality(x.warnings) > 0), 'excluded', count(*) filter (where x.excluded_at is not null)) from public.felt_review_set(null) x)); end if;",
     ],
   },
   export_my_data: {
@@ -268,10 +272,10 @@ describe("the admin functions", () => {
     );
   });
 
-  it.each(HELPERS)("%s is internal", (name) => {
+  it.each(HELPERS)("%s is internal", (name, args) => {
     expect(line).toMatch(
       new RegExp(
-        `revoke all on function public\\.${name}\\(uuid\\) from public, anon, authenticated;`,
+        `revoke all on function public\\.${name}\\(${args}\\) from public, anon, authenticated;`,
       ),
     );
     expect(line).not.toMatch(new RegExp(`grant execute on function public\\.${name}\\(`));
@@ -336,9 +340,8 @@ describe("the admin functions", () => {
       "return jsonb_build_object('report_id', p_report_id);",
     );
     expect(fn("admin_felt_reports")).toContain(
-      "return jsonb_build_object( 'rows', coalesce((",
+      "return jsonb_build_object('rows', v_rows, 'next_before', v_next);",
     );
-    expect(fn("admin_felt_reports")).toContain("'next_before', v_next);");
     const row = fn("felt_review_row");
     for (const key of [
       "report_id",
@@ -376,24 +379,42 @@ describe("the admin functions", () => {
     expect(row).toContain("'town', public.area_town(fr.lat, fr.lon)");
   });
 
-  it("page at whole milliseconds, 30 days, not withdrawn, 1 to 50", () => {
+  it("page with a limit for every filter, at whole milliseconds, 30 days, not withdrawn, 1 to 50", () => {
     const list = fn("admin_felt_reports");
     expect(list).toContain(
       "v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 50);",
     );
+    expect(list).toContain("v_since timestamptz := now() - interval '30 days';");
     expect(list).toContain(
-      "where fr.submitted_at > now() - interval '30 days' and fr.withdrawn_at is null",
+      "where fr.submitted_at > v_since and fr.withdrawn_at is null and (not v_excluded or fr.excluded_at is not null)",
     );
-    expect(list).toContain("v_cut := date_trunc('milliseconds', v_times[v_limit]);");
     expect(list).toContain(
-      "and (v_filter <> 'warned' or public.felt_report_warned(fr.report_id))",
+      "order by fr.submitted_at desc, fr.report_id desc limit v_limit ) t;",
     );
-    expect(list).toContain("and (v_filter <> 'excluded' or fr.excluded_at is not null)");
+    expect(list).toContain("v_cut := date_trunc('milliseconds', v_last);");
+    expect(list).toContain(
+      "from public.felt_review_set(null) x where x.excluded_at is null and cardinality(x.warnings) > 0",
+    );
+    expect(list).toContain("offset v_limit - 1 limit 1");
+    expect(list).toContain("select date_trunc('milliseconds', t.submitted_at) as cut_at");
+    // no array of every id; per-row work only for the page, warnings from the helper for its phones
+    expect(list).not.toMatch(/v_times/);
+    expect(list).toContain(
+      "left join public.felt_review_set(v_devices) w on w.report_id = u.id;",
+    );
+    expect(list).toContain("public.felt_review_row(u.id, w.warnings)");
   });
 });
 
 describe("the warnings", () => {
-  const w = fn("felt_report_warnings");
+  const w = fn("felt_review_set");
+  const body = (file: string, name: string) => {
+    const src = flat(functionSource(readCode(file), name));
+    return src.slice(
+      src.indexOf("as $$ select ") + "as $$ select ".length,
+      src.lastIndexOf(" $$;"),
+    );
+  };
 
   it("far is the alerts' rule (alert_context_min, 0062) negated, never for Not felt or no magnitude", () => {
     const alerts = flat(
@@ -403,29 +424,65 @@ describe("the warnings", () => {
       "if v_km <= 100 then return v_min; end if; if public.ipe_aww2012_mmi( p_magnitude::double precision, sqrt(power(v_km, 2) + power(coalesce(p_depth_km, 10)::double precision, 2)) ) >= 2.0 then",
     );
     expect(w).toContain(
-      "case when r.cartoon_level >= 2 and e.magnitude is not null and d.km > 100 and public.ipe_aww2012_mmi( e.magnitude::double precision, sqrt(power(d.km, 2) + power(coalesce(e.depth_km, 10)::double precision, 2)) ) < 2.0 then 'far' end",
+      "case when r.cartoon_level >= 2 and e.magnitude is not null and d.km > 100 and (",
     );
-    expect(w).toContain("public.alert_distance_km(r.lat, r.lon, e.lat, e.lon) end as km");
+    expect(w).toContain(") < 2.0 then 'far' end");
+    expect(w).toContain(
+      "select e.magnitude::double precision as p_mag, sqrt(power(d.km, 2) + power(coalesce(e.depth_km, 10)::double precision, 2)) as p_rhyp_km",
+    );
+    expect(w).toContain(
+      "select r.lat::double precision as p_lat1, r.lon::double precision as p_lon1, e.lat::double precision as p_lat2, e.lon::double precision as p_lon2",
+    );
   });
 
-  it("repeat: two for one earthquake, or three in 24 hours (all the phone's reports)", () => {
+  it("writes the bodies of alert_distance_km (0062) and ipe_aww2012_mmi (0034) in place, unchanged", () => {
+    const dist = body("0062_alert_sender.sql", "alert_distance_km").replace(
+      /p_(lat|lon)([12])/g,
+      "v.p_$1$2",
+    );
+    const ipe = body("0034_crowd_detection_v2.sql", "ipe_aww2012_mmi").replace(
+      /p_(mag|rhyp_km)/g,
+      "h.p_$1",
+    );
+    expect(w).toContain(`else ${dist} end as km`);
+    expect(w).toContain(`and (${ipe}) < 2.0 then 'far' end`);
+  });
+
+  it("skips the distance only where it is surely at most 99 km", () => {
     expect(w).toContain(
-      "(select count(*) from public.felt_reports o where o.device_id = r.device_id and o.event_id = r.event_id) >= 2",
+      "when abs(v.p_lat1 - v.p_lat2) + abs(v.p_lon1 - v.p_lon2) <= 0.89 then 0",
+    );
+    // 6371.0088 km * 0.89 degrees in radians < 99 km
+    expect(6371.0088 * ((0.89 * Math.PI) / 180)).toBeLessThan(99);
+  });
+
+  it("repeat: two for one earthquake (any age), or three in 24 hours (all the phone's reports)", () => {
+    expect(w).toContain(
+      "window w as (partition by x.device_id order by x.submitted_at, x.report_id)",
     );
     expect(w).toContain(
-      "s.t - s.lag2 <= interval '24 hours' or s.lead2 - s.t <= interval '24 hours' or s.lead1 - s.lag1 <= interval '24 hours'",
+      "r.submitted_at - r.lag2 <= interval '24 hours' or r.lead2 - r.submitted_at <= interval '24 hours' or r.lead1 - r.lag1 <= interval '24 hours'",
     );
-    expect(w).toContain("window w as (order by o.submitted_at, o.report_id)");
-    expect(w).not.toContain("withdrawn_at");
-    expect(w).not.toContain("excluded_at");
+    expect(w).toContain("group by o.device_id, o.event_id having count(*) >= 2");
+    expect(w).toContain("and fr.submitted_at > now() - interval '31 days'");
+    expect(w).toContain(
+      "where r.withdrawn_at is null and r.submitted_at > now() - interval '30 days'",
+    );
+  });
+
+  it("one pass over the window, no per-report lookups", () => {
+    expect(w).not.toMatch(/public\.(alert_distance_km|ipe_aww2012_mmi)\(/);
+    expect(w).toContain("set work_mem = '32MB'");
+    expect(w.match(/from public\.felt_reports/g)).toHaveLength(4);
   });
 
   it("one helper behind the list, the filter and the tile count", () => {
-    expect(fn("felt_report_warned")).toContain(
-      "and fr.withdrawn_at is null and fr.excluded_at is null and cardinality(coalesce(public.felt_report_warnings(fr.report_id), '{}'::text[])) > 0",
+    expect(fn("admin_tool_counts")).toContain("from public.felt_review_set(null) x");
+    expect(fn("admin_felt_reports")).toContain("from public.felt_review_set(null) x");
+    expect(fn("felt_review_row")).toContain(
+      "'warnings', to_jsonb(coalesce(p_warnings, '{}'::text[]))",
     );
-    expect(fn("felt_review_row")).toContain("public.felt_report_warnings(fr.report_id)");
-    expect(fn("admin_tool_counts")).toContain("public.felt_report_warned(x.report_id)");
+    expect(sql).not.toMatch(/felt_report_warn/);
   });
 });
 
@@ -494,11 +551,11 @@ describe("every replaced function is its live body plus the not-counted check", 
       [
         ...Object.keys(REPLACED),
         ...ADMIN_FUNCTIONS,
-        ...HELPERS,
+        ...HELPER_NAMES,
         "excluded_report_ids",
       ].sort(),
     );
-    for (const name of [...ADMIN_FUNCTIONS, ...HELPERS, "excluded_report_ids"]) {
+    for (const name of [...ADMIN_FUNCTIONS, ...HELPER_NAMES, "excluded_report_ids"]) {
       expect(() => latestBefore(name)).toThrow();
     }
   });

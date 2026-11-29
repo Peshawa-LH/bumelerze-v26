@@ -31,9 +31,12 @@
 --    Activity log actions felt_report_exclude and felt_report_include,
 --    target type felt_report (both checks rebuilt as a union with the live
 --    lists, as in 0084 and 0085).
--- 4. Warnings (hints only, owner choice 4), one helper for the list, the
---    With a warning filter and the tile count:
---    felt_report_warnings(report) gives far and or repeat.
+-- 4. Warnings (hints only, owner choice 4) come from one internal helper,
+--    felt_review_set(devices), for the list rows, the With a warning
+--    filter and the tile count, so the three never disagree. It reads the
+--    whole review window in one pass (window functions by phone, one
+--    grouped count per phone and earthquake), never one lookup per report;
+--    given phones, it reads only theirs (the rows of one list page).
 --    far: the level is not Not felt (cartoon_level >= 2), the report has an
 --    earthquake with a magnitude, and that earthquake could not be felt
 --    there by the alerts' rule (alert_context_min, 0062, D74) negated:
@@ -41,14 +44,16 @@
 --    with depth 10 km when unknown. No magnitude (possible earthquakes):
 --    never far.
 --    repeat: the phone (device_id) has two or more reports for the same
---    earthquake, or the report sits in a 24-hour span holding three reports
---    of the phone (ordered by submitted_at: t - lag2, lead2 - t or
---    lead1 - lag1 at most 24 hours). Withdrawn and not-counted reports of
---    the phone count for both.
---    felt_report_warned(report) is not counted-out and has a warning.
+--    earthquake (any age), or the report sits in a 24-hour span holding
+--    three reports of the phone (ordered by submitted_at: t - lag2,
+--    lead2 - t or lead1 - lag1 at most 24 hours; the pass reads 31 days so
+--    every neighbour within 24 hours of a 30-day report is seen). Withdrawn
+--    and not-counted reports of the phone count for both.
 -- 5. Admin functions, each refusing a caller without felt.review (42501):
 --    admin_felt_reports(filter, event, before, limit): the last 30 days,
 --    not withdrawn, newest first, 1 to 50 a page, keyset on submitted_at
+--    with a limit for every filter (the warned filter reads the helper
+--    once; town, comment, photo and warnings only for the page rows),
 --    cut at whole milliseconds (a page ends after every report of its last
 --    millisecond, so the next page, submitted_at < next_before, skips none
 --    even when a phone rounds the time; a page can hold a few more than
@@ -71,7 +76,7 @@
 --    when the report has an earthquake, ask the 2-minute felt map rebuild
 --    of 0085 (felt_cells_refresh).
 --    admin_tool_counts() (0085 body) gains felt_reports {total, warned,
---    excluded} for felt.review, over the same 30-day set.
+--    excluded} for felt.review: one aggregate over the helper.
 -- 6. excluded_report_ids(report ids, device id): the twin of
 --    existing_report_ids (0064, unchanged, it still lists not-counted
 --    reports so phones on 26.5.2 keep them): same proof, same 500 cap, same
@@ -299,77 +304,106 @@ begin
 end
 $$;
 
--- 6. Warnings: one helper for the list, the With a warning filter and the tile count. Internal. ------
-create or replace function public.felt_report_warnings(p_report_id uuid)
-returns text[]
+-- 6. Warnings: one pass over the review window, for the list, the filter and the tile count. Internal.
+-- Rows: the reports of the last 30 days that are not withdrawn. p_devices limits it to those phones
+-- (a list page); null reads every phone.
+-- A great-circle distance is never longer than 6371 km times the latitude plus longitude difference
+-- in radians, so a report within 0.89 degrees of the epicentre in total is within 99 km and cannot be
+-- far: its distance is not computed (an exact shortcut, the rule is unchanged). The distance and the
+-- intensity are the bodies of alert_distance_km (0062) and ipe_aww2012_mmi (0034) written in place,
+-- with the same types (a call to either is about six times slower per row; same results). work_mem
+-- lets the one sort by phone stay in memory at 100,000 reports.
+create or replace function public.felt_review_set(p_devices text[] default null)
+returns table (
+  report_id uuid,
+  submitted_at timestamptz,
+  device_id text,
+  event_id uuid,
+  excluded_at timestamptz,
+  warnings text[]
+)
 language sql
 stable
 security definer
 set search_path = public, pg_temp
+set work_mem = '32MB'
 as $$
-  with r as (
-    select fr.report_id, fr.device_id, fr.event_id, fr.cartoon_level, fr.lat, fr.lon
+  with scope as (
+    select fr.report_id, fr.device_id, fr.event_id, fr.submitted_at, fr.withdrawn_at, fr.excluded_at,
+           fr.cartoon_level, fr.lat, fr.lon
       from public.felt_reports fr
-     where fr.report_id = p_report_id
+     where p_devices is null
+       and fr.submitted_at > now() - interval '31 days'
+    union all
+    select fr.report_id, fr.device_id, fr.event_id, fr.submitted_at, fr.withdrawn_at, fr.excluded_at,
+           fr.cartoon_level, fr.lat, fr.lon
+      from public.felt_reports fr
+     where p_devices is not null
+       and fr.device_id = any (p_devices)
+       and fr.submitted_at > now() - interval '31 days'
   ),
-  seq as (
-    select o.report_id,
-           o.submitted_at as t,
-           lag(o.submitted_at, 1) over w as lag1,
-           lag(o.submitted_at, 2) over w as lag2,
-           lead(o.submitted_at, 1) over w as lead1,
-           lead(o.submitted_at, 2) over w as lead2
+  base as (
+    select x.*,
+           lag(x.submitted_at, 1) over w as lag1,
+           lag(x.submitted_at, 2) over w as lag2,
+           lead(x.submitted_at, 1) over w as lead1,
+           lead(x.submitted_at, 2) over w as lead2
+      from scope x
+    window w as (partition by x.device_id order by x.submitted_at, x.report_id)
+  ),
+  same as (
+    select o.device_id, o.event_id
       from public.felt_reports o
-      join r on o.device_id = r.device_id
-    window w as (order by o.submitted_at, o.report_id)
+     where o.event_id in (
+             select x.event_id from public.felt_reports x
+              where x.event_id is not null
+                and x.withdrawn_at is null
+                and x.submitted_at > now() - interval '30 days'
+                and (p_devices is null or x.device_id = any (p_devices)))
+       and (p_devices is null or o.device_id = any (p_devices))
+     group by o.device_id, o.event_id
+    having count(*) >= 2
   )
-  select array_remove(array[
+  select r.report_id, r.submitted_at, r.device_id, r.event_id, r.excluded_at,
+         array_remove(array[
            case when r.cartoon_level >= 2
                  and e.magnitude is not null
                  and d.km > 100
-                 and public.ipe_aww2012_mmi(
-                       e.magnitude::double precision,
-                       sqrt(power(d.km, 2) + power(coalesce(e.depth_km, 10)::double precision, 2))
-                     ) < 2.0
+                 and (2.085 + 1.428 * h.p_mag
+                      - 1.402 * ln(sqrt(greatest(h.p_rhyp_km, 0.1) ^ 2 + (-0.209 + 2.042 * exp(h.p_mag - 5)) ^ 2))
+                      + case when h.p_rhyp_km > 50 then 0.078 * ln(h.p_rhyp_km / 50) else 0 end) < 2.0
                 then 'far' end,
-           case when (r.event_id is not null
-                      and (select count(*) from public.felt_reports o
-                            where o.device_id = r.device_id and o.event_id = r.event_id) >= 2)
-                  or exists (
-                       select 1 from seq s
-                        where s.report_id = r.report_id
-                          and (s.t - s.lag2 <= interval '24 hours'
-                               or s.lead2 - s.t <= interval '24 hours'
-                               or s.lead1 - s.lag1 <= interval '24 hours'))
+           case when m.device_id is not null
+                  or r.submitted_at - r.lag2 <= interval '24 hours'
+                  or r.lead2 - r.submitted_at <= interval '24 hours'
+                  or r.lead1 - r.lag1 <= interval '24 hours'
                 then 'repeat' end
          ], null)
-    from r
-    left join public.events e on e.event_id = r.event_id
+    from base r
+    left join same m on m.device_id = r.device_id and m.event_id = r.event_id
+    left join public.events e on e.event_id = r.event_id and r.cartoon_level >= 2
     cross join lateral (
-      select case when e.event_id is null then null
-                  else public.alert_distance_km(r.lat, r.lon, e.lat, e.lon) end as km
+      select v.p_lat1, v.p_lon1, v.p_lat2, v.p_lon2,
+             case when e.magnitude is null then null
+                  when abs(v.p_lat1 - v.p_lat2) + abs(v.p_lon1 - v.p_lon2) <= 0.89 then 0
+                  else 2 * 6371.0088 * asin(least(1, sqrt(
+    power(sin(radians(v.p_lat2 - v.p_lat1) / 2), 2)
+    + cos(radians(v.p_lat1)) * cos(radians(v.p_lat2)) * power(sin(radians(v.p_lon2 - v.p_lon1) / 2), 2)
+  ))) end as km
+        from (select r.lat::double precision as p_lat1, r.lon::double precision as p_lon1,
+                     e.lat::double precision as p_lat2, e.lon::double precision as p_lon2) v
     ) d
-$$;
-
--- Counted (not withdrawn, not marked) and at least one warning: the to-do list. Internal.
-create or replace function public.felt_report_warned(p_report_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = public, pg_temp
-as $$
-  select exists (
-    select 1 from public.felt_reports fr
-     where fr.report_id = p_report_id
-       and fr.withdrawn_at is null
-       and fr.excluded_at is null
-       and cardinality(coalesce(public.felt_report_warnings(fr.report_id), '{}'::text[])) > 0
-  )
+    cross join lateral (
+      select e.magnitude::double precision as p_mag,
+             sqrt(power(d.km, 2) + power(coalesce(e.depth_km, 10)::double precision, 2)) as p_rhyp_km
+    ) h
+   where r.withdrawn_at is null
+     and r.submitted_at > now() - interval '30 days'
 $$;
 
 -- 7. Admin: one report as the review list shows it (no person, no location). Internal. --------------
-create or replace function public.felt_review_row(p_report_id uuid)
+-- The warnings come from felt_review_set (the caller passes them in).
+create or replace function public.felt_review_row(p_report_id uuid, p_warnings text[])
 returns jsonb
 language sql
 stable
@@ -402,7 +436,7 @@ as $$
                       where ph.report_id = fr.report_id
                       order by ph.created_at desc, ph.photo_id desc
                       limit 1),
-           'warnings', to_jsonb(coalesce(public.felt_report_warnings(fr.report_id), '{}'::text[])))
+           'warnings', to_jsonb(coalesce(p_warnings, '{}'::text[])))
     from public.felt_reports fr
     left join public.events e on e.event_id = fr.event_id
    where fr.report_id = p_report_id
@@ -425,11 +459,15 @@ declare
   v_uid uuid := auth.uid();
   v_filter text := coalesce(p_filter, 'all');
   v_limit integer := least(greatest(coalesce(p_limit, 50), 1), 50);
-  v_ids uuid[];
-  v_times timestamptz[];
+  v_since timestamptz := now() - interval '30 days';
+  v_excluded boolean;
+  v_ids uuid[] := '{}';
+  v_n integer;
+  v_last timestamptz;
   v_cut timestamptz;
-  v_page uuid[];
   v_next timestamptz;
+  v_devices text[];
+  v_rows jsonb := '[]'::jsonb;
 begin
   if v_uid is null or not public.has_permission(v_uid, 'felt.review') then
     raise exception 'admin_felt_reports: not_allowed' using errcode = '42501';
@@ -437,35 +475,76 @@ begin
   if v_filter not in ('all', 'warned', 'excluded') then
     raise exception 'admin_felt_reports: invalid_filter' using errcode = '22023';
   end if;
-  select coalesce(array_agg(b.report_id order by b.submitted_at desc, b.report_id desc), '{}'::uuid[]),
-         coalesce(array_agg(b.submitted_at order by b.submitted_at desc, b.report_id desc), '{}'::timestamptz[])
-    into v_ids, v_times
-    from (
-      select fr.report_id, fr.submitted_at
-        from public.felt_reports fr
-       where fr.submitted_at > now() - interval '30 days'
-         and fr.withdrawn_at is null
-         and (p_event_id is null or fr.event_id = p_event_id)
-         and (p_before is null or fr.submitted_at < p_before)
-         and (v_filter <> 'excluded' or fr.excluded_at is not null)
-         and (v_filter <> 'warned' or public.felt_report_warned(fr.report_id))
-    ) b;
-  if cardinality(v_ids) > v_limit then
-    v_cut := date_trunc('milliseconds', v_times[v_limit]);
-    select coalesce(array_agg(x.id order by x.n), '{}'::uuid[]) into v_page
-      from unnest(v_ids, v_times) with ordinality as x(id, t, n)
-     where x.t >= v_cut;
-    if cardinality(v_page) < cardinality(v_ids) then
-      v_next := v_cut;
-    end if;
+  v_excluded := v_filter = 'excluded';
+
+  if v_filter = 'warned' then
+    with s as materialized (
+      select x.report_id, x.submitted_at
+        from public.felt_review_set(null) x
+       where x.excluded_at is null
+         and cardinality(x.warnings) > 0
+         and (p_event_id is null or x.event_id = p_event_id)
+         and (p_before is null or x.submitted_at < p_before)
+    ),
+    c as (
+      select date_trunc('milliseconds', t.submitted_at) as cut_at
+        from (select s.submitted_at from s order by s.submitted_at desc, s.report_id desc
+               offset v_limit - 1 limit 1) t
+    )
+    select coalesce((select array_agg(s.report_id order by s.submitted_at desc, s.report_id desc)
+                       from s
+                      where not exists (select 1 from c) or s.submitted_at >= (select c.cut_at from c)), '{}'::uuid[]),
+           (select c.cut_at from c where exists (select 1 from s where s.submitted_at < c.cut_at))
+      into v_ids, v_next;
   else
-    v_page := v_ids;
+    select coalesce(array_agg(t.report_id order by t.submitted_at desc, t.report_id desc), '{}'::uuid[]),
+           count(*)::integer, min(t.submitted_at)
+      into v_ids, v_n, v_last
+      from (
+        select fr.report_id, fr.submitted_at
+          from public.felt_reports fr
+         where fr.submitted_at > v_since
+           and fr.withdrawn_at is null
+           and (not v_excluded or fr.excluded_at is not null)
+           and (p_event_id is null or fr.event_id = p_event_id)
+           and (p_before is null or fr.submitted_at < p_before)
+         order by fr.submitted_at desc, fr.report_id desc
+         limit v_limit
+      ) t;
+    if v_n = v_limit then
+      v_cut := date_trunc('milliseconds', v_last);
+      select coalesce(array_agg(fr.report_id order by fr.submitted_at desc, fr.report_id desc), '{}'::uuid[])
+        into v_ids
+        from public.felt_reports fr
+       where fr.submitted_at >= v_cut
+         and fr.submitted_at > v_since
+         and fr.withdrawn_at is null
+         and (not v_excluded or fr.excluded_at is not null)
+         and (p_event_id is null or fr.event_id = p_event_id)
+         and (p_before is null or fr.submitted_at < p_before);
+      if exists (
+        select 1 from public.felt_reports fr
+         where fr.submitted_at < v_cut
+           and fr.submitted_at > v_since
+           and fr.withdrawn_at is null
+           and (not v_excluded or fr.excluded_at is not null)
+           and (p_event_id is null or fr.event_id = p_event_id)
+      ) then
+        v_next := v_cut;
+      end if;
+    end if;
   end if;
-  return jsonb_build_object(
-    'rows', coalesce((
-      select jsonb_agg(public.felt_review_row(x.id) order by x.n)
-        from unnest(v_page) with ordinality as x(id, n)), '[]'::jsonb),
-    'next_before', v_next);
+
+  if cardinality(v_ids) > 0 then
+    select coalesce(array_agg(distinct fr.device_id), '{}'::text[]) into v_devices
+      from public.felt_reports fr
+     where fr.report_id = any (v_ids);
+    select coalesce(jsonb_agg(public.felt_review_row(u.id, w.warnings) order by u.n), '[]'::jsonb)
+      into v_rows
+      from unnest(v_ids) with ordinality as u(id, n)
+      left join public.felt_review_set(v_devices) w on w.report_id = u.id;
+  end if;
+  return jsonb_build_object('rows', v_rows, 'next_before', v_next);
 end
 $$;
 
@@ -695,11 +774,9 @@ begin
     v_out := v_out || jsonb_build_object('felt_reports', (
       select jsonb_build_object(
                'total', count(*),
-               'warned', count(*) filter (where public.felt_report_warned(x.report_id)),
+               'warned', count(*) filter (where x.excluded_at is null and cardinality(x.warnings) > 0),
                'excluded', count(*) filter (where x.excluded_at is not null))
-        from public.felt_reports x
-       where x.submitted_at > now() - interval '30 days'
-         and x.withdrawn_at is null));
+        from public.felt_review_set(null) x));
   end if;
   return v_out;
 end
@@ -1581,9 +1658,8 @@ end
 $$;
 
 -- 15. Who may call what ----------------------------------------------------------------------------
-revoke all on function public.felt_report_warnings(uuid) from public, anon, authenticated;
-revoke all on function public.felt_report_warned(uuid) from public, anon, authenticated;
-revoke all on function public.felt_review_row(uuid) from public, anon, authenticated;
+revoke all on function public.felt_review_set(text[]) from public, anon, authenticated;
+revoke all on function public.felt_review_row(uuid, text[]) from public, anon, authenticated;
 revoke all on function public.admin_felt_reports(text, uuid, timestamptz, integer) from public, anon;
 grant execute on function public.admin_felt_reports(text, uuid, timestamptz, integer) to authenticated;
 revoke all on function public.admin_felt_find_events(text, integer) from public, anon;
@@ -1633,6 +1709,8 @@ begin
   end if;
   if has_table_privilege('anon', 'public.felt_reports', 'update')
      or has_table_privilege('authenticated', 'public.felt_reports', 'update')
+     or has_table_privilege('anon', 'public.felt_reports', 'delete')
+     or has_table_privilege('authenticated', 'public.felt_reports', 'delete')
      or has_any_column_privilege('anon', 'public.felt_reports', 'update')
      or has_any_column_privilege('authenticated', 'public.felt_reports', 'update')
      or has_table_privilege('authenticated', 'public.felt_reports', 'select')
@@ -1682,7 +1760,7 @@ begin
     end if;
   end loop;
   foreach v_name in array array[
-    'public.felt_report_warnings(uuid)', 'public.felt_report_warned(uuid)', 'public.felt_review_row(uuid)']
+    'public.felt_review_set(text[])', 'public.felt_review_row(uuid, text[])']
   loop
     if has_function_privilege('anon', v_name, 'execute')
        or has_function_privilege('authenticated', v_name, 'execute') then
