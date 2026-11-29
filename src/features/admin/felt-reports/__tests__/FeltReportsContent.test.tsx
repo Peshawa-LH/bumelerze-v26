@@ -633,6 +633,57 @@ describe("Admin > Felt reports (B2.6 stage 3)", () => {
     expect(all).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
   });
 
+  it("joins the row's parts with an Arabic comma in Sorani", async () => {
+    await i18n.changeLanguage("ckb");
+    await render(
+      ["felt.review"],
+      transport({
+        all: one([
+          report("r1", {
+            state: "excluded",
+            excluded: { at: SENT, reason: "test", note: null },
+          }),
+        ]),
+      }),
+    );
+    const where = await screen.findByTestId("felt-report-where-r1", {}, FIRST_PAINT);
+    expect(where).toHaveTextContent(/، /);
+    expect(where).not.toHaveTextContent(/·/);
+    expect(screen.getByTestId("felt-report-first-r1")).not.toHaveTextContent(/·/);
+    expect(screen.getByTestId("felt-report-excluded-r1")).toHaveTextContent(
+      `${i18n.t("admin.feltReports.filters.excluded")}، ${i18n.t("admin.feltReports.reasons.test")}`,
+    );
+  });
+
+  it("draws the comment in its own direction, not the app's", async () => {
+    await i18n.changeLanguage("ckb");
+    await render(
+      ["felt.review"],
+      transport({
+        all: one([
+          report("r1", { comment: "It shook hard." }),
+          report("r2", { comment: "زۆر لەرزی." }),
+        ]),
+      }),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await screen.findByTestId("felt-report-comment-toggle-r1", {}, FIRST_PAINT),
+      );
+      fireEvent.press(screen.getByTestId("felt-report-comment-toggle-r2"));
+    });
+    const latin = StyleSheet.flatten(
+      screen.getByTestId("felt-report-comment-r1").props.style,
+    ) as {
+      writingDirection?: string;
+    };
+    const sorani = StyleSheet.flatten(
+      screen.getByTestId("felt-report-comment-r2").props.style,
+    ) as { writingDirection?: string };
+    expect(latin.writingDirection).toBe("ltr");
+    expect(sorani.writingDirection).toBe("rtl");
+  });
+
   it("reads in Sorani with Eastern Arabic-Indic digits and the phone code in Latin", async () => {
     await i18n.changeLanguage("ckb");
     await render(

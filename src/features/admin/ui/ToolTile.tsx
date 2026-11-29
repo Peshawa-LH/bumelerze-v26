@@ -78,7 +78,7 @@ export function ToolTile({
                 color: dot === "attention" ? colors.text.primary : colors.text.secondary,
               },
             ]}
-            numberOfLines={2}
+            numberOfLines={3}
           >
             {status}
           </Text>

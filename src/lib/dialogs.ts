@@ -31,7 +31,8 @@ export function confirmDialog({
   onCancel,
 }: ConfirmDialogOptions): void {
   if (Platform.OS === "web") {
-    const text = `${title}\n\n${message}`;
+    // No trailing blank lines when there is no message (a bare question).
+    const text = message === "" ? title : `${title}\n\n${message}`;
     if (cancelLabel === undefined) {
       globalThis.alert?.(text);
       onConfirm();

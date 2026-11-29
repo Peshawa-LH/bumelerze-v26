@@ -3087,6 +3087,7 @@
       "openPost": "Profîla nivîsê veke"
     },
     "withdrawnByUser": "Ji aliyê bikarhêner ve hate paşvekişandin",
+    "joiner": " · ",
     "tools": {
       "people": "Mirov û daxwaz",
       "accounts": "{{number}} hesab",
@@ -3342,7 +3343,7 @@
         "far": "Ji erdhejê dûr",
         "repeat": "Çend rapor ji yek telefonê"
       },
-      "notCounted": "Nayê hejmartin · {{reason}}",
+      "notCounted": "Nayê hejmartin{{sep}}{{reason}}",
       "exclude": "Nehejmêre",
       "showMore": "Bêtir nîşan bide",
       "sheetTitle": "Ev rapor neyê hejmartin?",

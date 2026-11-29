@@ -412,14 +412,37 @@ describe("Admin launcher: Felt reports tile (migration 0086)", () => {
     expect(screen.queryByTestId("admin-tile-felt-reports")).toBeNull();
   });
 
-  it("counts in Eastern Arabic-Indic digits in Sorani", async () => {
+  it("joins with an Arabic comma in Sorani and Arabic, never a dot beside Eastern digits", async () => {
     await i18n.changeLanguage("ckb");
     await render(
-      ["felt.review"],
+      ["felt.review", "home.manage"],
       counts({ feltReports: { total: 12, warned: 3, excluded: 0 } }),
     );
     await waitFor(() =>
-      expect(screen.getByTestId("admin-tile-felt-reports")).toHaveTextContent(/١٢.*·.*٣/),
+      expect(screen.getByTestId("admin-tile-felt-reports")).toHaveTextContent(
+        /١٢.*، .*٣/,
+      ),
     );
+    expect(screen.getByTestId("admin-tile-felt-reports")).not.toHaveTextContent(/·/);
+    expect(i18n.t("admin.joiner", { lng: "ckb" })).toBe("، ");
+    expect(i18n.t("admin.joiner", { lng: "ar" })).toBe("، ");
+    expect(i18n.t("admin.joiner", { lng: "kmr" })).toBe(" · ");
+    expect(i18n.t("admin.joiner", { lng: "en" })).toBe(" · ");
+  });
+
+  it("lets a three-part status use three lines", async () => {
+    await render(
+      ["felt.review"],
+      counts({ feltReports: { total: 1234, warned: 56, excluded: 7 } }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("admin-tile-felt-reports")).toHaveTextContent(
+        /7 not counted$/,
+      ),
+    );
+    const status = screen.getByText(
+      "1,234 in 30 days · 56 with a warning · 7 not counted",
+    );
+    expect(status.props.numberOfLines).toBe(3);
   });
 });

@@ -169,7 +169,7 @@ export function AdminContent({
         parts === null
           ? null
           : parts.length > 0
-            ? parts.join(" · ")
+            ? parts.join(t("admin.joiner"))
             : t("admin.tools.homeNothing"),
       dot: home?.notice ? "info" : null,
       href: "/admin/home",
@@ -224,7 +224,7 @@ export function AdminContent({
           ? null
           : felt.total === 0
             ? t("admin.tools.feltReportsNone")
-            : (parts ?? []).join(" · "),
+            : (parts ?? []).join(t("admin.joiner")),
       // The warned ones are the to-do list.
       dot: felt !== null && felt.warned > 0 ? "attention" : null,
       href: "/admin/felt-reports",

@@ -3087,6 +3087,7 @@
       "openPost": "Open the post's profile"
     },
     "withdrawnByUser": "Withdrawn by the user",
+    "joiner": " · ",
     "tools": {
       "people": "People & requests",
       "accounts": "{{number}} accounts",
@@ -3342,7 +3343,7 @@
         "far": "Far from the earthquake",
         "repeat": "Several from one phone"
       },
-      "notCounted": "Not counted · {{reason}}",
+      "notCounted": "Not counted{{sep}}{{reason}}",
       "exclude": "Don’t count",
       "showMore": "Show more",
       "sheetTitle": "Don’t count this report?",

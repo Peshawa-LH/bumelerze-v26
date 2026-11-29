@@ -35,6 +35,19 @@ describe("confirmDialog on web (React Native Web's Alert does nothing)", () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
   });
 
+  it("asks a bare question without trailing blank lines when there is no message", () => {
+    const confirm = jest.fn(() => true);
+    (globalThis as { confirm?: unknown }).confirm = confirm;
+    confirmDialog({
+      title: "Count this report again?",
+      message: "",
+      confirmLabel: "Count again",
+      cancelLabel: "Cancel",
+      onConfirm: jest.fn(),
+    });
+    expect(confirm).toHaveBeenCalledWith("Count this report again?");
+  });
+
   it("does nothing when the person cancels", () => {
     (globalThis as { confirm?: unknown }).confirm = jest.fn(() => false);
     const onConfirm = jest.fn();

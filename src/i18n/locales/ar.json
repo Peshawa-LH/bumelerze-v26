@@ -3099,6 +3099,7 @@
       "openPost": "فتح ملف صاحب المنشور"
     },
     "withdrawnByUser": "سحبه المستخدم",
+    "joiner": "، ",
     "tools": {
       "people": "الأشخاص والطلبات",
       "accounts": "{{number}} حساب",
@@ -3382,7 +3383,7 @@
         "far": "بعيد عن الزلزال",
         "repeat": "عدة بلاغات من هاتف واحد"
       },
-      "notCounted": "غير محتسب · {{reason}}",
+      "notCounted": "غير محتسب{{sep}}{{reason}}",
       "exclude": "لا تحتسبه",
       "showMore": "عرض المزيد",
       "sheetTitle": "هل تريد عدم احتساب هذا البلاغ؟",

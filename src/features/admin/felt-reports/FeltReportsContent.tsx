@@ -4,12 +4,14 @@ import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useSnackbar } from "@/components/Snackbar";
+import { UserText } from "@/components/UserText";
 import { AccountButton } from "@/features/account/components/AccountButton";
 import { communityErrorText } from "@/features/community/error-text";
 import { ActionButton } from "@/features/eventhub/components/ActionButton";
 import type { EventHubTransport } from "@/features/eventhub/transport";
 import {
   formatAbsoluteDual,
+  formatEventDistanceKm,
   isolateLocalizedTime,
   isolateNumeric,
 } from "@/features/events/format";
@@ -106,7 +108,7 @@ export function FeltReportsContent({
         }),
       }),
       isolateLocalizedTime(formatAbsoluteDual(row.submittedAt, i18n.language, t).local),
-    ].join(" · ");
+    ].join(t("admin.joiner"));
   }
 
   function whereLine(row: AdminFeltReport): string {
@@ -114,13 +116,13 @@ export function FeltReportsContent({
       row.town ? t("admin.feltReports.near", { town: row.town }) : null,
       row.distanceKm !== null
         ? t("admin.feltReports.distance", {
-            number: isolateNumeric(formatCount(row.distanceKm, i18n.language)),
+            number: isolateNumeric(formatEventDistanceKm(row.distanceKm, i18n.language)),
           })
         : null,
       t("admin.feltReports.phone", { code: isolateNumeric(row.phone) }),
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(t("admin.joiner"));
   }
 
   function notCountedLine(row: AdminFeltReport): string | null {
@@ -132,7 +134,7 @@ export function FeltReportsContent({
       row.excluded.reason === "other" && row.excluded.note
         ? row.excluded.note
         : t(`admin.feltReports.reasons.${row.excluded.reason}`);
-    return t("admin.feltReports.notCounted", { reason });
+    return t("admin.feltReports.notCounted", { reason, sep: t("admin.joiner") });
   }
 
   async function include(row: AdminFeltReport) {
@@ -460,7 +462,7 @@ function ReportCard({
   onInclude: () => void;
   photoTransport: PhotoQueueTransport | undefined;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { colors, typography, spacing } = useTheme();
   const dir = useTextDir();
   const [showComment, setShowComment] = useState(false);
@@ -530,16 +532,18 @@ function ReportCard({
         </View>
       ) : null}
       {showComment && row.comment ? (
-        <Text
-          style={[
-            typography.bodyDefault,
-            dir,
-            { color: colors.text.primary, textAlign: "auto" },
-          ]}
+        // What the sender wrote: its own direction, not the app's (an
+        // English comment in a Sorani list keeps its full stop at the end).
+        <UserText
+          text={row.comment}
+          locale={i18n.language}
+          style={{
+            ...typography.bodyDefault,
+            color: colors.text.primary,
+            textAlign: "auto",
+          }}
           testID={`felt-report-comment-${id}`}
-        >
-          {row.comment}
-        </Text>
+        />
       ) : null}
       {showPhoto && row.photo ? (
         <ReportPhoto
