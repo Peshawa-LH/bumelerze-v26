@@ -17,7 +17,9 @@
 --    within the undo window (a restored report is still not counted).
 -- 2. Nobody but a reviewer writes the mark: felt_reports_server_times (0085
 --    body) clears the four columns on every insert (clients may name any
---    column), clients hold no UPDATE on felt_reports (checked below), and
+--    column; it also clears withdrawn_at, withdrawn_by and restored_at,
+--    which only withdraw and restore set), clients hold no UPDATE or DELETE
+--    on felt_reports (checked below), and
 --    the sender's own read (policy felt_reports_select_own) loses the four
 --    columns: SELECT becomes a column grant of the fourteen earlier
 --    columns, so the reason, the note and the reviewer stay with staff
@@ -30,7 +32,8 @@
 --    two-step session for the caller), the same as the felt-photo review.
 --    Activity log actions felt_report_exclude and felt_report_include,
 --    target type felt_report (both checks rebuilt as a union with the live
---    lists, as in 0084 and 0085).
+--    lists, as in 0084 and 0085); is_content_audit_action (0055 body) lists
+--    them, so moderators and officials (audit.read) see them in the log.
 -- 4. Warnings (hints only, owner choice 4) come from one internal helper,
 --    felt_review_set(devices), for the list rows, the With a warning
 --    filter and the tile count, so the three never disagree. It reads the
@@ -62,7 +65,7 @@
 --    invalid_filter. A row shows the time, level, state and mark, the
 --    earthquake (the admin card fields plus possible and hidden), the
 --    nearest town, the whole km to the epicentre, the phone short code
---    (device_fingerprint), the comment text, the newest photo and the
+--    (device_fingerprint), the sender's own comment text, the newest photo and the
 --    warnings. Never a name, an account, a user id, a full device id or a
 --    location.
 --    admin_felt_find_events(query, limit): earthquakes with a report in the
@@ -72,7 +75,8 @@
 --    admin_include_felt_report(report): the row is locked, so two reviewers
 --    cannot both succeed. Errors (22023): invalid_reason, note_required,
 --    note_too_long, not_found, withdrawn, already_excluded, not_excluded.
---    Both write the activity log (reason, note, earthquake; no person) and,
+--    Both write the activity log (reason, note, earthquake and its Bumelerze
+--    id; no person) and,
 --    when the report has an earthquake, ask the 2-minute felt map rebuild
 --    of 0085 (felt_cells_refresh).
 --    admin_tool_counts() (0085 body) gains felt_reports {total, warned,
@@ -247,6 +251,9 @@ begin
   new.excluded_by := null;
   new.excluded_reason := null;
   new.excluded_note := null;
+  new.withdrawn_at := null;
+  new.withdrawn_by := null;
+  new.restored_at := null;
   if new.created_at is null or new.created_at > now() then
     new.created_at := now();
   elsif new.created_at < now() - interval '2 days' then
@@ -428,6 +435,7 @@ as $$
            'phone', public.device_fingerprint(fr.device_id),
            'comment', (select c.body from public.felt_comments c
                         where c.report_id = fr.report_id
+                          and c.user_id is not distinct from fr.user_id
                         order by c.created_at desc, c.comment_id desc
                         limit 1),
            'photo', (select jsonb_build_object('photo_id', ph.photo_id, 'storage_path', ph.storage_path,
@@ -611,6 +619,7 @@ declare
   v_uid uuid := auth.uid();
   v_note text := public.home_notice_clean(p_note);
   v_row record;
+  v_bml text;
   v_at timestamptz := now();
 begin
   if v_uid is null or not public.has_permission(v_uid, 'felt.review') then
@@ -649,10 +658,11 @@ begin
     on conflict (event_id) do update set requested_at = excluded.requested_at;
   end if;
 
+  select e.bumelerze_id into v_bml from public.events e where e.event_id = v_row.event_id;
   perform public.write_audit(
     v_uid, 'felt_report_exclude', 'felt_report', p_report_id::text,
     null, null, null, p_reason, v_note,
-    jsonb_build_object('reason', p_reason, 'note', v_note, 'event_id', v_row.event_id));
+    jsonb_build_object('reason', p_reason, 'note', v_note, 'event_id', v_row.event_id, 'bumelerze_id', v_bml));
   return jsonb_build_object('report_id', p_report_id, 'excluded_at', v_at, 'reason', p_reason);
 end
 $$;
@@ -667,6 +677,7 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_row record;
+  v_bml text;
 begin
   if v_uid is null or not public.has_permission(v_uid, 'felt.review') then
     raise exception 'admin_include_felt_report: not_allowed' using errcode = '42501';
@@ -696,11 +707,12 @@ begin
     on conflict (event_id) do update set requested_at = excluded.requested_at;
   end if;
 
+  select e.bumelerze_id into v_bml from public.events e where e.event_id = v_row.event_id;
   perform public.write_audit(
     v_uid, 'felt_report_include', 'felt_report', p_report_id::text,
     null, null, null, v_row.excluded_reason, v_row.excluded_note,
     jsonb_build_object('reason', v_row.excluded_reason, 'note', v_row.excluded_note,
-                       'event_id', v_row.event_id, 'excluded_at', v_row.excluded_at));
+                       'event_id', v_row.event_id, 'bumelerze_id', v_bml, 'excluded_at', v_row.excluded_at));
   return jsonb_build_object('report_id', p_report_id);
 end
 $$;
@@ -717,6 +729,21 @@ as $$
   where report_id = any(p_report_ids[1:500]) and device_id = p_device_id
     and withdrawn_at is null
     and excluded_at is not null
+$$;
+
+-- 11a. Activity log for moderators (0055 body): the two new actions are content actions -------------
+create or replace function public.is_content_audit_action(p_action text)
+returns boolean
+language sql
+immutable
+set search_path = public, pg_temp
+as $$
+  select p_action ~ '^(comment|post|report)_'
+      or p_action in (
+        'profile_reports_resolve', 'restrict', 'suspend', 'lift',
+        'profile_reset', 'profile_restore',
+        'felt_report_exclude', 'felt_report_include'
+      )
 $$;
 
 -- 12. Admin launcher (0085 body): the felt report numbers for felt.review ---------------------------
@@ -1668,6 +1695,8 @@ revoke all on function public.admin_exclude_felt_report(uuid, text, text) from p
 grant execute on function public.admin_exclude_felt_report(uuid, text, text) to authenticated;
 revoke all on function public.admin_include_felt_report(uuid) from public, anon;
 grant execute on function public.admin_include_felt_report(uuid) to authenticated;
+revoke all on function public.is_content_audit_action(text) from public, anon;
+grant execute on function public.is_content_audit_action(text) to authenticated;
 revoke all on function public.excluded_report_ids(uuid[], text) from public;
 grant execute on function public.excluded_report_ids(uuid[], text) to anon, authenticated;
 revoke all on function public.admin_tool_counts() from public, anon;
@@ -1697,6 +1726,10 @@ begin
      or not exists (select 1 from pg_constraint where conrelid = 'public.felt_reports'::regclass
                      and conname = 'felt_reports_excluded_note_check') then
     v_missing := v_missing || 'the mark'::text;
+  end if;
+  if not exists (select 1 from pg_proc p where p.oid = 'public.felt_reports_server_times()'::regprocedure
+                  and p.prosrc like '%new.withdrawn_at := null;%' and p.prosrc like '%new.restored_at := null;%') then
+    v_missing := v_missing || 'felt_reports_server_times clears the withdraw columns'::text;
   end if;
   if not exists (
     select 1 from pg_indexes
@@ -1788,6 +1821,12 @@ begin
       v_missing := v_missing || ('not-counted check in ' || v_name);
     end if;
   end loop;
+  if not exists (select 1 from pg_proc p where p.oid = 'public.is_content_audit_action(text)'::regprocedure
+                  and p.prosrc like '%felt_report_exclude%' and p.prosrc like '%felt_report_include%'
+                  and p.prosrc like '%profile_restore%')
+     or not has_function_privilege('authenticated', 'public.is_content_audit_action(text)', 'execute') then
+    v_missing := v_missing || 'is_content_audit_action lists the felt report actions'::text;
+  end if;
   if not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
                   and p.proname = 'export_my_data' and p.prosrc like '%officials_view%') then
     v_missing := v_missing || 'export_my_data officials_view'::text;

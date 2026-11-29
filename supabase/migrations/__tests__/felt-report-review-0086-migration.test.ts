@@ -12,7 +12,7 @@ import {
  * Static checks of migration 0086 (pre-launch checklist B2.6 stage 3):
  * felt-report review. Exercised against PGlite when it was written (live
  * order 0001-0075, 0077-0083, 0076, 0084, 0085, then 0086 twice in its
- * one-line form, 144 checks; the 0073, 0074, 0076, 0077, 0078, 0079, 0083,
+ * one-line form, 154 checks; the 0073, 0074, 0076, 0077, 0078, 0079, 0083,
  * 0084 and 0085 suites again on a chain ending in 0086, results identical
  * to the chain ending in 0085): admin, official and moderator in a two-step
  * session may list, find, mark and count again (authority, plain accounts,
@@ -54,7 +54,7 @@ const REPLACED: Record<
   felt_reports_server_times: {
     from: "0085_hidden_earthquakes.sql",
     added: [
-      " new.excluded_at := null; new.excluded_by := null; new.excluded_reason := null; new.excluded_note := null;",
+      " new.excluded_at := null; new.excluded_by := null; new.excluded_reason := null; new.excluded_note := null; new.withdrawn_at := null; new.withdrawn_by := null; new.restored_at := null;",
     ],
   },
   event_hub_summary: {
@@ -110,6 +110,10 @@ const REPLACED: Record<
     added: [
       " if public.has_permission(v_uid, 'felt.review') then v_out := v_out || jsonb_build_object('felt_reports', ( select jsonb_build_object( 'total', count(*), 'warned', count(*) filter (where x.excluded_at is null and cardinality(x.warnings) > 0), 'excluded', count(*) filter (where x.excluded_at is not null)) from public.felt_review_set(null) x)); end if;",
     ],
+  },
+  is_content_audit_action: {
+    from: "0055_social_p1_people_directory.sql",
+    added: [", 'felt_report_exclude', 'felt_report_include'"],
   },
   export_my_data: {
     from: "0082_officials_safeguards.sql",
@@ -190,7 +194,7 @@ describe("0086 can be pasted into the SQL editor as one line", () => {
   it("ends with a check that fails the whole paste when a part is missing", () => {
     expect(line).toContain("raise exception '0086: not in place: %'");
     for (const name of Object.keys(REPLACED)) {
-      expect(line).toContain(`'${name}'`);
+      expect(line.includes(`'${name}'`) || line.includes(`'public.${name}(`)).toBe(true);
     }
   });
 });
@@ -210,6 +214,12 @@ describe("the mark", () => {
     expect(sql).not.toMatch(/drop index/i);
     expect(sql).not.toMatch(/set\s+withdrawn_at/i);
     expect(line).toContain("and indexdef not like '%excluded_at%'");
+  });
+
+  it("clears the withdraw columns on insert too (only withdraw and restore set them)", () => {
+    expect(fn("felt_reports_server_times")).toContain(
+      "new.withdrawn_at := null; new.withdrawn_by := null; new.restored_at := null;",
+    );
   });
 
   it("is reset on every insert and cannot be read by the sender", () => {
@@ -317,7 +327,7 @@ describe("the admin functions", () => {
 
   it("write the activity log with the report as target and no person", () => {
     expect(fn("admin_exclude_felt_report")).toContain(
-      "perform public.write_audit( v_uid, 'felt_report_exclude', 'felt_report', p_report_id::text, null, null, null, p_reason, v_note, jsonb_build_object('reason', p_reason, 'note', v_note, 'event_id', v_row.event_id));",
+      "perform public.write_audit( v_uid, 'felt_report_exclude', 'felt_report', p_report_id::text, null, null, null, p_reason, v_note, jsonb_build_object('reason', p_reason, 'note', v_note, 'event_id', v_row.event_id, 'bumelerze_id', v_bml));",
     );
     expect(fn("admin_include_felt_report")).toContain(
       "perform public.write_audit( v_uid, 'felt_report_include', 'felt_report', p_report_id::text, null, null, null, v_row.excluded_reason, v_row.excluded_note,",
@@ -483,6 +493,35 @@ describe("the warnings", () => {
       "'warnings', to_jsonb(coalesce(p_warnings, '{}'::text[]))",
     );
     expect(sql).not.toMatch(/felt_report_warn/);
+  });
+});
+
+describe("review fixes", () => {
+  it("moderators and officials see the two actions in the activity log", () => {
+    expect(fn("is_content_audit_action")).toContain(
+      "'felt_report_exclude', 'felt_report_include'",
+    );
+    expect(line).toContain(
+      "revoke all on function public.is_content_audit_action(text) from public, anon;",
+    );
+    expect(line).toContain(
+      "grant execute on function public.is_content_audit_action(text) to authenticated;",
+    );
+  });
+
+  it("the review row shows only the sender's own comment", () => {
+    expect(fn("felt_review_row")).toContain(
+      "where c.report_id = fr.report_id and c.user_id is not distinct from fr.user_id order by c.created_at desc",
+    );
+  });
+
+  it("both log rows carry the earthquake's Bumelerze id", () => {
+    for (const name of ["admin_exclude_felt_report", "admin_include_felt_report"]) {
+      expect(fn(name)).toContain(
+        "select e.bumelerze_id into v_bml from public.events e where e.event_id = v_row.event_id;",
+      );
+      expect(fn(name)).toContain("'bumelerze_id', v_bml");
+    }
   });
 });
 
