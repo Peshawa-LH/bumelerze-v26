@@ -113,10 +113,9 @@ export async function fetchDetailsForReports(
 }
 
 /** Distinct event ids that have at least one associated felt report whose
- * `submitted_at` (or, since migration 0064, `withdrawn_at` or `restored_at`)
- * falls within the lookback window, not counting reports a reviewer chose
- * not to count (migration 0086: marking or counting one again queues its
- * event's rebuild in `felt_cells_refresh` instead) — the sweep mode's
+ * `submitted_at` (or, since migration 0064, `withdrawn_at` or `restored_at`;
+ * since migration 0086, `excluded_at`, the time a reviewer chose not to count
+ * it) falls within the lookback window — the sweep mode's
  * candidate list (`index.ts`'s "no `eventId` in the request body" branch).
  * Bounded by `sinceHours` specifically so a sweep stays cheap without a
  * dedicated "needs recompute" tracking table (the project's minimal-ops rule: no
@@ -131,10 +130,13 @@ export async function fetchEventIdsWithRecentReports(
     .from("felt_reports")
     .select("event_id")
     .not("event_id", "is", null)
-    .is("excluded_at", null)
     // New reports, and (migration 0064) reports withdrawn or restored in the
-    // window, so their cells are recomputed without (or with) them.
-    .or(`submitted_at.gte.${sinceIso},withdrawn_at.gte.${sinceIso},restored_at.gte.${sinceIso}`);
+    // window, so their cells are recomputed without (or with) them; and
+    // (migration 0086) reports marked not counted in the window, a fallback
+    // when the 2-minute felt_cells_refresh calls all failed.
+    .or(
+      `submitted_at.gte.${sinceIso},withdrawn_at.gte.${sinceIso},restored_at.gte.${sinceIso},excluded_at.gte.${sinceIso}`,
+    );
   if (error) {
     throw new Error(`fetchEventIdsWithRecentReports: ${error.message}`);
   }
