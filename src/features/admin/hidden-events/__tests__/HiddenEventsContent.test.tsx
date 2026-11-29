@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
@@ -442,6 +443,37 @@ describe("Admin > Hidden earthquakes (B2.6 stage 2)", () => {
     );
     await waitFor(() => expect(t.fetchHidden).toHaveBeenCalledTimes(2));
     expect(t.findEvents.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("offline, Show again fails at once instead of being sent on reconnect", async () => {
+    const t = await render(
+      ["events.hide"],
+      transport([hiddenRow("bml2026x05")], {
+        showAgain: jest.fn(async () => {
+          throw new CommunityError("network", "Failed to fetch");
+        }),
+      }),
+    );
+    const button = await screen.findByTestId(
+      "hidden-events-show-uuid-bml2026x05",
+      {},
+      FIRST_PAINT,
+    );
+    onlineManager.setOnline(false);
+    try {
+      await act(async () => {
+        fireEvent.press(button);
+      });
+      await act(async () => {
+        (mockConfirm.mock.calls[0]![0] as { onConfirm: () => void }).onConfirm();
+      });
+      expect(t.showAgain).toHaveBeenCalledTimes(1);
+      expect(await screen.findByTestId("hidden-events-show-error")).toHaveTextContent(
+        "No connection. Try again.",
+      );
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("refreshes the list when one was shown again by someone else meanwhile", async () => {

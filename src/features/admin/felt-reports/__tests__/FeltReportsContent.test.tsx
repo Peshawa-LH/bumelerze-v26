@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { StyleSheet } from "react-native";
 
@@ -62,7 +63,7 @@ const report = (
   state: "counted",
   excluded: null,
   event: quake(),
-  town: "Halabja",
+  town: "halabja",
   distanceKm: 14,
   phone: "A1B2C3D4",
   comment: null,
@@ -506,20 +507,323 @@ describe("Admin > Felt reports (B2.6 stage 3)", () => {
       "The sender withdrew this report. There is nothing left to do.",
     );
     await waitFor(() => expect(t.fetchPage).toHaveBeenCalledTimes(2));
+  });
 
+  it("keeps the Count again refusal on screen when the row leaves the list (3.21 withdrawn, 3.20 changed)", async () => {
+    const pages: Partial<Record<FeltReportFilter, FeltReportsPage[]>> = {
+      all: one([
+        report("r1"),
+        report("r2", {
+          state: "excluded",
+          excluded: { at: SENT, reason: "test", note: null },
+        }),
+      ]),
+      excluded: one([
+        report("r3", {
+          state: "excluded",
+          excluded: { at: SENT, reason: "test", note: null },
+        }),
+      ]),
+    };
+    let refusal = "admin_include_felt_report: withdrawn";
+    const t = await render(
+      ["felt.review"],
+      transport(pages, {
+        include: jest.fn(async () => {
+          // The next read no longer lists the row.
+          if (refusal.endsWith("withdrawn")) {
+            pages.all = one([report("r1")]);
+          } else {
+            pages.excluded = one([]);
+          }
+          throw new CommunityError("unknown", refusal);
+        }),
+      }),
+    );
     await act(async () => {
-      fireEvent.press(screen.getByTestId("exclude-sheet-r1-scrim"));
-    });
-    await act(async () => {
-      fireEvent.press(await screen.findByTestId("felt-report-include-r2"));
+      fireEvent.press(
+        await screen.findByTestId("felt-report-include-r2", {}, FIRST_PAINT),
+      );
     });
     await act(async () => {
       (mockConfirm.mock.calls[0]![0] as { onConfirm: () => void }).onConfirm();
     });
-    expect(await screen.findByTestId("felt-report-error-r2")).toHaveTextContent(
+    await waitFor(() => expect(screen.queryByTestId("felt-report-r2")).toBeNull());
+    expect(screen.getByTestId("felt-reports-action-error")).toHaveTextContent(
+      "The sender withdrew this report. There is nothing left to do.",
+    );
+
+    refusal = "admin_include_felt_report: not_excluded";
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("felt-reports-filter-excluded"));
+    });
+    await act(async () => {
+      fireEvent.press(await screen.findByTestId("felt-report-include-r3"));
+    });
+    await act(async () => {
+      (mockConfirm.mock.calls[1]![0] as { onConfirm: () => void }).onConfirm();
+    });
+    await waitFor(() => expect(screen.queryByTestId("felt-report-r3")).toBeNull());
+    expect(screen.getByTestId("felt-reports-action-error")).toHaveTextContent(
       "This report was already changed. The list is up to date now.",
     );
-    await waitFor(() => expect(t.fetchPage).toHaveBeenCalledTimes(3));
+    expect(t.include).toHaveBeenCalledTimes(2);
+  });
+
+  it("sends one Count again for a double confirm", async () => {
+    let finish: () => void = () => undefined;
+    const t = await render(
+      ["felt.review"],
+      transport(
+        {
+          all: one([
+            report("r2", {
+              state: "excluded",
+              excluded: { at: SENT, reason: "test", note: null },
+            }),
+          ]),
+        },
+        {
+          include: jest.fn(
+            () =>
+              new Promise<void>((resolve) => {
+                finish = resolve;
+              }),
+          ),
+        },
+      ),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await screen.findByTestId("felt-report-include-r2", {}, FIRST_PAINT),
+      );
+    });
+    const confirm = mockConfirm.mock.calls[0]![0] as { onConfirm: () => void };
+    await act(async () => {
+      confirm.onConfirm();
+      confirm.onConfirm();
+    });
+    expect(t.include).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish();
+    });
+  });
+
+  it("fails at once offline instead of sending the change later", async () => {
+    const t = await render(
+      ["felt.review"],
+      transport(
+        {
+          all: one([
+            report("r2", {
+              state: "excluded",
+              excluded: { at: SENT, reason: "test", note: null },
+            }),
+          ]),
+        },
+        {
+          include: jest.fn(async () => {
+            throw new CommunityError("network", "Failed to fetch");
+          }),
+        },
+      ),
+    );
+    const button = await screen.findByTestId("felt-report-include-r2", {}, FIRST_PAINT);
+    onlineManager.setOnline(false);
+    try {
+      await act(async () => {
+        fireEvent.press(button);
+      });
+      await act(async () => {
+        (mockConfirm.mock.calls[0]![0] as { onConfirm: () => void }).onConfirm();
+      });
+      // Tried now (and refused), not paused until the phone is back online.
+      expect(t.include).toHaveBeenCalledTimes(1);
+      expect(await screen.findByTestId("felt-reports-action-error")).toHaveTextContent(
+        "No connection. Try again.",
+      );
+    } finally {
+      onlineManager.setOnline(true);
+    }
+  });
+
+  it("never states the empty sentence before the list was read", async () => {
+    // The page opens while the phone is offline: the list read fails at once.
+    mockHub.fetchMyPermissions.mockImplementation(async () => {
+      onlineManager.setOnline(false);
+      return ["felt.review"];
+    });
+    const t = transport(
+      {},
+      {
+        fetchPage: jest.fn(async () => {
+          throw new CommunityError("network", "Failed to fetch");
+        }),
+      },
+    );
+    try {
+      await renderWithProviders(
+        <FeltReportsContent
+          transport={t}
+          hubTransport={mockHub}
+          photoTransport={photoTransport}
+        />,
+      );
+      expect(
+        await screen.findByTestId("felt-reports-list-error", {}, FIRST_PAINT),
+      ).toHaveTextContent("No connection. Try again.");
+      expect(screen.queryByTestId("felt-reports-empty")).toBeNull();
+    } finally {
+      onlineManager.setOnline(true);
+      mockHub.fetchMyPermissions.mockReset();
+    }
+    await cleanup();
+    await render(
+      ["felt.review"],
+      transport(
+        {},
+        { fetchPage: jest.fn(() => new Promise<FeltReportsPage>(() => undefined)) },
+      ),
+    );
+    expect(
+      await screen.findByTestId("felt-reports-loading", {}, FIRST_PAINT),
+    ).toBeTruthy();
+    expect(screen.queryByTestId("felt-reports-empty")).toBeNull();
+  });
+
+  it("keeps Show more off while the list is read again after a change", async () => {
+    let hold = false;
+    const pages = {
+      all: [
+        {
+          rows: [
+            report("r1"),
+            report("r2", {
+              state: "excluded",
+              excluded: { at: SENT, reason: "test" as const, note: null },
+            }),
+          ],
+          nextBefore: "cursor-1",
+        },
+        { rows: [report("r9")], nextBefore: null },
+      ],
+    };
+    const base = transport(pages);
+    const t = transport(pages, {
+      fetchPage: jest.fn(
+        (input: {
+          filter: FeltReportFilter;
+          eventId: string | null;
+          before: string | null;
+        }) =>
+          hold ? new Promise<FeltReportsPage>(() => undefined) : base.fetchPage(input),
+      ),
+      include: jest.fn(async () => {
+        hold = true;
+      }),
+    });
+    await render(["felt.review"], t);
+    expect(
+      (await screen.findByTestId("felt-reports-more", {}, FIRST_PAINT)).props
+        .accessibilityState,
+    ).toMatchObject({ disabled: false });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("felt-report-include-r2"));
+    });
+    await act(async () => {
+      (mockConfirm.mock.calls[0]![0] as { onConfirm: () => void }).onConfirm();
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByTestId("felt-reports-more").props.accessibilityState,
+      ).toMatchObject({
+        disabled: true,
+      }),
+    );
+    const calls = t.fetchPage.mock.calls.length;
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("felt-reports-more"));
+    });
+    expect(t.fetchPage.mock.calls.length).toBe(calls);
+  });
+
+  it("a slow Don’t count on one report never closes the sheet opened for another", async () => {
+    let finish: () => void = () => undefined;
+    const t = await render(
+      ["felt.review"],
+      transport(
+        { all: one([report("r1"), report("r2")]) },
+        {
+          exclude: jest.fn(
+            () =>
+              new Promise<void>((resolve) => {
+                finish = resolve;
+              }),
+          ),
+        },
+      ),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await screen.findByTestId("felt-report-exclude-r1", {}, FIRST_PAINT),
+      );
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("exclude-reason-test"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("exclude-confirm"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("exclude-sheet-r1-scrim"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("felt-report-exclude-r2"));
+    });
+    expect(screen.getByTestId("exclude-sheet-r2")).toBeTruthy();
+    await act(async () => {
+      finish();
+    });
+    expect(t.exclude).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("exclude-sheet-r2")).toBeTruthy();
+  });
+
+  it("shows a Don’t count refusal after the rows when its sheet was closed meanwhile", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    await render(
+      ["felt.review"],
+      transport(
+        { all: one([report("r1")]) },
+        {
+          exclude: jest.fn(
+            () =>
+              new Promise<void>((_resolve, reject) => {
+                fail = reject;
+              }),
+          ),
+        },
+      ),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await screen.findByTestId("felt-report-exclude-r1", {}, FIRST_PAINT),
+      );
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("exclude-reason-test"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("exclude-confirm"));
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("exclude-sheet-r1-scrim"));
+    });
+    await act(async () => {
+      fail(new CommunityError("unknown", "admin_exclude_felt_report: withdrawn"));
+    });
+    expect(await screen.findByTestId("felt-reports-action-error")).toHaveTextContent(
+      "The sender withdrew this report. There is nothing left to do.",
+    );
   });
 
   it("loads the next page with next_before (3.13)", async () => {
@@ -615,22 +919,92 @@ describe("Admin > Felt reports (B2.6 stage 3)", () => {
     }
   });
 
-  it("shows the phone only as its short code: never a coordinate or a long id", async () => {
-    await render(["felt.review"], transport({ all: one([report("r1")]) }));
-    const card = await screen.findByTestId("felt-report-r1", {}, FIRST_PAINT);
-    const texts: string[] = [];
+  it("shows the phone only as its short code: never an id, a storage path or a coordinate", async () => {
+    const REPORT_ID = "3f9a1c2e-1111-2222-3333-444455556666";
+    const EVENT_ID = "7d0b2a4c-aaaa-bbbb-cccc-ddddeeeeffff";
+    const PATH = "acc-5e6f7a8b-1234-4321-9999-000011112222/3f9a1c2e/photo.jpg";
+    await render(
+      ["felt.review"],
+      transport({
+        all: one([
+          report(REPORT_ID, {
+            event: quake({ eventId: EVENT_ID }),
+            comment: "The windows rattled",
+            photo: {
+              photoId: "9b8c7d6e-0000-1111-2222-333344445555",
+              storagePath: PATH,
+              status: "approved",
+            },
+          }),
+        ]),
+      }),
+    );
+    await act(async () => {
+      fireEvent.press(
+        await screen.findByTestId(
+          `felt-report-comment-toggle-${REPORT_ID}`,
+          {},
+          FIRST_PAINT,
+        ),
+      );
+      fireEvent.press(screen.getByTestId(`felt-report-photo-toggle-${REPORT_ID}`));
+    });
+    expect(screen.getByTestId(`felt-report-comment-${REPORT_ID}`)).toHaveTextContent(
+      "The windows rattled",
+    );
+    const seen: string[] = [];
     const walk = (node: unknown) => {
-      if (typeof node === "string") texts.push(node);
+      if (typeof node === "string") seen.push(node);
       else if (Array.isArray(node)) node.forEach(walk);
-      else if (node && typeof node === "object" && "children" in node) {
-        walk((node as { children: unknown }).children);
+      else if (node && typeof node === "object") {
+        const n = node as { props?: Record<string, unknown>; children?: unknown };
+        const label = n.props?.accessibilityLabel ?? n.props?.["aria-label"];
+        if (typeof label === "string") seen.push(label);
+        walk(n.children);
       }
     };
     walk(screen.toJSON());
-    const all = texts.join(" ");
-    expect(card).toHaveTextContent(/Phone \u2066A1B2C3D4\u2069/);
+    const all = seen.join(" | ");
+    expect(screen.getByTestId(`felt-report-where-${REPORT_ID}`)).toHaveTextContent(
+      /Phone \u2066A1B2C3D4\u2069/,
+    );
+    for (const secret of [
+      REPORT_ID,
+      EVENT_ID,
+      PATH,
+      "acc-5e6f7a8b",
+      "3f9a1c2e",
+      "photo.jpg",
+    ]) {
+      expect(all).not.toContain(secret);
+    }
     expect(all).not.toMatch(/\d+\.\d{3,}/);
-    expect(all).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/i);
+    expect(all).toContain("The windows rattled");
+  });
+
+  it("names the town in the reader's language, and leaves out an unknown id", async () => {
+    await render(
+      ["felt.review"],
+      transport({
+        all: one([report("r1", { town: "erbil" }), report("r2", { town: "not-a-town" })]),
+      }),
+    );
+    expect(
+      await screen.findByTestId("felt-report-where-r1", {}, FIRST_PAINT),
+    ).toHaveTextContent(/^Near Hawler · /);
+    expect(screen.getByTestId("felt-report-where-r2")).toHaveTextContent(/^\u2066?14/);
+    expect(screen.getByTestId("felt-report-where-r2")).not.toHaveTextContent(
+      /not-a-town|Near/,
+    );
+    await cleanup();
+    await i18n.changeLanguage("ckb");
+    await render(
+      ["felt.review"],
+      transport({ all: one([report("r1", { town: "erbil" })]) }),
+    );
+    expect(
+      await screen.findByTestId("felt-report-where-r1", {}, FIRST_PAINT),
+    ).toHaveTextContent(/هەولێر/);
   });
 
   it("joins the row's parts with an Arabic comma in Sorani", async () => {

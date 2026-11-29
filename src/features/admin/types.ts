@@ -154,8 +154,8 @@ export const ACTIVITY_ACTIONS = [
   { action: "event_hide", content: false },
   { action: "event_unhide", content: false },
   // Migration 0086: Admin > Felt reports (admin, official, moderator).
-  { action: "felt_report_exclude", content: false },
-  { action: "felt_report_include", content: false },
+  { action: "felt_report_exclude", content: true },
+  { action: "felt_report_include", content: true },
 ] as const;
 export type ActivityAction = (typeof ACTIVITY_ACTIONS)[number]["action"];
 

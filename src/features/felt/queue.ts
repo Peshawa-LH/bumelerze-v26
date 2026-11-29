@@ -592,7 +592,6 @@ export async function reconcileSubmittedReports(
     byDevice.set(item.tier1.deviceId, ids);
   }
   const gone = new Set<string>();
-  const notCounted = new Map<string, boolean>();
   for (const [deviceId, ids] of byDevice) {
     for (let start = 0; start < ids.length; start += RECONCILE_BATCH) {
       const batch = ids.slice(start, start + RECONCILE_BATCH);
@@ -605,24 +604,31 @@ export async function reconcileSubmittedReports(
           gone.add(id);
         }
       }
-      // "Not counted" (migration 0086): only from a real answer; offline or
-      // an older server leaves every flag as it is.
-      const excluded = await askExcluded(transport, batch, deviceId);
-      if (excluded) {
-        for (const id of batch) {
-          notCounted.set(id, excluded.has(id));
-        }
-      }
     }
   }
   if (gone.size > 0) {
     useFeltQueueStore.getState()._removeItems(gone);
   }
-  const { items, _patchItem } = useFeltQueueStore.getState();
-  for (const item of items) {
-    const next = notCounted.get(item.tier1.reportId);
-    if (next !== undefined && Boolean(item.notCounted) !== next) {
-      _patchItem(item.tier1.reportId, { notCounted: next });
+  // "Not counted" (migration 0086), only after the forget step above, so a
+  // slow or failing check never holds it up. Each answered batch is applied
+  // at once; offline, an older server or a failed batch leaves its flags as
+  // they are.
+  for (const [deviceId, ids] of byDevice) {
+    const kept = ids.filter((id) => !gone.has(id));
+    for (let start = 0; start < kept.length; start += RECONCILE_BATCH) {
+      const batch = kept.slice(start, start + RECONCILE_BATCH);
+      const excluded = await askExcluded(transport, batch, deviceId);
+      if (!excluded) {
+        continue;
+      }
+      const asked = new Set(batch);
+      const { items, _patchItem } = useFeltQueueStore.getState();
+      for (const item of items) {
+        const id = item.tier1.reportId;
+        if (asked.has(id) && Boolean(item.notCounted) !== excluded.has(id)) {
+          _patchItem(id, { notCounted: excluded.has(id) });
+        }
+      }
     }
   }
 }

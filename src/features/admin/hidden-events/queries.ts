@@ -99,10 +99,14 @@ export function useHiddenEventActions(
   const hide = useMutation({
     mutationFn: (input: HideInput) => transport.hide(input),
     onSuccess: refresh,
+    // Offline it fails at once, never sent later on reconnect.
+    networkMode: "always",
   });
   const showAgain = useMutation({
     mutationFn: (eventId: string) => transport.showAgain(eventId),
     onSuccess: refresh,
+    // Offline it fails at once, never sent later on reconnect.
+    networkMode: "always",
   });
   return {
     hide: (input: HideInput) => hide.mutateAsync(input),

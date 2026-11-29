@@ -59,19 +59,27 @@ export function useAdminHomeActions(
   const post = useMutation({
     mutationFn: (input: PostNoticeInput) => transport.postNotice(input),
     onSuccess: refresh,
+    // Offline it fails at once, never sent later on reconnect.
+    networkMode: "always",
   });
   const remove = useMutation({
     mutationFn: () => transport.removeNotice(),
     onSuccess: refresh,
+    // Offline it fails at once, never sent later on reconnect.
+    networkMode: "always",
   });
   const pin = useMutation({
     mutationFn: (input: { eventId: string; days: PinDays }) =>
       transport.pin(input.eventId, input.days),
     onSuccess: refresh,
+    // Offline it fails at once, never sent later on reconnect.
+    networkMode: "always",
   });
   const unpin = useMutation({
     mutationFn: (eventId: string) => transport.unpin(eventId),
     onSuccess: refresh,
+    // Offline it fails at once, never sent later on reconnect.
+    networkMode: "always",
   });
   return {
     postNotice: (input: PostNoticeInput) => post.mutateAsync(input),

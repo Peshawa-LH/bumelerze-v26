@@ -1,4 +1,7 @@
+import { onlineManager } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react-native";
+
+import { CommunityError } from "@/features/community/types";
 
 import i18n from "@/i18n";
 import {
@@ -187,6 +190,33 @@ describe("Admin > Home screen (B2.6 stage 1)", () => {
     expect(screen.getByTestId("home-admin-notice-error")).toHaveTextContent(
       "A message can be up to 200 characters.",
     );
+  });
+
+  it("offline, posting fails at once instead of being sent on reconnect", async () => {
+    const t = await render(
+      ["home.manage"],
+      transport(undefined, {
+        postNotice: jest.fn(async () => {
+          throw new CommunityError("network", "Failed to fetch");
+        }),
+      }),
+    );
+    await screen.findByTestId("home-admin-form", {}, FIRST_PAINT);
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId("home-admin-text-kmr"), "Silav");
+    });
+    onlineManager.setOnline(false);
+    try {
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("home-admin-post"));
+      });
+      expect(t.postNotice).toHaveBeenCalledTimes(1);
+      expect(await screen.findByTestId("home-admin-notice-error")).toHaveTextContent(
+        "No connection. Try again.",
+      );
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("shows an earthquake on Home for the chosen days", async () => {

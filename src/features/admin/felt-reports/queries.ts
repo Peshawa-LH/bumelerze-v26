@@ -41,6 +41,9 @@ export function useAdminFeltReports(
     enabled: enabled && isSupabaseConfigured(),
     staleTime: 15_000,
     retry: 0,
+    // Offline it fails at once ("No connection. Try again.") instead of
+    // waiting, paused, with nothing on screen saying so.
+    networkMode: "always",
     meta: NOT_PERSISTED,
   });
 }
@@ -57,6 +60,9 @@ export function useFeltFind(
     enabled: enabled && isSupabaseConfigured(),
     staleTime: 15_000,
     retry: 0,
+    // Offline it fails at once ("No connection. Try again.") instead of
+    // waiting, paused, with nothing on screen saying so.
+    networkMode: "always",
     meta: NOT_PERSISTED,
   });
 }
@@ -75,10 +81,14 @@ export function useFeltReportActions(
   const exclude = useMutation({
     mutationFn: (input: ExcludeInput) => transport.exclude(input),
     onSuccess: refresh,
+    // Never queued for later: offline it fails at once, so a change the
+    // reviewer gave up on is not sent on reconnect.
+    networkMode: "always",
   });
   const include = useMutation({
     mutationFn: (reportId: string) => transport.include(reportId),
     onSuccess: refresh,
+    networkMode: "always",
   });
   return {
     exclude: (input: ExcludeInput) => exclude.mutateAsync(input),

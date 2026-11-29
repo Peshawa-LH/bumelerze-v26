@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
@@ -8,6 +8,7 @@ import { UserText } from "@/components/UserText";
 import { AccountButton } from "@/features/account/components/AccountButton";
 import { communityErrorText } from "@/features/community/error-text";
 import { ActionButton } from "@/features/eventhub/components/ActionButton";
+import { areaTownName } from "@/features/eventhub/area";
 import type { EventHubTransport } from "@/features/eventhub/transport";
 import {
   formatAbsoluteDual,
@@ -30,6 +31,7 @@ import { useAdminFeltReports, useFeltFind, useFeltReportActions } from "./querie
 import {
   FELT_REPORT_FILTERS,
   type AdminFeltReport,
+  type ExcludeInput,
   type FeltFoundEvent,
   type FeltReportEvent,
   type FeltReportFilter,
@@ -70,7 +72,16 @@ export function FeltReportsContent({
   const [query, setQuery] = useState("");
   const [excludeFor, setExcludeFor] = useState<AdminFeltReport | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [rowError, setRowError] = useState<{ id: string; text: string } | null>(null);
+  // A refusal shown after the rows, not inside one: the row it was about
+  // may be gone once the list is read again (withdrawn, changed elsewhere).
+  const [pageError, setPageError] = useState<string | null>(null);
+  // One "Count again" at a time: native alerts can stack a second confirm.
+  const including = useRef(false);
+  // The report the sheet shows now (a slow change may finish after it closed).
+  const sheetFor = useRef<string | null>(null);
+  useEffect(() => {
+    sheetFor.current = excludeFor?.reportId ?? null;
+  }, [excludeFor]);
 
   const list = useAdminFeltReports(filter, event?.eventId ?? null, allowed, transport);
   const found = useFeltFind(query, allowed && finding, transport);
@@ -113,7 +124,9 @@ export function FeltReportsContent({
 
   function whereLine(row: AdminFeltReport): string {
     return [
-      row.town ? t("admin.feltReports.near", { town: row.town }) : null,
+      areaTownName(row.town, i18n.language)
+        ? t("admin.feltReports.near", { town: areaTownName(row.town, i18n.language) })
+        : null,
       row.distanceKm !== null
         ? t("admin.feltReports.distance", {
             number: isolateNumeric(formatEventDistanceKm(row.distanceKm, i18n.language)),
@@ -138,18 +151,40 @@ export function FeltReportsContent({
   }
 
   async function include(row: AdminFeltReport) {
+    if (including.current) {
+      return;
+    }
+    including.current = true;
     setBusy(row.reportId);
-    setRowError(null);
+    setPageError(null);
     try {
       await actions.include(row.reportId);
       snackbar.show({ message: t("admin.feltReports.includedDone") });
     } catch (error) {
-      setRowError({ id: row.reportId, text: feltReviewErrorText(t, error) });
+      setPageError(feltReviewErrorText(t, error));
       if (needsRefetch(error)) {
         actions.refresh();
       }
     } finally {
+      including.current = false;
       setBusy(null);
+    }
+  }
+
+  /** "Don't count" from the sheet. A refusal shows in the sheet while it is
+   * open for that report; when it was closed meanwhile, after the rows. */
+  async function exclude(input: ExcludeInput) {
+    setPageError(null);
+    try {
+      await actions.exclude(input);
+    } catch (error) {
+      if (sheetFor.current !== input.reportId) {
+        setPageError(feltReviewErrorText(t, error));
+        if (needsRefetch(error)) {
+          actions.refresh();
+        }
+      }
+      throw error;
     }
   }
 
@@ -159,7 +194,11 @@ export function FeltReportsContent({
       message: "",
       confirmLabel: t("admin.feltReports.include"),
       cancelLabel: t("eventHub.thread.cancel"),
-      onConfirm: () => void include(row),
+      onConfirm: () => {
+        if (!including.current) {
+          void include(row);
+        }
+      },
     });
   }
 
@@ -308,9 +347,7 @@ export function FeltReportsContent({
         </View>
       )}
 
-      {list.isLoading ? (
-        <Text style={meta}>{t("eventDetail.loading")}</Text>
-      ) : list.isError ? (
+      {list.isError ? (
         <View style={{ gap: spacing[1] }}>
           <Text accessibilityRole="alert" style={alert} testID="felt-reports-list-error">
             {communityErrorText(t, list.error)}
@@ -323,6 +360,11 @@ export function FeltReportsContent({
             />
           </View>
         </View>
+      ) : !list.isSuccess ? (
+        // Never read yet (or waiting): no "empty" sentence stated as fact.
+        <Text style={meta} testID="felt-reports-loading">
+          {t("eventDetail.loading")}
+        </Text>
       ) : rows.length === 0 ? (
         <Text style={meta} testID="felt-reports-empty">
           {t(`admin.feltReports.empty.${filter}`)}
@@ -338,15 +380,20 @@ export function FeltReportsContent({
           whereText={whereLine(row)}
           notCountedText={notCountedLine(row)}
           busy={busy !== null}
-          errorText={rowError?.id === row.reportId ? rowError.text : null}
           onExclude={() => {
-            setRowError(null);
+            setPageError(null);
             setExcludeFor(row);
           }}
           onInclude={() => askInclude(row)}
           photoTransport={photoTransport}
         />
       ))}
+
+      {pageError ? (
+        <Text accessibilityRole="alert" style={alert} testID="felt-reports-action-error">
+          {pageError}
+        </Text>
+      ) : null}
 
       {list.hasNextPage ? (
         <AccountButton
@@ -355,7 +402,9 @@ export function FeltReportsContent({
               ? t("eventDetail.loading")
               : t("admin.feltReports.showMore")
           }
-          disabled={list.isFetchingNextPage}
+          // Not while the list is read again after a change: the next page
+          // would cancel that read and leave a stale row.
+          disabled={list.isFetching || busy !== null}
           onPress={() => void list.fetchNextPage()}
           testID="felt-reports-more"
         />
@@ -363,10 +412,16 @@ export function FeltReportsContent({
 
       {excludeFor ? (
         <ExcludeSheet
+          key={excludeFor.reportId}
           report={excludeFor}
           line={firstLine(excludeFor)}
-          onClose={() => setExcludeFor(null)}
-          onExclude={actions.exclude}
+          onClose={() => {
+            // Only the sheet of this report: a slow change on report A must
+            // not close the sheet opened meanwhile for report B.
+            const closing = excludeFor.reportId;
+            setExcludeFor((current) => (current?.reportId === closing ? null : current));
+          }}
+          onExclude={exclude}
           onStale={actions.refresh}
         />
       ) : null}
@@ -446,7 +501,6 @@ function ReportCard({
   whereText,
   notCountedText,
   busy,
-  errorText,
   onExclude,
   onInclude,
   photoTransport,
@@ -457,7 +511,6 @@ function ReportCard({
   whereText: string;
   notCountedText: string | null;
   busy: boolean;
-  errorText: string | null;
   onExclude: () => void;
   onInclude: () => void;
   photoTransport: PhotoQueueTransport | undefined;
@@ -551,15 +604,6 @@ function ReportCard({
           testID={`felt-report-photo-${id}`}
           transport={photoTransport}
         />
-      ) : null}
-      {errorText ? (
-        <Text
-          accessibilityRole="alert"
-          style={[meta, { color: colors.status.danger }]}
-          testID={`felt-report-error-${id}`}
-        >
-          {errorText}
-        </Text>
       ) : null}
       <View style={styles.wrapRow}>
         {row.state === "excluded" ? (

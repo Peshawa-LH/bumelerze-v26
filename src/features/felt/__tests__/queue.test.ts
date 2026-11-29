@@ -685,7 +685,7 @@ describe("reconcileSubmittedReports (reports removed on the server)", () => {
   });
 });
 
-describe("reconcileSubmittedReports: \"Not counted\" (migration 0086)", () => {
+describe('reconcileSubmittedReports: "Not counted" (migration 0086)', () => {
   function transportWith(
     excluded: () => Promise<Set<string> | null>,
     existing: (ids: readonly string[]) => Set<string> | null = (ids) => new Set(ids),
@@ -754,7 +754,9 @@ describe("reconcileSubmittedReports: \"Not counted\" (migration 0086)", () => {
     let mode: "set" | "null" | "throw" = "set";
     const transport = transportWith(async () => {
       if (mode === "throw") throw new Error("offline");
-      return mode === "null" ? null : new Set([queue.useFeltQueueStore.getState().items[0]!.tier1.reportId]);
+      return mode === "null"
+        ? null
+        : new Set([queue.useFeltQueueStore.getState().items[0]!.tier1.reportId]);
     });
     const [a] = await twoSent(queue, transport);
     await queue.reconcileSubmittedReports(transport);
@@ -768,6 +770,69 @@ describe("reconcileSubmittedReports: \"Not counted\" (migration 0086)", () => {
     await expect(queue.reconcileSubmittedReports(transport)).resolves.toBeUndefined();
     expect(flag(queue, a)).toBe(true);
     expect(queue.useFeltQueueStore.getState().items).toHaveLength(2);
+  });
+
+  function sentItem(reportId: string, deviceId: string) {
+    return {
+      tier1: {
+        reportId,
+        deviceId,
+        eventId: null,
+        eventRegistration: null,
+        cartoonLevel: 4 as const,
+        location: SAMPLE_LOCATION,
+        feltAt: 1,
+        createdAt: 1,
+        submittedAt: 1,
+      },
+      tier2: null,
+      state: "submitted" as const,
+      attempts: 1,
+      lastAttemptAt: 1,
+      nextRetryAt: null,
+      photoState: null,
+    };
+  }
+
+  it("forgets server-deleted reports first: a stalled check never holds that up", async () => {
+    const queue = loadQueue();
+    queue.useFeltQueueStore.setState({
+      items: [sentItem("gone-1", "device-a"), sentItem("kept-1", "device-a")],
+    });
+    const transport = {
+      submitTier1: jest.fn(),
+      submitTier2: jest.fn(),
+      existingReportIds: jest.fn(async () => new Set(["kept-1"])),
+      // Never answers.
+      excludedReportIds: jest.fn(() => new Promise<Set<string> | null>(() => undefined)),
+    };
+    void queue.reconcileSubmittedReports(transport);
+    await waitFor(() => transport.excludedReportIds.mock.calls.length > 0);
+    expect(queue.useFeltQueueStore.getState().items.map((i) => i.tier1.reportId)).toEqual(
+      ["kept-1"],
+    );
+    // The forgotten report is not asked about.
+    expect(transport.excludedReportIds).toHaveBeenCalledWith(["kept-1"], "device-a");
+  });
+
+  it("keeps the flags of an answered batch when a later batch fails", async () => {
+    const queue = loadQueue();
+    queue.useFeltQueueStore.setState({
+      items: [sentItem("a-1", "device-a"), sentItem("b-1", "device-b")],
+    });
+    const transport = {
+      submitTier1: jest.fn(),
+      submitTier2: jest.fn(),
+      existingReportIds: jest.fn(async (ids: readonly string[]) => new Set(ids)),
+      excludedReportIds: jest.fn(async (_ids: readonly string[], device: string) => {
+        if (device === "device-b") throw new Error("offline");
+        return new Set(["a-1"]);
+      }),
+    };
+    await queue.reconcileSubmittedReports(transport);
+    expect(transport.excludedReportIds).toHaveBeenCalledTimes(2);
+    expect(flag(queue, "a-1")).toBe(true);
+    expect(flag(queue, "b-1")).toBeUndefined();
   });
 
   it("works as before without the method (26.5.2 transports)", async () => {
@@ -824,12 +889,14 @@ describe("details added before the first part reached the server (review note 3.
     const calls: string[] = [];
     let tier1Online = false;
     const transport = {
-      submitTier1: jest.fn(async (report: { reportId: string; eventRegistration: unknown }) => {
-        calls.push(`tier1:${JSON.stringify(report.eventRegistration)}`);
-        return tier1Online
-          ? { outcome: "submitted" as const, serverReportId: report.reportId }
-          : { outcome: "failed" as const, retryable: true };
-      }),
+      submitTier1: jest.fn(
+        async (report: { reportId: string; eventRegistration: unknown }) => {
+          calls.push(`tier1:${JSON.stringify(report.eventRegistration)}`);
+          return tier1Online
+            ? { outcome: "submitted" as const, serverReportId: report.reportId }
+            : { outcome: "failed" as const, retryable: true };
+        },
+      ),
       submitTier2: jest.fn(async (report: { detailId: string }) => {
         calls.push("tier2");
         return { outcome: "submitted" as const, serverReportId: report.detailId };
@@ -837,7 +904,12 @@ describe("details added before the first part reached the server (review note 3.
     };
 
     const tier1 = await enqueueTier1Report(
-      { cartoonLevel: 5, location: SAMPLE_LOCATION, eventId: "us7000urmia", eventRegistration: REGISTRATION },
+      {
+        cartoonLevel: 5,
+        location: SAMPLE_LOCATION,
+        eventId: "us7000urmia",
+        eventRegistration: REGISTRATION,
+      },
       transport,
     );
     await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "failed");
@@ -878,12 +950,20 @@ describe("details added before the first part reached the server (review note 3.
     };
 
     const tier1 = await enqueueTier1Report(
-      { cartoonLevel: 5, location: SAMPLE_LOCATION, eventId: "us7000urmia", eventRegistration: REGISTRATION },
+      {
+        cartoonLevel: 5,
+        location: SAMPLE_LOCATION,
+        eventId: "us7000urmia",
+        eventRegistration: REGISTRATION,
+      },
       transport,
     );
     expect(itemState(useFeltQueueStore, tier1.reportId)).toBe("syncing");
     await enqueueTier2Report(
-      { feltReportId: tier1.reportId, answers: { ...EMPTY_ANSWERS, comment: "Shook hard." } },
+      {
+        feltReportId: tier1.reportId,
+        answers: { ...EMPTY_ANSWERS, comment: "Shook hard." },
+      },
       transport,
     );
 

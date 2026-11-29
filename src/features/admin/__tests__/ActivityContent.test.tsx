@@ -146,6 +146,8 @@ describe("Admin > Activity", () => {
       );
       expect(await screen.findByTestId("activity-filter-comment_hide")).toBeTruthy();
       expect(screen.getByTestId("activity-filter-post_remove")).toBeTruthy();
+      // Migration 0086: moderators review felt reports, so they read those too.
+      expect(screen.getByTestId("activity-filter-felt_report_exclude")).toBeTruthy();
       expect(screen.queryByTestId("activity-filter-role_grant")).toBeNull();
       expect(screen.queryByTestId("activity-filter-password_reset")).toBeNull();
     });
