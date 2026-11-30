@@ -552,6 +552,32 @@ describe("Admin > Felt reports (B2.6 stage 3)", () => {
     expect(screen.getByTestId("felt-reports-action-error")).toHaveTextContent(
       "The sender withdrew this report. There is nothing left to do.",
     );
+    // Seen wherever the list is scrolled: the snackbar, and above the first row.
+    expect(screen.getByTestId("snackbar-message")).toHaveTextContent(
+      "The sender withdrew this report. There is nothing left to do.",
+    );
+    const order: string[] = [];
+    const walk = (node: unknown) => {
+      if (Array.isArray(node)) node.forEach(walk);
+      else if (node && typeof node === "object") {
+        const n = node as { props?: { testID?: unknown }; children?: unknown };
+        if (typeof n.props?.testID === "string") order.push(n.props.testID);
+        walk(n.children);
+      }
+    };
+    walk(screen.toJSON());
+    expect(order.indexOf("felt-reports-action-error")).toBeGreaterThan(-1);
+    expect(order.indexOf("felt-reports-action-error")).toBeLessThan(
+      order.indexOf("felt-report-r1"),
+    );
+    // Cleared by the next filter change.
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("felt-reports-filter-warned"));
+    });
+    expect(screen.queryByTestId("felt-reports-action-error")).toBeNull();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("felt-reports-filter-all"));
+    });
 
     refusal = "admin_include_felt_report: not_excluded";
     await act(async () => {
@@ -980,6 +1006,48 @@ describe("Admin > Felt reports (B2.6 stage 3)", () => {
     }
     expect(all).not.toMatch(/\d+\.\d{3,}/);
     expect(all).toContain("The windows rattled");
+  });
+
+  it("shows the distance as whole kilometres, grouped like other counts", async () => {
+    await render(
+      ["felt.review"],
+      transport({
+        all: one([report("r1", { distanceKm: 6 }), report("r2", { distanceKm: 1234 })]),
+      }),
+    );
+    expect(
+      await screen.findByTestId("felt-report-where-r1", {}, FIRST_PAINT),
+    ).toHaveTextContent(new RegExp("\u20666\u2069 km from the earthquake"));
+    expect(screen.getByTestId("felt-report-where-r2")).toHaveTextContent(
+      new RegExp("\u20661,234\u2069 km from the earthquake"),
+    );
+    await cleanup();
+    await i18n.changeLanguage("ckb");
+    await render(
+      ["felt.review"],
+      transport({
+        all: one([report("r1", { distanceKm: 6 }), report("r2", { distanceKm: 1234 })]),
+      }),
+    );
+    expect(
+      await screen.findByTestId("felt-report-where-r1", {}, FIRST_PAINT),
+    ).toHaveTextContent(new RegExp("\u2066٦\u2069 کم"));
+    expect(screen.getByTestId("felt-report-where-r2")).toHaveTextContent(
+      new RegExp("\u2066١,٢٣٤\u2069 کم"),
+    );
+  });
+
+  it("joins the admin earthquake line with an Arabic comma in Sorani, a dot in English", async () => {
+    await render(["felt.review"], transport({ all: one([report("r1")]) }));
+    expect(
+      await screen.findByTestId("felt-report-event-r1", {}, FIRST_PAINT),
+    ).toHaveTextContent(/M .*4\.6.* · Near Halabja · .*2026.* · .*bml2026x02/);
+    await cleanup();
+    await i18n.changeLanguage("ckb");
+    await render(["felt.review"], transport({ all: one([report("r1")]) }));
+    const line = await screen.findByTestId("felt-report-event-r1", {}, FIRST_PAINT);
+    expect(line).toHaveTextContent(/Near Halabja، /);
+    expect(line).not.toHaveTextContent(/·/);
   });
 
   it("names the town in the reader's language, and leaves out an unknown id", async () => {

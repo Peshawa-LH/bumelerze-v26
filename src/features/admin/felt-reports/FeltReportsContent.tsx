@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
-import { useSnackbar } from "@/components/Snackbar";
+import { SNACKBAR_ADMIN_MS, useSnackbar } from "@/components/Snackbar";
 import { UserText } from "@/components/UserText";
 import { AccountButton } from "@/features/account/components/AccountButton";
 import { communityErrorText } from "@/features/community/error-text";
@@ -12,13 +12,12 @@ import { areaTownName } from "@/features/eventhub/area";
 import type { EventHubTransport } from "@/features/eventhub/transport";
 import {
   formatAbsoluteDual,
-  formatEventDistanceKm,
   isolateLocalizedTime,
   isolateNumeric,
 } from "@/features/events/format";
 import { a11yState } from "@/lib/a11y-state";
 import { confirmDialog } from "@/lib/dialogs";
-import { localizeDigits } from "@/lib/format-numbers";
+import { formatIntegerLocalized, localizeDigits } from "@/lib/format-numbers";
 import { useTheme } from "@/theme";
 import { useEventLine } from "../hidden-events/event-line";
 import { formatCount } from "../people/format";
@@ -129,7 +128,7 @@ export function FeltReportsContent({
         : null,
       row.distanceKm !== null
         ? t("admin.feltReports.distance", {
-            number: isolateNumeric(formatEventDistanceKm(row.distanceKm, i18n.language)),
+            number: isolateNumeric(formatIntegerLocalized(row.distanceKm, i18n.language)),
           })
         : null,
       t("admin.feltReports.phone", { code: isolateNumeric(row.phone) }),
@@ -150,6 +149,14 @@ export function FeltReportsContent({
     return t("admin.feltReports.notCounted", { reason, sep: t("admin.joiner") });
   }
 
+  /** A refusal is seen wherever the list is scrolled: in the snackbar (an
+   * alert for screen readers, long enough to read) and at the top of the
+   * list until the next action or filter change. */
+  function showRefusal(text: string) {
+    setPageError(text);
+    snackbar.show({ message: text, durationMs: SNACKBAR_ADMIN_MS });
+  }
+
   async function include(row: AdminFeltReport) {
     if (including.current) {
       return;
@@ -161,7 +168,7 @@ export function FeltReportsContent({
       await actions.include(row.reportId);
       snackbar.show({ message: t("admin.feltReports.includedDone") });
     } catch (error) {
-      setPageError(feltReviewErrorText(t, error));
+      showRefusal(feltReviewErrorText(t, error));
       if (needsRefetch(error)) {
         actions.refresh();
       }
@@ -179,7 +186,7 @@ export function FeltReportsContent({
       await actions.exclude(input);
     } catch (error) {
       if (sheetFor.current !== input.reportId) {
-        setPageError(feltReviewErrorText(t, error));
+        showRefusal(feltReviewErrorText(t, error));
         if (needsRefetch(error)) {
           actions.refresh();
         }
@@ -204,6 +211,7 @@ export function FeltReportsContent({
 
   function choose(next: FeltFoundEvent) {
     setEvent(next);
+    setPageError(null);
     setFinding(false);
     setSearch("");
   }
@@ -231,7 +239,10 @@ export function FeltReportsContent({
               accessibilityRole="radio"
               accessibilityLabel={t(`admin.feltReports.filters.${value}`)}
               {...a11yState({ checked: selected, selected })}
-              onPress={() => setFilter(value)}
+              onPress={() => {
+                setFilter(value);
+                setPageError(null);
+              }}
               testID={`felt-reports-filter-${value}`}
               style={[
                 styles.chip,
@@ -263,7 +274,10 @@ export function FeltReportsContent({
           <View style={styles.wrapRow}>
             <ActionButton
               label={t("admin.feltReports.allEvents")}
-              onPress={() => setEvent(null)}
+              onPress={() => {
+                setEvent(null);
+                setPageError(null);
+              }}
               testID="felt-reports-all-events"
             />
           </View>
@@ -347,6 +361,12 @@ export function FeltReportsContent({
         </View>
       )}
 
+      {pageError ? (
+        <Text accessibilityRole="alert" style={alert} testID="felt-reports-action-error">
+          {pageError}
+        </Text>
+      ) : null}
+
       {list.isError ? (
         <View style={{ gap: spacing[1] }}>
           <Text accessibilityRole="alert" style={alert} testID="felt-reports-list-error">
@@ -388,12 +408,6 @@ export function FeltReportsContent({
           photoTransport={photoTransport}
         />
       ))}
-
-      {pageError ? (
-        <Text accessibilityRole="alert" style={alert} testID="felt-reports-action-error">
-          {pageError}
-        </Text>
-      ) : null}
 
       {list.hasNextPage ? (
         <AccountButton

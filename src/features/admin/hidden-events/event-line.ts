@@ -39,7 +39,7 @@ export function useEventLine() {
       event.bumelerzeId ? isolateNumeric(event.bumelerzeId) : null,
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(t("admin.joiner"));
 }
 
 /** A choice for "Card that stays": the same line with the phone's local
@@ -63,5 +63,5 @@ export function useCandidateLine() {
       event.bumelerzeId ? isolateNumeric(event.bumelerzeId) : null,
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(t("admin.joiner"));
 }
