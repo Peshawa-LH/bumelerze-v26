@@ -23,6 +23,11 @@ export const SNACKBAR_ADMIN_MS = 10_000;
  * uses the same number, so a snackbar on a tab screen sits right above it. */
 export const TAB_BAR_CONTENT_HEIGHT = 58;
 
+/** Space a scrolling page leaves under its last item, so that item can be
+ * scrolled clear of a snackbar (up to three lines plus its margins) and
+ * stays tappable while one is shown. */
+export const SNACKBAR_CLEARANCE = 104;
+
 export interface SnackbarOptions {
   /** Already translated. */
   message: string;

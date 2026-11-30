@@ -59,7 +59,7 @@ export function impactLine(t: TFunction, language: string, impact: HideImpact): 
     impact.onHome ? t("admin.hiddenEvents.impact.onHome") : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(t("admin.joiner"));
 }
 
 /** One choice of a vertical radio list: a full-width row at least 48 px

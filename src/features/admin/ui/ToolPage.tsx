@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { SNACKBAR_CLEARANCE } from "@/components/Snackbar";
 import { KEYBOARD_AWARE_SCROLL } from "@/lib/keyboard-scroll";
 import { useTheme } from "@/theme";
 import { useTextDir } from "./text-dir";
@@ -37,7 +38,9 @@ export function ToolPage({
         {
           gap: spacing[4],
           padding: spacing[4],
-          paddingBottom: insets.bottom + spacing[6],
+          // Room under the last row so its buttons can scroll above a
+          // snackbar (a refusal stays 10 s).
+          paddingBottom: insets.bottom + SNACKBAR_CLEARANCE,
         },
       ]}
     >
