@@ -423,6 +423,7 @@ export default function RootLayout() {
                   <Stack.Screen name="admin/alerts" />
                   <Stack.Screen name="admin/home" />
                   <Stack.Screen name="admin/hidden-earthquakes" />
+                  <Stack.Screen name="admin/felt-reports" />
                   <Stack.Screen name="officials" />
                   <Stack.Screen name="home/new" />
                   <Stack.Screen name="home/join" />
