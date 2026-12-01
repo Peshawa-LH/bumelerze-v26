@@ -420,6 +420,9 @@ export default function RootLayout() {
                   <Stack.Screen name="admin/moderation" />
                   <Stack.Screen name="admin/stats" />
                   <Stack.Screen name="admin/hubs" />
+                  <Stack.Screen name="admin/alerts" />
+                  <Stack.Screen name="admin/home" />
+                  <Stack.Screen name="admin/hidden-earthquakes" />
                   <Stack.Screen name="officials" />
                   <Stack.Screen name="home/new" />
                   <Stack.Screen name="home/join" />
@@ -438,6 +441,14 @@ export default function RootLayout() {
                   {/* The swipeable tour owns its horizontal swipes, so the iOS
                    * edge-swipe-back is off; Skip and the last button leave it. */}
                   <Stack.Screen name="tour" options={{ gestureEnabled: false }} />
+                  {/* The web's short event link (it forwards to the event). */}
+                  <Stack.Screen name="e/[id]" />
+                  {/* EVERY screen of this stack is declared in one of the two
+                   * gates. A screen left out is open to everyone, and before
+                   * onboarding the first open screen is where a new visitor
+                   * lands: the undeclared admin "Home screen" page greeted
+                   * every new visitor with "Not allowed." (found 2026-12-01).
+                   * `root-stack-gate.test` fails on a screen left out. */}
                 </Stack.Protected>
                 <Stack.Protected guard={!onboardingCompleted}>
                   <Stack.Screen name="onboarding" />
