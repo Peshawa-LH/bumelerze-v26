@@ -173,6 +173,13 @@ describe("app.config iOS store and compliance settings", () => {
     expect(config.android?.allowBackup).toBe(false);
   });
 
+  it("removes Android's Display over other apps permission, which only the development menu uses", () => {
+    // Expo's prebuild template writes it into the main manifest.
+    expect(config.android?.blockedPermissions).toContain(
+      "android.permission.SYSTEM_ALERT_WINDOW",
+    );
+  });
+
   it("removes Android's Physical activity permission, which only sensors the app never uses ask for", () => {
     // expo-sensors' own AndroidManifest.xml declares ACTIVITY_RECOGNITION
     // for its Pedometer and DeviceMotion modules.

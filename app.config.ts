@@ -311,7 +311,13 @@ const config: ExpoConfig = {
     // modules. The app reads only the accelerometer, which needs no
     // permission, so the request is removed from the merged manifest: no
     // "Physical activity" permission on the phone or in the Play listing.
-    blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],
+    // Expo's Android template asks for "Display over other apps"
+    // (SYSTEM_ALERT_WINDOW) for the development menu; the app never draws
+    // over other apps, so the release does not ask for it either.
+    blockedPermissions: [
+      "android.permission.ACTIVITY_RECOGNITION",
+      "android.permission.SYSTEM_ALERT_WINDOW",
+    ],
   },
   web: {
     // "single" (SPA) for hosted web builds: at the subdomain root
