@@ -1,6 +1,8 @@
+import { Platform } from "react-native";
+
 import { resolveIncomingLink } from "@/features/links/incoming";
 import { noteIncomingLink } from "@/features/links/pending-link";
-import { takeRestartResume } from "@/i18n/restart-resume";
+import { takeRestartResume, takeRestartResumeAsync } from "@/i18n/restart-resume";
 
 /**
  * iOS/Android: every address that opens the app passes through here first
@@ -18,10 +20,13 @@ import { takeRestartResume } from "@/i18n/restart-resume";
  *   app where it is.
  * - The development build's own links pass through untouched.
  * - Right after a restart the app made itself (a language switch that flips
- *   the reading direction), the first address is the screen the switch was
- *   made on, not the last link the app opened (src/i18n/restart-resume.ts).
+ *   the reading direction, an update applied on resume), the first address
+ *   is the noted screen, not the last link the app opened
+ *   (src/i18n/restart-resume.ts). iOS reads the note at once; Android reads
+ *   its first address asynchronously anyway, so the answer there is a
+ *   promise (Expo Router accepts both).
  *
- * Must never throw (a throw here can crash the app on launch).
+ * Must never throw or reject (a throw here can crash the app on launch).
  */
 export function redirectSystemPath({
   path,
@@ -29,14 +34,29 @@ export function redirectSystemPath({
 }: {
   path: string;
   initial: boolean;
-}): string | null {
+}): Promise<string | null> | string | null {
   try {
+    if (initial && Platform.OS === "android") {
+      return takeRestartResumeAsync().then(
+        (resume) => resume ?? openSystemPath(path, initial),
+        () => openSystemPath(path, initial),
+      );
+    }
     if (initial) {
       const resume = takeRestartResume();
       if (resume !== null) {
         return resume;
       }
     }
+    return openSystemPath(path, initial);
+  } catch {
+    return initial ? "/" : null;
+  }
+}
+
+/** The app path for an address the phone hands over (no restart note). */
+function openSystemPath(path: string, initial: boolean): string | null {
+  try {
     const link = resolveIncomingLink(path);
     if (link.kind === "passthrough") {
       return path;

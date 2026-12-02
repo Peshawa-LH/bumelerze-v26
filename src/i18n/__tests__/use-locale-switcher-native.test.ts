@@ -16,8 +16,12 @@ import { useLocaleSwitcher } from "../use-locale-switcher";
 jest.mock("../restart-app", () => ({ restartApp: jest.fn(async () => undefined) }));
 const mockCalls: string[] = [];
 jest.mock("../restart-resume", () => ({
-  forgetOpenedLink: () => mockCalls.push("forgetOpenedLink"),
-  rememberRestartResume: (path: string) => mockCalls.push(`remember ${path}`),
+  prepareForRestart: async (path: string) => {
+    mockCalls.push(`prepare ${path}`);
+  },
+  discardRestartResume: async () => {
+    mockCalls.push("discard");
+  },
 }));
 
 const mockedRestart = restartApp as jest.MockedFunction<typeof restartApp>;
@@ -96,7 +100,41 @@ it("[regression] comes back to the screen the switch was made on, and never to t
     await result.current.selectLocale("ckb");
   });
 
-  expect(mockCalls).toEqual(["forgetOpenedLink", "remember /settings", "restart"]);
+  expect(mockCalls).toEqual(["prepare /settings", "restart"]);
+});
+
+it("[regression] without a screen to come back to, restarts on Home, not on the launch link (Android A1-1)", async () => {
+  await i18n.changeLanguage("en");
+  setIsRTL(false);
+  mockedRestart.mockImplementation(async () => {
+    mockCalls.push("restart");
+  });
+  const { result } = await renderHook(() => useLocaleSwitcher());
+
+  await act(async () => {
+    await result.current.selectLocale("ckb");
+  });
+
+  expect(mockCalls).toEqual(["prepare /", "restart"]);
+});
+
+it("drops the note when the restart fails, so a later start opens what it is given", async () => {
+  await i18n.changeLanguage("en");
+  setIsRTL(false);
+  mockedRestart.mockImplementation(async () => {
+    throw new Error("no updates runtime");
+  });
+  const { result } = await renderHook(() =>
+    useLocaleSwitcher({ resumePath: "/settings" }),
+  );
+
+  let outcome: Awaited<ReturnType<typeof result.current.selectLocale>> | undefined;
+  await act(async () => {
+    outcome = await result.current.selectLocale("ckb");
+  });
+
+  expect(outcome).toEqual({ requiresRestart: true, restartFailed: true });
+  expect(mockCalls).toEqual(["prepare /settings", "discard"]);
 });
 
 it("notes nothing when the switch needs no restart", async () => {

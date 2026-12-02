@@ -4,7 +4,7 @@ import { I18nManager, Platform } from "react-native";
 
 import { changeLocale, isRTLLocale, type SupportedLocale } from "./index";
 import { restartApp } from "./restart-app";
-import { forgetOpenedLink, rememberRestartResume } from "./restart-resume";
+import { discardRestartResume, prepareForRestart } from "./restart-resume";
 
 export interface SelectLocaleResult {
   requiresRestart: boolean;
@@ -21,8 +21,8 @@ export interface UseLocaleSwitcherOptions {
    * tears down. Never called when no restart is needed. */
   onBeforeRestart?: () => void;
   /** The app path to come back to after the restart (the screen the switch
-   * was made on), instead of Home or the last link the app opened (iOS;
-   * `restart-resume.ts`). */
+   * was made on), instead of the last link the app opened; Home when not
+   * given (`restart-resume.ts`). */
   resumePath?: string;
 }
 
@@ -62,17 +62,17 @@ export function useLocaleSwitcher(
         return { requiresRestart: false, restartFailed: false };
       }
 
-      // The restart must not open the last link again, and comes back here.
-      forgetOpenedLink();
-      if (resumePath !== undefined) {
-        rememberRestartResume(resumePath);
-      }
+      // The restart must not open the last link again, and comes back here
+      // (on Android the launch link would otherwise win; A1-1).
+      await prepareForRestart(resumePath ?? "/");
       onBeforeRestart?.();
       setIsRestarting(true);
       try {
         await restartApp();
         return { requiresRestart: true, restartFailed: false };
       } catch {
+        // No restart: a later start opens what it is given.
+        await discardRestartResume();
         setIsRestarting(false);
         return { requiresRestart: true, restartFailed: true };
       }

@@ -7,10 +7,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { Settings } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Platform, Settings } from "react-native";
 
 import { useArrivedLinkStore } from "@/features/links/pending-link";
-import { rememberRestartResume } from "@/i18n/restart-resume";
+import { prepareForRestart, rememberRestartResume } from "@/i18n/restart-resume";
 import { redirectSystemPath } from "../+native-intent";
 
 // The app's user defaults, behind React Native's own `Settings` (iOS).
@@ -23,13 +24,20 @@ jest.mock("react-native/Libraries/Settings/NativeSettingsManager", () => ({
   },
 }));
 
-beforeEach(() => {
+const ORIGINAL_OS = Platform.OS;
+
+beforeEach(async () => {
   useArrivedLinkStore.setState({ arrived: null });
+  await AsyncStorage.clear();
+});
+
+afterEach(() => {
+  Platform.OS = ORIGINAL_OS;
 });
 
 describe("redirectSystemPath", () => {
-  it("[regression] opens the screen a language switch was made on after its restart, not the last link (parity re-check K1)", () => {
-    rememberRestartResume("/settings");
+  it("[regression] opens the screen a language switch was made on after its restart, not the last link (parity re-check K1)", async () => {
+    await rememberRestartResume("/settings");
     // iOS hands the app the last link it opened, long before the switch.
     expect(
       redirectSystemPath({ path: "bumelerze://event/bml20170001", initial: true }),
@@ -41,8 +49,8 @@ describe("redirectSystemPath", () => {
     ).toBe("/event/bml20170001");
   });
 
-  it("leaves a link that arrives while the app runs alone, even with a note waiting", () => {
-    rememberRestartResume("/settings");
+  it("leaves a link that arrives while the app runs alone, even with a note waiting", async () => {
+    await rememberRestartResume("/settings");
     expect(
       redirectSystemPath({ path: "bumelerze://event/bml20170001", initial: false }),
     ).toBe("/event/bml20170001");
@@ -81,6 +89,56 @@ describe("redirectSystemPath", () => {
   it("does not note a plain start of the app", () => {
     expect(redirectSystemPath({ path: "bumelerze://", initial: true })).toBe("/");
     expect(useArrivedLinkStore.getState().arrived).toBeNull();
+  });
+});
+
+describe("redirectSystemPath on Android (check A1-1)", () => {
+  beforeEach(() => {
+    Platform.OS = "android";
+  });
+
+  it("[regression] after a language switch opens Settings, not the link that launched the app", async () => {
+    await prepareForRestart("/settings");
+    // Android hands over the launch intent's link again after the restart.
+    await expect(
+      redirectSystemPath({ path: "bumelerze://event/bml20170001", initial: true }),
+    ).resolves.toBe("/settings");
+    expect(useArrivedLinkStore.getState().arrived).toBeNull();
+    // Once only: the next start opens what it is given.
+    await expect(
+      redirectSystemPath({ path: "bumelerze://event/bml20170001", initial: true }),
+    ).resolves.toBe("/event/bml20170001");
+    expect(useArrivedLinkStore.getState().arrived).toBe("/event/bml20170001");
+  });
+
+  it("an update applied on resume restarts on Home, not on the launch link", async () => {
+    await prepareForRestart();
+    await expect(
+      redirectSystemPath({ path: "bumelerze://event/bml20170001", initial: true }),
+    ).resolves.toBe("/");
+  });
+
+  it("without a note opens links as before", async () => {
+    await expect(
+      redirectSystemPath({ path: "https://app.bumelerze.com/e/bml20170001", initial: true }),
+    ).resolves.toBe("/event/bml20170001");
+    await expect(
+      redirectSystemPath({ path: "bumelerze://auth/callback?code=abc", initial: true }),
+    ).resolves.toBe("/");
+  });
+
+  it("an unreadable store opens the link, never a crash", async () => {
+    jest.spyOn(AsyncStorage, "getItem").mockRejectedValueOnce(new Error("disk"));
+    await expect(
+      redirectSystemPath({ path: "bumelerze://event/bml20170001", initial: true }),
+    ).resolves.toBe("/event/bml20170001");
+  });
+
+  it("a link that arrives while the app runs is answered at once", async () => {
+    await prepareForRestart("/settings");
+    expect(
+      redirectSystemPath({ path: "bumelerze://event/bml20170001", initial: false }),
+    ).toBe("/event/bml20170001");
   });
 });
 

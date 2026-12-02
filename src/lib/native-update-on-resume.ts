@@ -2,7 +2,7 @@ import { onlineManager } from "@tanstack/react-query";
 import * as Updates from "expo-updates";
 import { AppState } from "react-native";
 
-import { forgetOpenedLink } from "@/i18n/restart-resume";
+import { discardRestartResume, prepareForRestart } from "@/i18n/restart-resume";
 
 /**
  * iOS/Android, update on resume: the installed app's half of the web's
@@ -133,10 +133,16 @@ export function expoUpdatesEnvironment(): NativeUpdateEnvironment {
       const result = await Updates.fetchUpdateAsync();
       return result.isNew || result.isRollBackToEmbedded;
     },
-    reload: () => {
-      // Restarted at a tab root: not on the last link the app opened.
-      forgetOpenedLink();
-      return Updates.reloadAsync();
+    reload: async () => {
+      // Restarted at a tab root: on Home, not on the last link the app
+      // opened (on Android the launch link would otherwise win; A1-1).
+      await prepareForRestart("/");
+      try {
+        await Updates.reloadAsync();
+      } catch (error) {
+        await discardRestartResume();
+        throw error;
+      }
     },
     // The connection as React Query sees it.
     isOnline: () => onlineManager.isOnline(),
