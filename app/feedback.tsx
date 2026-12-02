@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderBackButton } from "@/components/HeaderBackButton";
+import { KeyboardAvoidingScreen } from "@/components/KeyboardAvoidingScreen";
 import {
   FEEDBACK_PHOTO_MAX_COUNT,
   enqueueFeedback,
@@ -256,18 +257,18 @@ export default function FeedbackScreen() {
     );
   }
 
+  // The Send button is docked at the bottom: it moves up with the keyboard
+  // (Android check A1-5).
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: colors.surface.base,
-          paddingTop: spacing[4],
-          paddingBottom: insets.bottom + spacing[5],
-          paddingStart: spacing[5],
-          paddingEnd: spacing[5],
-        },
-      ]}
+    <KeyboardAvoidingScreen
+      bottomInset={insets.bottom}
+      style={{
+        backgroundColor: colors.surface.base,
+        paddingTop: spacing[4],
+        paddingBottom: insets.bottom + spacing[5],
+        paddingStart: spacing[5],
+        paddingEnd: spacing[5],
+      }}
     >
       <Stack.Screen
         options={{
@@ -574,7 +575,7 @@ export default function FeedbackScreen() {
           {t("feedback.submit")}
         </Text>
       </Pressable>
-    </View>
+    </KeyboardAvoidingScreen>
   );
 }
 
