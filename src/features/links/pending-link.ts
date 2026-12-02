@@ -153,9 +153,13 @@ export function usePendingLink({ ready, onboardingCompleted }: PendingLinkOption
     }
   }, [ready, hydrated, arrived, onboardingCompleted, pathname, router]);
 
-  // Onboarding is done: open the kept link once.
+  // Onboarding is done: open the kept link once, as soon as the root stack has
+  // swapped the onboarding for the tabs. Pushed in the same moment the flag
+  // flips, the tabs did not exist yet and the link landed on Home
+  // (`/?id=<id>` for an event; found 2026-12-01).
+  const mainStackShown = !isOnboardingPath(pathname);
   useEffect(() => {
-    if (!ready || !hydrated || !onboardingCompleted || pending === null) {
+    if (!ready || !hydrated || !onboardingCompleted || pending === null || !mainStackShown) {
       return;
     }
     const { savedAt, clear } = usePendingLinkStore.getState();
@@ -163,5 +167,5 @@ export function usePendingLink({ ready, onboardingCompleted }: PendingLinkOption
     if (savedAt !== null && Date.now() - savedAt <= PENDING_LINK_MAX_AGE_MS) {
       router.push(pending as Href);
     }
-  }, [ready, hydrated, onboardingCompleted, pending, router]);
+  }, [ready, hydrated, onboardingCompleted, pending, mainStackShown, router]);
 }

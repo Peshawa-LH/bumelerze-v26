@@ -50,6 +50,15 @@ describe("a link that opens the app before onboarding is done", () => {
     expect(mockPush).not.toHaveBeenCalled();
     expect(usePendingLinkStore.getState().pending).toBe("/event/bml20170001");
 
+    // Onboarding just completed, but the onboarding screen is still the one
+    // shown: a push now would land on Home (the tabs do not exist yet).
+    mockPathname = "/onboarding/done";
+    await rerender(DONE);
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(usePendingLinkStore.getState().pending).toBe("/event/bml20170001");
+
+    // The root stack has swapped in the tabs (Home): now it opens.
+    mockPathname = "/";
     await rerender(DONE);
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith("/event/bml20170001");
@@ -85,6 +94,7 @@ describe("a link that opens the app before onboarding is done", () => {
     });
     expect(usePendingLinkStore.getState().hasHydrated).toBe(true);
 
+    mockPathname = "/";
     await renderPendingLink(DONE);
     expect(mockPush).toHaveBeenCalledWith("/u/peshawa");
   });
@@ -95,6 +105,7 @@ describe("a link that opens the app before onboarding is done", () => {
       savedAt: Date.now(),
       hasHydrated: false,
     });
+    mockPathname = "/";
     await renderPendingLink(DONE);
     expect(mockPush).not.toHaveBeenCalled();
 
@@ -110,6 +121,7 @@ describe("a link that opens the app before onboarding is done", () => {
     await act(async () => {
       noteIncomingLink("/event/bml2");
     });
+    mockPathname = "/";
     await rerender(DONE);
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith("/event/bml2");
@@ -120,6 +132,7 @@ describe("a link that opens the app before onboarding is done", () => {
       pending: "/event/bml1",
       savedAt: Date.now() - PENDING_LINK_MAX_AGE_MS - 1000,
     });
+    mockPathname = "/";
     await renderPendingLink(DONE);
     expect(mockPush).not.toHaveBeenCalled();
     expect(usePendingLinkStore.getState().pending).toBeNull();
