@@ -1,13 +1,15 @@
-import * as Linking from "expo-linking";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
+import { openNotificationSettings } from "../open-notification-settings";
+
 /**
  * Settings-link row shown only while notification permission is denied —
  * same pattern as `app/(tabs)/(settings)/settings.tsx`'s `LocationPermissionSection`
- * (status text + "Open Settings" deep link into the OS settings app,
+ * (status text + "Open Settings" deep link into the OS settings app — on
+ * Android the app's own Notifications page, `open-notification-settings.ts` —
  * since neither platform lets an app re-prompt after an explicit denial).
  */
 export function PermissionDeniedRow() {
@@ -35,7 +37,7 @@ export function PermissionDeniedRow() {
       </Text>
       <Pressable
         accessibilityRole="button"
-        onPress={() => void Linking.openSettings()}
+        onPress={() => void openNotificationSettings()}
         hitSlop={12}
         style={styles.target}
         testID="notification-permission-open-settings"

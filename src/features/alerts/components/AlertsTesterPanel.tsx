@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
-import * as Linking from "expo-linking";
 import type { TFunction } from "i18next";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { formatDateOnly } from "@/features/events";
+import { openNotificationSettings } from "@/features/notifications/open-notification-settings";
 import { formatIntegerLocalized } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
@@ -304,7 +304,7 @@ function DeviceStatus({
         <ActionButton
           primary
           label={t("notificationSettings.permission.openSettings")}
-          onPress={() => void Linking.openSettings()}
+          onPress={() => void openNotificationSettings()}
           testID="alerts-device-open-settings"
         />
       </View>
