@@ -49,6 +49,7 @@ import {
   type MagnitudeRange,
 } from "@/features/map/filters";
 import { homeBboxAround } from "@/features/map/home-view";
+import { mapBackTarget } from "@/features/map/map-back";
 import {
   activeOverlayIds,
   AFEAD_HIT_LAYER_ID,
@@ -87,6 +88,7 @@ import { isCompactMapControlsWidth } from "@/features/map/responsive";
 import { DEFAULT_MAP_SCOPE, WORLD_VIEW_BBOX, type MapScope } from "@/features/map/scope";
 import type { MapStyleCatalogId } from "@/features/map/style-catalog";
 import { useNativeBasemap } from "@/features/map/use-native-basemap";
+import { useHardwareBack } from "@/lib/use-hardware-back";
 import { useTheme, READING_START } from "@/theme";
 
 /**
@@ -495,6 +497,22 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
     setOverlayInfo(null);
     setOpenControl(null);
   }, []);
+
+  // Android Back closes what is open on the map, one step per press, before
+  // it leaves the tab (A1-2; `map-back.ts`).
+  useHardwareBack(() => {
+    const target = mapBackTarget({
+      controlOpen: openControl !== null,
+      sheetOpen: eventSheet.content !== null,
+      infoOpen: overlayInfo !== null,
+    });
+    if (target === "control") setOpenControl(null);
+    else if (target === "sheet") {
+      if (sheetRef.current) sheetRef.current.requestClose();
+      else eventSheet.dismiss();
+    } else if (target === "info") setOverlayInfo(null);
+    return target !== null;
+  });
 
   const handleStyleChange = useCallback(
     (nextStyleId: MapStyleCatalogId) => setStyleId(nextStyleId),
