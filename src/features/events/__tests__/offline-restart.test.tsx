@@ -139,6 +139,13 @@ function lastSavedCopy(): PersistedClient | null {
   return raw ? (JSON.parse(raw) as PersistedClient) : null;
 }
 
+/** The region feed's state in that copy. */
+function savedRegionState() {
+  return lastSavedCopy()?.clientState.queries.find(
+    (query) => JSON.stringify(query.queryKey) === JSON.stringify(eventsQueryKeys.region),
+  )?.state;
+}
+
 /**
  * First session: the feed loads, then a refresh fails on a network that
  * reaches nothing. Resolves once the save that follows the failure is on
@@ -160,9 +167,15 @@ async function loadThenFailARefresh(): Promise<number> {
   await waitFor(() => expect(result.current.isOfflineIsh).toBe(true));
   const failedAt = client.getQueryState(eventsQueryKeys.region)?.errorUpdatedAt ?? 0;
   expect(failedAt).toBeGreaterThan(0);
-  // Saves are throttled (one a second); wait for the one made at the failure.
+  // Saves are throttled (one a second); wait for the one made after the
+  // failure. It is the copy that carries the failure's time: the copy saved
+  // when the feed loaded can bear the same millisecond as the failure (the
+  // mocked providers answer at once), so the time of the save cannot tell
+  // the two apart. Waiting on it let the restart read the copy from before
+  // the failure, which counts as just loaded and is not refreshed (about 1
+  // run in 4, 2 Dec 2026).
   await waitFor(
-    () => expect(lastSavedCopy()?.timestamp ?? 0).toBeGreaterThanOrEqual(failedAt),
+    () => expect(savedRegionState()?.errorUpdatedAt).toBe(failedAt),
     { timeout: 3000 },
   );
 
