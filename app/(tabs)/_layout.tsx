@@ -155,6 +155,9 @@ export default function TabLayout() {
   );
 }
 
+/** Android: the largest text size a tab label follows (see `nativeTabBarLabel`). */
+const TAB_LABEL_MAX_FONT_SCALE_ANDROID = 1.3;
+
 /**
  * iOS/Android: the tab label drawn by the app instead of React Navigation's,
  * so it can shrink to fit. React Navigation's label is one line that iOS
@@ -178,8 +181,13 @@ function nativeTabBarLabel(style: TextStyle) {
         // fill it), so a larger label would be cut at the bottom. As in
         // UIKit's own tab bars, and as React Navigation's label did on iOS,
         // the text-size setting reaches the label through the button's
-        // long-press Large Content Viewer instead.
-        maxFontSizeMultiplier={Platform.OS === "ios" ? 1 : undefined}
+        // long-press Large Content Viewer instead. Android has no such
+        // viewer: the label grows with the phone's text size up to 130 %,
+        // which still fits; at 200 % it ran onto the gesture bar and
+        // "ڕێکخستنەکان" was cut at the screen edge (A2-2).
+        maxFontSizeMultiplier={
+          Platform.OS === "ios" ? 1 : TAB_LABEL_MAX_FONT_SCALE_ANDROID
+        }
         style={[{ textAlign: "center", backgroundColor: "transparent", color }, style]}
       >
         {children}

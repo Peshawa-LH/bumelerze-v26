@@ -6,7 +6,7 @@
  */
 import { readdirSync, statSync } from "fs";
 import { join, relative } from "path";
-import { Text } from "react-native";
+import { Platform, Text } from "react-native";
 import { renderRouter, screen } from "expo-router/testing-library";
 import { Stack } from "expo-router";
 
@@ -65,5 +65,29 @@ describe("tab labels on iOS", () => {
     await renderRouter(context() as never, { initialUrl: "/" });
     expect(await screen.findByLabelText("ڕێکخستنەکان")).toBeTruthy();
     expect(screen.getByLabelText("ماڵەوە")).toBeTruthy();
+  });
+});
+
+/**
+ * A2-2 (Android parity sweep 2026-12-03): at Android's largest text size
+ * (200 %) the labels grew to twice their size in the fixed bar; "Settings"
+ * (ڕێکخستنەکان) shrank to fit and was cut at the screen edge, and the
+ * labels ran onto the gesture bar. iOS keeps the label at 100 % (the long
+ * press shows it large); Android lets it grow to 130 %, which fits.
+ */
+describe("tab labels on Android", () => {
+  const original = Platform.OS;
+  afterAll(async () => {
+    Platform.OS = original;
+    await i18n.changeLanguage("en");
+  });
+
+  it("[regression] grow with the phone's text size only up to 130 %", async () => {
+    Platform.OS = "android";
+    await i18n.changeLanguage("ckb");
+    await renderRouter(context() as never, { initialUrl: "/" });
+    const label = await screen.findByText("ڕێکخستنەکان");
+    expect(label.props.maxFontSizeMultiplier).toBe(1.3);
+    expect(label.props.adjustsFontSizeToFit).toBe(true);
   });
 });
