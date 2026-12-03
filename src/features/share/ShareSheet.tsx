@@ -19,6 +19,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { sheetKeyboardBehavior } from "@/lib/sheet-keyboard";
 import type { Event } from "@/features/events";
 import type { GuidelinesTransport } from "@/features/guidelines";
 import type { PostsTransport } from "@/features/posts/transport";
@@ -395,10 +396,7 @@ function SheetRoot({
     return <View style={style}>{children}</View>;
   }
   return (
-    <KeyboardAvoidingView
-      style={style}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    <KeyboardAvoidingView style={style} behavior={sheetKeyboardBehavior()}>
       {children}
     </KeyboardAvoidingView>
   );

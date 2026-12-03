@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { sheetKeyboardBehavior } from "@/lib/sheet-keyboard";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 /** The bottom sheet every People dialog uses: a scrim, a title row with a
@@ -42,10 +42,7 @@ export function Sheet({
       onRequestClose={onClose}
       statusBarTranslucent
     >
-      <KeyboardAvoidingView
-        style={styles.root}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
+      <KeyboardAvoidingView style={styles.root} behavior={sheetKeyboardBehavior()}>
         <Pressable
           testID={`${testID}-scrim`}
           accessibilityRole="button"
