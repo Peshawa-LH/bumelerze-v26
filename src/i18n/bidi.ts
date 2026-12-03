@@ -47,10 +47,15 @@ export function leadWithRtlMark(text: string): string {
   if (text.startsWith(RIGHT_TO_LEFT_MARK) || firstStrongDirection(text) !== "ltr") {
     return text;
   }
+  return hasRightToLeftLetter(text) ? RIGHT_TO_LEFT_MARK + text : text;
+}
+
+/** True when the text has at least one right-to-left letter (Sorani, Arabic). */
+export function hasRightToLeftLetter(text: string): boolean {
   for (const character of text) {
     if (LETTER.test(character) && RTL_BLOCK.test(character)) {
-      return RIGHT_TO_LEFT_MARK + text;
+      return true;
     }
   }
-  return text;
+  return false;
 }

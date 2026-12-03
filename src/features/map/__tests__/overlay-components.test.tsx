@@ -1,5 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
+import { Platform, StyleSheet } from "react-native";
+
 import i18n from "@/i18n";
 
 import { MapOverlayInfoCard } from "../components/MapOverlayInfoCard";
@@ -22,6 +24,35 @@ describe("map overlay legend and card", () => {
     expect(screen.getByText(i18n.t("map.legend.afeadConfidence"))).toBeTruthy();
     expect(screen.getByText(i18n.t("map.legend.site"))).toBeTruthy();
     expect(screen.queryByText(i18n.t("map.legend.quakes"))).toBeNull();
+  });
+
+  it("[A2-10] on the web sits at the bottom left in Sorani too, clear of the map's (i) button", async () => {
+    await act(async () => {
+      await i18n.changeLanguage("ckb");
+    });
+    const original = Platform.OS;
+    Platform.OS = "web";
+    try {
+      await render(<MapOverlayLegend active={["site-vs30"]} compact />);
+      const style = StyleSheet.flatten(
+        screen.getByTestId("map-overlay-legend").props.style,
+      );
+      expect(style.left).toBe(8);
+      expect(style.right).toBeUndefined();
+    } finally {
+      Platform.OS = original;
+    }
+  });
+
+  it("on the phones keeps the reading-start side in Sorani (the layout mirrors it)", async () => {
+    await act(async () => {
+      await i18n.changeLanguage("ckb");
+    });
+    await render(<MapOverlayLegend active={["site-vs30"]} compact />);
+    const style = StyleSheet.flatten(
+      screen.getByTestId("map-overlay-legend").props.style,
+    );
+    expect(style.right).toBe(8);
   });
 
   it("starts collapsed on a phone and opens on tap", async () => {

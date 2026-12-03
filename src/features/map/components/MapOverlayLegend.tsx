@@ -1,7 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { isRTLLocale } from "@/i18n";
 import { useTheme, nativeFontFamily } from "@/theme";
@@ -79,7 +79,11 @@ export function MapOverlayLegend({ active, compact }: MapOverlayLegendProps) {
       testID="map-overlay-legend"
       style={[
         styles.card,
-        rtl ? styles.right : styles.left,
+        // The reading-start corner. The phones mirror `right` to the left
+        // under a right-to-left layout, beside their own (i) button; the
+        // web does not mirror, and MapLibre's (i) button sits bottom right
+        // in every language, so the web keeps the left (A2-10).
+        rtl && Platform.OS !== "web" ? styles.right : styles.left,
         {
           backgroundColor: colors.surface.raised,
           borderColor: colors.border.default,

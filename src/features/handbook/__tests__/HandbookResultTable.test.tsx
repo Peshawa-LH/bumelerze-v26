@@ -153,6 +153,18 @@ describe("HandbookResultTable", () => {
     expect(isc.props.children).toBe(isolateNumeric("Ss ١.٢٢g / S1 ٠.٤٩g / PGA ٠.٢٤g"));
   });
 
+  it("[A2-10] keeps a Latin-only source citation in its own order inside the Sorani card", async () => {
+    await i18n.changeLanguage("ckb");
+    await render(<HandbookResultTable result={FULL_RESULT} />);
+
+    // Unisolated, the right-to-left paragraph moved the closing "/" of the
+    // web address to the start of the line ("/from https://…") on the web.
+    expect(screen.getByText(`\u2066${FULL_RESULT.vs30Citation}\u2069`)).toBeTruthy();
+    // A Sorani citation keeps the card's own direction (B-7): not isolated.
+    const sorani = i18n.t("handbook.rows.siteClass.citation");
+    expect(screen.getByText(sorani)).toBeTruthy();
+  });
+
   it("shows the honest outside-zonation / unavailable states and hides the soil section entirely when out of coverage", async () => {
     await render(<HandbookResultTable result={OUT_OF_COVERAGE_RESULT} />);
 

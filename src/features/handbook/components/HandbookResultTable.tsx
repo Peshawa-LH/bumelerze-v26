@@ -2,7 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { isolateNumeric } from "@/features/events";
-import { directionProps, directionStyle } from "@/i18n";
+import { directionProps, directionStyle, isRTLLocale } from "@/i18n";
+import { hasRightToLeftLetter } from "@/i18n/bidi";
 import { GMPE_SET_LABEL } from "../config";
 import {
   formatHandbookResultsTitle,
@@ -42,6 +43,15 @@ function RowShell({ label, value, citation, sublabel }: RowShellProps) {
   const { colors, typography, spacing } = useTheme();
   const dirProps = directionProps(i18n.language);
   const dirStyle = directionStyle(i18n.language);
+  // A source quoted as it is, in Latin only (the Vs30 grid's "Index of
+  // /pub/srtm30_plus … from https://…/"), keeps its own left-to-right order
+  // inside a Sorani or Arabic card; the right-to-left paragraph moved the
+  // closing "/" to the start of the line (A2-10). Citations with Sorani or
+  // Arabic words keep the card's direction (B-7).
+  const shownCitation =
+    isRTLLocale(i18n.language) && !hasRightToLeftLetter(citation)
+      ? `${LEFT_TO_RIGHT_ISOLATE}${citation}${POP_ISOLATE}`
+      : citation;
   return (
     <View style={[styles.row, { borderColor: colors.border.default, gap: spacing[1], padding: spacing[3] }]}>
       <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
@@ -70,11 +80,14 @@ function RowShell({ label, value, citation, sublabel }: RowShellProps) {
         {...dirProps}
         style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), fontStyle: "italic", ...dirStyle }}
       >
-        {citation}
+        {shownCitation}
       </Text>
     </View>
   );
 }
+
+const LEFT_TO_RIGHT_ISOLATE = "\u2066";
+const POP_ISOLATE = "\u2069";
 
 /** The honest empty-state row (no number for this coordinate): same shell,
  * same direction rule, a message instead of a value and citation. */
