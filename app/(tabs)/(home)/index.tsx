@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useMemo, useState } from "react";
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -57,6 +57,16 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const { colors, typography, spacing } = useTheme();
   const router = useRouter();
+  // The header links once they wrapped beside the title: they then take a
+  // line of their own under it (A2-3). At Android's 130 % text in Sorani the
+  // group squeezed in beside the title and dropped one word to a line of its
+  // own; React Native's layout keeps a wrapping row on the title's line.
+  const [linksStacked, setLinksStacked] = useState(false);
+  const handleLinksLayout = useCallback((event: LayoutChangeEvent) => {
+    if (event.nativeEvent.layout.height > HEADER_LINK_ROW_HEIGHT * 1.5) {
+      setLinksStacked(true);
+    }
+  }, []);
 
   const {
     events: regionEvents,
@@ -186,7 +196,15 @@ export default function HomeScreen() {
               >
                 {t("home.title")}
               </Text>
-              <View style={[styles.links, { gap: spacing[3] }]}>
+              <View
+                testID="home-header-links"
+                onLayout={handleLinksLayout}
+                style={[
+                  styles.links,
+                  { gap: spacing[3] },
+                  linksStacked && styles.linksStacked,
+                ]}
+              >
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => router.push("/world")}
@@ -282,6 +300,9 @@ export default function HomeScreen() {
   );
 }
 
+/** One row of header links: each link is a 44 pt row (`headerLink`). */
+const HEADER_LINK_ROW_HEIGHT = 44;
+
 const styles = StyleSheet.create({
   flex: {
     flex: 1,
@@ -297,7 +318,7 @@ const styles = StyleSheet.create({
     flexWrap: "wrap",
   },
   headerLink: {
-    minHeight: 44,
+    minHeight: HEADER_LINK_ROW_HEIGHT,
     justifyContent: "center",
   },
   links: {
@@ -305,6 +326,8 @@ const styles = StyleSheet.create({
     // Never wider than the header: React Native does not shrink a box by
     // default, so the links kept their one-line width and were cut at the
     // screen edge instead of wrapping (parity review S5, GAP 3).
+    // When the links still wrap beside the title, they take a line of their
+    // own under it (`linksStacked`, A2-3).
     flexShrink: 1,
     // Three links share this row (World/Significant/Historical, Catalog
     // dropped 2026-08-21 — see this file's own top-of-file doc comment) —
@@ -313,6 +336,12 @@ const styles = StyleSheet.create({
     // narrow devices or longer-translation locales (e.g. Sorani) instead
     // of clipping or squeezing hit targets below the 44dp minimum.
     flexWrap: "wrap",
+  },
+  linksStacked: {
+    // A full line of its own. Not `flexBasis: "100%"`: React Native's
+    // layout kept that on the title's line and shrank it again.
+    width: "100%",
+    flexShrink: 0,
   },
   possibleEvents: {
     // Own block, distinct from `header`'s row layout — one card per line.

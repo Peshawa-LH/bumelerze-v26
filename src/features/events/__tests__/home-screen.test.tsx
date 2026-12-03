@@ -219,6 +219,24 @@ describe("Home screen (region feed) under the Sorani (RTL) locale", () => {
     expect(StyleSheet.flatten(header?.props.style).flexWrap).toBe("wrap");
   });
 
+  it("[A2-3] moves the links to a line of their own under the title once they wrap beside it", async () => {
+    await renderWithProviders(<HomeScreen />);
+    const links = screen.getByTestId("home-header-links");
+    expect(StyleSheet.flatten(links.props.style).width).toBeUndefined();
+
+    // One 44 pt row: they fit beside the title, nothing changes.
+    await fireEvent(links, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 220, height: 44 } } });
+    expect(StyleSheet.flatten(screen.getByTestId("home-header-links").props.style).width).toBeUndefined();
+
+    // Two rows beside the title (Sorani at Android's 130 % text: one word
+    // dropped to a line of its own): the group takes the whole next line.
+    await fireEvent(links, "layout", { nativeEvent: { layout: { x: 0, y: 0, width: 140, height: 88 } } });
+    expect(StyleSheet.flatten(screen.getByTestId("home-header-links").props.style)).toMatchObject({
+      width: "100%",
+      flexShrink: 0,
+    });
+  });
+
   it("pushes /world from the World header link", async () => {
     await renderWithProviders(<HomeScreen />);
 
