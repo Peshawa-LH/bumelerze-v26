@@ -64,7 +64,7 @@
   },
   "intensity-numerals": {
     "file:src/features/shakemap/intensity-format.ts": "3cbe36e3bea3f149",
-    "file:src/theme/palette.ts": "51c5cb50b1e378e0"
+    "file:src/theme/palette.ts": "9bafb91dd725782a"
   },
   "report-reason": {
     "key:report.reasons.rumour_prediction": "db772db3f63064b7"
