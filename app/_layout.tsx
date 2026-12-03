@@ -61,6 +61,7 @@ import {
 import { sendColdStartTelemetryPing } from "@/features/telemetry/ping";
 import { useTabBarStore } from "@/features/tab-bar/store";
 import { useLaunchPendingTour } from "@/features/tour/launch";
+import { useHardwareBackGoesHome } from "@/lib/use-back-home";
 import { subscribeToDeviceConnectivity } from "@/lib/device-connectivity";
 import { useDocumentTitle } from "@/lib/document-title";
 import {
@@ -192,6 +193,8 @@ export default function RootLayout() {
   const inTabs = (segments as string[])[0] === "(tabs)";
   // Web: the browser tab's title follows the screen (nothing on iOS/Android).
   useDocumentTitle();
+  // Android: Back on a screen with nothing beneath it goes Home (A2-7).
+  useHardwareBackGoesHome();
   // A newer version is picked up when the app comes back into view (web: the
   // page; iOS/Android: the foreground, through EAS Update), but only at a
   // moment that costs nothing (`isReloadSafe`, read at that moment).

@@ -44,3 +44,7 @@ it("[APP-04] registers the query cache, its device copy and the provider's save 
   expect(source).toMatch(/buster: PERSISTED_CACHE_BUSTER,/);
   expect(source).toMatch(/dehydrateOptions: \{ shouldDehydrateQuery: shouldPersistQuery \}/);
 });
+
+it("[A2-7] mounts the Android Back fallback: nothing beneath the screen -> Home", () => {
+  expect(source).toMatch(/^\s+useHardwareBackGoesHome\(\);$/m);
+});
