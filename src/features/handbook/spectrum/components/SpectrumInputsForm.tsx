@@ -305,11 +305,13 @@ export function SpectrumInputsForm({
               >
                 <Text
                   allowFontScaling
+                  // "I یان II (ئاسایی)" opens with a Latin numeral (A2-9).
+                  {...dirProps}
                   style={{
                     color: colors.text.primary,
                     fontSize: typography.bodyDefault.fontSize,
                     fontFamily: nativeFontFamily(typography.bodyDefault, isActive ? "700" : "400"),
-                    ...READING_START,
+                    ...dirStyle,
                     lineHeight: typography.bodyDefault.lineHeight,
                     fontWeight: isActive ? "700" : "400",
                   }}

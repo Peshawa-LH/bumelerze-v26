@@ -14,6 +14,7 @@ import {
   formatMagnitudeValue,
   isolateLocalizedTime,
   isolateNumeric,
+  isolateValue,
   MAX_NAMED_SOURCE_TAGS_FULL,
   TagRow,
   useBumelerzeId,
@@ -693,18 +694,24 @@ function EventDetailHeader({
          * identical string twice on one screen is noise, not provenance. */}
         {event.placeName && event.placeName !== placeText ? (
           <Text
+            testID="event-detail-source-title"
+            // Opens with the network's Latin name ("USGS …"): pinned to the
+            // app language's direction, or it read left to right (A2-9).
+            {...directionProps(locale)}
             style={{
               marginTop: spacing[2],
               color: colors.text.secondary,
               fontSize: typography.bodyMeta.fontSize,
               fontFamily: nativeFontFamily(typography.bodyMeta),
-              ...READING_START,
+              ...directionStyle(locale),
               lineHeight: typography.bodyMeta.lineHeight,
             }}
           >
             {t("eventDetail.sourceProviderTitle", {
               network: event.provenance.provider.toUpperCase(),
-              title: event.placeName,
+              // Quoted whole in its own direction: unisolated, the English
+              // title's leading number joined the Sorani text ("km S of 29").
+              title: isolateValue(event.placeName),
             })}
           </Text>
         ) : null}

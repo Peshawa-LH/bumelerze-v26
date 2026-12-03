@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import * as Clipboard from "expo-clipboard";
+import { Platform } from "react-native";
 
 import i18n, { isRTLLocale } from "@/i18n";
 import type { Isc2025Result } from "../../types";
@@ -147,6 +148,22 @@ describe("SpectrumSection", () => {
     expect(screen.getByText("SDS")).toBeTruthy();
     expect(screen.getByText("SD1")).toBeTruthy();
     expect(screen.getByText("T0")).toBeTruthy();
+  });
+
+  it("[A2-9] the building-class options read right to left in Sorani, on the web through dir", async () => {
+    await i18n.changeLanguage("ckb");
+    const original = Platform.OS;
+    Platform.OS = "web";
+    try {
+      await render(<SpectrumSection vs30MS={VS30_D_BAND} ec8GroundType="C" isc2025={NO_ISC2025} lat={35.56} lon={45.43} locale="ckb" />);
+      const option = screen.getByText(i18n.t("handbook.spectrum.occupancy.I_II"));
+      expect(option.props.dir).toBe("rtl");
+      expect(Object.assign({}, ...[option.props.style].flat(Infinity))).toMatchObject({
+        writingDirection: "rtl",
+      });
+    } finally {
+      Platform.OS = original;
+    }
   });
 
   /**

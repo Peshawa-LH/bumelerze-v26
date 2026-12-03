@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
+import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
@@ -120,6 +121,23 @@ describe("Event Detail: value direction and alignment (B-3)", () => {
       expect(flatStyle(time)).toMatchObject({ writingDirection: "rtl", textAlign: "right" });
     }
     expect(times[0]?.props.children).toMatch(/UTC$/);
+  });
+
+  it("[A2-9] the provider's own title line reads right to left under Sorani, on the web through dir", async () => {
+    await i18n.changeLanguage("ckb");
+    const original = Platform.OS;
+    Platform.OS = "web";
+    try {
+      await renderWithProviders(<EventDetailScreen />);
+      const source = await screen.findByTestId("event-detail-source-title");
+      expect(source.props.dir).toBe("rtl");
+      expect(flatStyle(source)).toMatchObject({ writingDirection: "rtl" });
+      // The agency's own English title is quoted whole: unisolated, its
+      // leading number joined the Sorani text ("km S of 29").
+      expect(source.props.children).toContain("\u2068Sarpol-e Zahab, Iran\u2069");
+    } finally {
+      Platform.OS = original;
+    }
   });
 
   it("under English the same values are LTR paragraphs aligned left", async () => {
