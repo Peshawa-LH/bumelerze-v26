@@ -118,7 +118,7 @@ export const darkColors: SemanticColors = {
     // the light theme's text.tertiary, Phase 5 accessibility audit).
     tertiary: neutral[600],
     inverse: neutral[1100],
-    link: brand.primaryDark,
+    link: brand.linkDark,
   },
   border: {
     default: "#2A2A2C",

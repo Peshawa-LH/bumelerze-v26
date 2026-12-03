@@ -324,3 +324,21 @@ describe("magnitudeBandPalette", () => {
     expect(new Set(bands.map((b) => magnitudeBandPalette[b])).size).toBe(5);
   });
 });
+
+describe("link text — WCAG AA (4.5:1) on every surface it sits on", () => {
+  // Phase 5 accessibility audit #18: the dark link (then the brand blue
+  // #3E7C93) read 3.96:1 on cards and 3.58:1 on sunken panels.
+  it.each([
+    ["light", lightColors],
+    ["dark", darkColors],
+  ] as const)("%s theme", (_name, colors) => {
+    for (const surface of [colors.surface.base, colors.surface.raised, colors.surface.sunken]) {
+      expect(contrastRatio(colors.text.link, surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("the dark link stays the brand blue's hue, only lighter; the brand fill is unchanged", () => {
+    expect(darkColors.text.link).not.toBe(darkColors.brand.primary);
+    expect(darkColors.brand.primary).toBe("#3E7C93");
+  });
+});

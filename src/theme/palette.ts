@@ -63,6 +63,12 @@ export const neutral = {
 export const brand = {
   primaryLight: "#1F4E5F",
   primaryDark: "#3E7C93",
+  /** Link text in the dark theme: `primaryDark`'s hue (196°), lighter.
+   * `primaryDark` itself reads only 3.96:1 on cards (#141414) and 3.58:1 on
+   * sunken panels (#1E1E1E); this reaches 6.04:1 and 5.46:1 (WCAG AA 4.5:1,
+   * Phase 5 accessibility audit #18). Fills (buttons, the active tab) keep
+   * `primaryDark`: white text on them needs the darker blue. */
+  linkDark: "#5E9CB3",
 } as const;
 
 /**
