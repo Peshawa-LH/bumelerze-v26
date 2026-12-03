@@ -34,6 +34,7 @@ export const REHEARSAL_VIBRATION_PATTERN: readonly number[] = [0, 250, 250, 250]
 export async function fireRehearsalNotification(
   title: string,
   body: string,
+  wait: (ms: number) => Promise<void> = sleep,
 ): Promise<boolean> {
   const Notifications = await loadNotifications();
   if (!Notifications) {
@@ -50,6 +51,18 @@ export async function fireRehearsalNotification(
       });
     }
 
+    if (Platform.OS === "android") {
+      // Android 12+ turns a timed local notification into an inexact alarm
+      // without exact-alarm access (the app asks for none; Play restricts
+      // it), so it could arrive late. Wait here, then show it at once.
+      await wait(REHEARSAL_DELAY_SECONDS * 1000);
+      await Notifications.scheduleNotificationAsync({
+        content: { title, body, sound: "default" },
+        trigger: { channelId: REHEARSAL_CHANNEL_ID },
+      });
+      return true;
+    }
+
     await Notifications.scheduleNotificationAsync({
       content: { title, body, sound: "default" },
       trigger: {
@@ -62,4 +75,8 @@ export async function fireRehearsalNotification(
   } catch {
     return false;
   }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }

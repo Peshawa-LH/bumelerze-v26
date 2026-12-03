@@ -50,7 +50,7 @@ describe("the Android alert rehearsal channel (review E-8, E-11)", () => {
   it("is named in the app's language and vibrates", async () => {
     setOS("android");
     await i18n.changeLanguage("ckb");
-    await fireRehearsalNotification("t", "b");
+    await fireRehearsalNotification("t", "b", async () => undefined);
     expect(mockSetNotificationChannelAsync).toHaveBeenCalledWith(
       "rehearsal",
       expect.objectContaining({
@@ -70,6 +70,42 @@ describe("the Android alert rehearsal channel (review E-8, E-11)", () => {
     expect(mockSetNotificationChannelAsync).not.toHaveBeenCalled();
     expect(mockScheduleNotificationAsync).toHaveBeenCalledWith(
       expect.objectContaining({ content: { title: "t", body: "b", sound: "default" } }),
+    );
+  });
+});
+
+/**
+ * Android 12+ turns a timed local notification into an inexact alarm when the
+ * app has no exact-alarm access (we ask for none: Play restricts it), so the
+ * 2-second test alert could arrive late. Android waits the two seconds in the
+ * app and then shows it at once, in the rehearsal channel.
+ */
+describe("the test alert's two seconds", () => {
+  it("[readiness] Android waits in the app, then shows it at once in its channel", async () => {
+    setOS("android");
+    const order: string[] = [];
+    const wait = jest.fn(async (ms: number) => {
+      order.push(`wait ${ms}`);
+    });
+    mockScheduleNotificationAsync.mockImplementation(async () => {
+      order.push("show");
+      return "id";
+    });
+    await expect(fireRehearsalNotification("t", "b", wait)).resolves.toBe(true);
+    expect(order).toEqual(["wait 2000", "show"]);
+    expect(mockScheduleNotificationAsync).toHaveBeenCalledWith({
+      content: { title: "t", body: "b", sound: "default" },
+      trigger: { channelId: "rehearsal" },
+    });
+  });
+
+  it("iOS keeps the phone's own 2-second timer", async () => {
+    setOS("ios");
+    const wait = jest.fn(async () => undefined);
+    await fireRehearsalNotification("t", "b", wait);
+    expect(wait).not.toHaveBeenCalled();
+    expect(mockScheduleNotificationAsync).toHaveBeenCalledWith(
+      expect.objectContaining({ trigger: expect.objectContaining({ seconds: 2 }) }),
     );
   });
 });
