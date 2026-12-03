@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useHardwareBack } from "@/lib/use-hardware-back";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import {
   useCloseFeltFlow,
@@ -82,6 +83,13 @@ export default function DamageReportScreen() {
   function handleClose() {
     closeFlow();
   }
+
+  // Android's Back leaves the flow, as Close does. The window before this one
+  // is the level picker, where every tap queues a new report (A2-6).
+  useHardwareBack(() => {
+    handleClose();
+    return true;
+  });
 
   return (
     <View

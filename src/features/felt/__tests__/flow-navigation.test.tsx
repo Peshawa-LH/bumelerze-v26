@@ -14,7 +14,7 @@
  */
 import { act, fireEvent, renderRouter, screen } from "expo-router/testing-library";
 import { router, Stack } from "expo-router";
-import { Text } from "react-native";
+import { BackHandler, Text } from "react-native";
 
 import i18n from "@/i18n";
 
@@ -268,5 +268,88 @@ describe("felt-report flow in a real router", () => {
     const { app } = await openApp("/felt-report");
     await pressButton(i18n.t("felt.tier1.close"));
     expect(app.getPathname()).toBe("/");
+  });
+});
+
+/**
+ * Android's Back button (A2-6, Android parity sweep 2026-12-03). Each tap on
+ * a level queues a new report, so Back from "Was there any damage?" (or from
+ * "Thank you", which replaced the last window) must not lead back to the
+ * level picker: it leaves the flow, as the flow's own Close does. iOS turns
+ * the back swipe off mid-report; the web has no Back button of its own.
+ * Inside the report (details, the questionnaire) Back still steps back.
+ *
+ * The press is simulated the way Android delivers it: the latest listener
+ * first; when no listener takes it, the navigator goes back one screen.
+ */
+describe("felt-report flow and Android's Back button", () => {
+  type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
+  let listeners: BackListener[];
+
+  async function pressHardwareBack() {
+    await act(async () => {
+      const handled = [...listeners]
+        .reverse()
+        .some((listener) => listener({} as Parameters<BackListener>[0]) === true);
+      if (!handled && router.canGoBack()) router.back();
+    });
+  }
+
+  beforeAll(async () => {
+    await i18n.changeLanguage("en");
+  });
+
+  beforeEach(() => {
+    useFeltQueueStore.setState({ items: [] });
+    useTier2DraftStore.getState().reset();
+    listeners = [];
+    jest.spyOn(BackHandler, "addEventListener").mockImplementation((_event, listener) => {
+      listeners.push(listener);
+      return {
+        remove: () => {
+          listeners = listeners.filter((l) => l !== listener);
+        },
+      };
+    });
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it("[regression] Back on the damage window leaves the flow instead of reopening the level picker", async () => {
+    const { app } = await openApp(`/event/${EVENT_ID}`);
+    await openFromEventPage();
+    await tapLevel(4);
+    expect(app.getPathname()).toBe("/felt-report/damage");
+
+    await pressHardwareBack();
+    expect(app.getPathname()).toBe(`/event/${EVENT_ID}`);
+    expect(items()).toHaveLength(1);
+  });
+
+  it("[regression] Back on Thank you leaves the flow", async () => {
+    const { app } = await openApp(`/event/${EVENT_ID}`);
+    await openFromEventPage();
+    await tapLevel(5);
+    await pressButton(i18n.t("felt.damage.noDamage.label"));
+    await pressButton(i18n.t("felt.tier2.submit"));
+    expect(app.getPathname()).toBe("/felt-report/done");
+
+    await pressHardwareBack();
+    expect(app.getPathname()).toBe(`/event/${EVENT_ID}`);
+    expect(items()).toHaveLength(1);
+  });
+
+  it("Back on the details window steps back to the damage window, then out", async () => {
+    const { app } = await openApp(`/event/${EVENT_ID}`);
+    await openFromEventPage();
+    await tapLevel(5);
+    await pressButton(i18n.t("felt.damage.noDamage.label"));
+    expect(app.getPathname()).toBe("/felt-report/details");
+
+    await pressHardwareBack();
+    expect(app.getPathname()).toBe("/felt-report/damage");
+    await pressHardwareBack();
+    expect(app.getPathname()).toBe(`/event/${EVENT_ID}`);
+    expect(items()).toHaveLength(1);
   });
 });

@@ -22,6 +22,8 @@ const mockDismiss = jest.fn();
 const mockCloseFlow = jest.fn();
 
 jest.mock("expo-router", () => ({
+  // Android Back listener (useHardwareBack): not exercised here.
+  useFocusEffect: () => undefined,
   // The flow closes through its parent stack entry (useCloseFeltFlow).
   useNavigation: () => ({
     getParent: () => ({ canGoBack: () => true, goBack: mockCloseFlow }),

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCloseFeltFlow, useQueueItemState } from "@/features/felt";
 import { FeltSafeCard } from "@/features/safe/components/FeltSafeCard";
+import { useHardwareBack } from "@/lib/use-hardware-back";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 /**
@@ -32,6 +33,14 @@ export default function FeltReportDoneScreen() {
   function handleClose() {
     closeFlow();
   }
+
+  // Android's Back leaves the flow, as Close does. "Thank you" replaced the
+  // last window, so Back would otherwise step back into the sent report and
+  // on to the level picker, where a tap queues a new report (A2-6).
+  useHardwareBack(() => {
+    handleClose();
+    return true;
+  });
 
   return (
     <ScrollView
