@@ -117,7 +117,7 @@ describe("Historical View (lite) under the Sorani (RTL) locale", () => {
     // place line, note) to prove the row composes every field correctly,
     // not just that some text exists somewhere.
     expect(
-      screen.getByText("بوومەلەرزەیەکی مامناوەند لە نزیک عەقرە، لە پارێزگای دهۆک."),
+      screen.getByText("بوومەلەرزەیەکی مامناوەند لە نزیک ئاکرێ، لە پارێزگای دهۆک."),
     ).toBeTruthy();
   });
 
