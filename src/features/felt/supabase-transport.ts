@@ -40,6 +40,8 @@ const FELT_PHOTOS_BUCKET = "felt-photos";
 const POSTGRES_UNIQUE_VIOLATION = "23505";
 /** `invalid_parameter_value`: the felt functions' not_found / invalid. */
 const POSTGRES_INVALID_PARAMETER = "22023";
+/** `insufficient_privilege`: a row-level security refusal. */
+const POSTGRES_INSUFFICIENT_PRIVILEGE = "42501";
 
 export interface FeltReportInsert {
   report_id: string;
@@ -628,6 +630,14 @@ export const SupabaseTransport: FeltTransport = {
         .from("felt_comments")
         .insert(commentInsert);
 
+      if (commentError?.code === POSTGRES_INSUFFICIENT_PRIVILEGE) {
+        // The details call just above proved the report is this session's,
+        // so the comment rule (0087) refuses it for one reason only: the
+        // report is withdrawn on the server (its owner withdrew it there and
+        // the phone missed the answer). Sending again cannot help until an
+        // Undo, which the phone can no longer offer.
+        return { outcome: "withdrawn-on-server" };
+      }
       if (commentError && commentError.code !== POSTGRES_UNIQUE_VIOLATION) {
         return {
           outcome: "failed",

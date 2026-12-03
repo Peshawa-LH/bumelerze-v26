@@ -709,6 +709,31 @@ describe("SupabaseTransport.submitTier2", () => {
     expect(result).toEqual({ outcome: "failed", retryable: true });
   });
 
+  it("says the report is withdrawn on the server when its comment is refused right after the details (42501, migration 0087)", async () => {
+    const { SupabaseTransport } = loadTransport();
+    const supabaseLib = loadMockedSupabaseLib();
+    const client = mockClientForTier2({
+      comment: { code: "42501", message: "new row violates row-level security policy" },
+    });
+    supabaseLib.getSupabaseClient.mockReturnValue(client);
+
+    const result = await SupabaseTransport.submitTier2(SAMPLE_TIER2);
+
+    expect(client.rpc).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ outcome: "withdrawn-on-server" });
+  });
+
+  it("keeps retrying a comment held back by the rate limit (54000)", async () => {
+    const { SupabaseTransport } = loadTransport();
+    const supabaseLib = loadMockedSupabaseLib();
+    const client = mockClientForTier2({ comment: { code: "54000", message: "too many" } });
+    supabaseLib.getSupabaseClient.mockReturnValue(client);
+
+    const result = await SupabaseTransport.submitTier2(SAMPLE_TIER2);
+
+    expect(result).toEqual({ outcome: "failed", retryable: true });
+  });
+
   it("returns 'awaiting-backend' rather than throwing if the client is unexpectedly null", async () => {
     const { SupabaseTransport } = loadTransport();
     const supabaseLib = loadMockedSupabaseLib();

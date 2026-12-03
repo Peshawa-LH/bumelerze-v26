@@ -4,6 +4,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
+import { releaseDurablePhoto } from "@/lib/durable-photo-uri";
 import { isSupabaseConfigured } from "@/lib/supabase";
 
 import { getDeviceId } from "./device-id";
@@ -61,6 +62,12 @@ export type TransportResult =
    * nothing was attempted, nothing was lost, nothing needs retrying until a
    * real transport replaces `PendingTransport`. */
   | { outcome: "awaiting-backend" }
+  /** The server holds this report as withdrawn (its owner withdrew it there
+   * while the phone missed the answer): the details went in, the comment is
+   * refused (migration 0087). The phone takes the report as withdrawn too. */
+  | { outcome: "withdrawn-on-server" }
+  /** `retryable: false` is a refusal for good: sending the same thing again
+   * cannot help (see `processQueue` for what happens then). */
   | { outcome: "failed"; retryable: boolean };
 
 /** Result of a window-3 photo upload attempt (2026-08-16 storage wave) —
@@ -157,7 +164,7 @@ export type QueueItemState =
   | "syncing" // an attempt is in flight right now
   | "awaiting-backend" // reached the transport layer; see PendingTransport
   | "submitted" // a real transport confirmed server receipt
-  | "failed"; // the transport reported a retryable (or terminal) failure
+  | "failed"; // not sent this time; tried again at `nextRetryAt`
 
 /** Window-3 photo upload state (2026-08-16 storage wave) — independent of
  * `QueueItemState` above, which only tracks the felt_reports/
@@ -423,6 +430,10 @@ export async function processQueue(
 
       const now = Date.now();
       const { items, _patchItem } = useFeltQueueStore.getState();
+      // "failed" without a retry time is due now: since 26.5.7 every failure
+      // gets one, so only a phone updated from an older version still has
+      // such an item (a refusal for good, then resent on every pass). It
+      // goes once more and ends as below.
       const eligible = items.filter(
         (item) =>
           !item.withdrawnAt &&
@@ -448,6 +459,7 @@ export async function processQueue(
 
         try {
           let result: TransportResult;
+          let firstPartOnServer = item.tier1.submittedAt !== null;
           if (item.tier2 && item.tier1.submittedAt === null) {
             // Details were added before the first part ever reached the
             // server (offline at the tap, or its first try failed). Send the
@@ -455,6 +467,7 @@ export async function processQueue(
             // the first part carries the event link (review note 3.1).
             result = await transport.submitTier1(item.tier1);
             if (result.outcome === "submitted") {
+              firstPartOnServer = true;
               _patchItem(reportId, {
                 tier1: { ...item.tier1, submittedAt: Date.now() },
               });
@@ -466,16 +479,17 @@ export async function processQueue(
               : await transport.submitTier1(item.tier1);
           }
 
+          // Details attached WHILE this send was in flight must not be marked
+          // as sent (or refused) with it: keep the item queued and go round
+          // once more (the attach's own processQueue call was folded into
+          // `rerunRequested` because this pass held the lock).
+          const current = useFeltQueueStore
+            .getState()
+            .items.find((entry) => entry.tier1.reportId === reportId);
+          const detailsArrivedMeanwhile =
+            current?.tier2 != null && current.tier2 !== item.tier2;
+
           if (result.outcome === "submitted") {
-            // Details attached WHILE this send was in flight must not be
-            // marked as sent with it: keep the item queued and go round once
-            // more (the attach's own processQueue call was folded into
-            // `rerunRequested` because this pass held the lock).
-            const current = useFeltQueueStore
-              .getState()
-              .items.find((entry) => entry.tier1.reportId === reportId);
-            const detailsArrivedMeanwhile =
-              current?.tier2 != null && current.tier2 !== item.tier2;
             _patchItem(reportId, {
               state: detailsArrivedMeanwhile ? "queued" : "submitted",
               tier1: { ...item.tier1, submittedAt: Date.now() },
@@ -486,14 +500,44 @@ export async function processQueue(
             }
           } else if (result.outcome === "awaiting-backend") {
             _patchItem(reportId, { state: "awaiting-backend", nextRetryAt: null });
+          } else if (result.outcome === "withdrawn-on-server") {
+            // Withdrawn there, so withdrawn here: hidden on the phone and
+            // never sent again, whatever details came meanwhile.
+            _patchItem(reportId, {
+              state: "submitted",
+              nextRetryAt: null,
+              withdrawnAt: Date.now(),
+              withdrawnOnServer: true,
+            });
+          } else if (!result.retryable && firstPartOnServer) {
+            // The report is on the server; only its details are refused for
+            // good (not found there any more, not this session's, or not
+            // valid). Sending them again cannot help: the report stays sent
+            // and the details, with their photo, stay on the phone only.
+            // (Until 26.5.7 they were resent on every pass, forever.)
+            if (detailsArrivedMeanwhile) {
+              rerunRequested = true;
+            } else {
+              _patchItem(reportId, {
+                state: "submitted",
+                attempts: item.attempts + 1,
+                nextRetryAt: null,
+                photoState: null,
+              });
+              if (item.tier2?.photoUri && item.photoState !== "uploaded") {
+                releaseDurablePhoto(item.tier2.photoUri);
+              }
+            }
           } else {
+            // A report not on the server yet is never given up ("no report
+            // is ever lost"); one refused for good waits the longest each
+            // time instead of going again on every pass.
             const attempts = item.attempts + 1;
             _patchItem(reportId, {
               state: "failed",
               attempts,
-              nextRetryAt: result.retryable
-                ? Date.now() + computeBackoffMs(attempts)
-                : null,
+              nextRetryAt:
+                Date.now() + (result.retryable ? computeBackoffMs(attempts) : MAX_BACKOFF_MS),
             });
           }
         } catch {

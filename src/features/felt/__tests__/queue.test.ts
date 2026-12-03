@@ -973,3 +973,196 @@ describe("details added before the first part reached the server (review note 3.
     expect(transport.submitTier1).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("refusals for good stop the resending (26.5.7)", () => {
+  it("details the server refuses for good are not sent again; the report itself stays sent", async () => {
+    const { enqueueTier1Report, enqueueTier2Report, processQueue, useFeltQueueStore, isUnsentReport } =
+      loadQueue();
+    const transport = {
+      submitTier1: jest.fn(async (report: { reportId: string }) => ({
+        outcome: "submitted" as const,
+        serverReportId: report.reportId,
+      })),
+      submitTier2: jest.fn(async () => ({ outcome: "failed" as const, retryable: false })),
+      uploadPhoto: jest.fn(async () => ({ outcome: "uploaded" as const })),
+    };
+
+    const tier1 = await enqueueTier1Report(
+      { cartoonLevel: 5, location: SAMPLE_LOCATION, eventId: null },
+      transport,
+    );
+    await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "submitted");
+    await enqueueTier2Report(
+      {
+        feltReportId: tier1.reportId,
+        answers: { ...EMPTY_ANSWERS, comment: "Shook hard." },
+        photoUri: "file:///kept/photo.jpg",
+      },
+      transport,
+    );
+    await waitFor(() => transport.submitTier2.mock.calls.length === 1);
+    await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "submitted");
+
+    await processQueue(transport);
+    await processQueue(transport);
+
+    expect(transport.submitTier2).toHaveBeenCalledTimes(1);
+    // The photo belongs to the refused details: never sent either.
+    expect(transport.uploadPhoto).not.toHaveBeenCalled();
+    const item = useFeltQueueStore.getState().items[0]!;
+    expect(item.nextRetryAt).toBeNull();
+    expect(item.photoState).toBeNull();
+    expect(isUnsentReport(item)).toBe(false);
+  });
+
+  it("a first part refused for good is kept and tried again only after the longest wait", async () => {
+    const { enqueueTier1Report, processQueue, useFeltQueueStore } = loadQueue();
+    let currentTime = 1_700_000_000_000;
+    jest.spyOn(Date, "now").mockImplementation(() => currentTime);
+    const transport = {
+      submitTier1: jest.fn(async () => ({ outcome: "failed" as const, retryable: false })),
+      submitTier2: jest.fn(async () => ({ outcome: "awaiting-backend" as const })),
+    };
+
+    const tier1 = await enqueueTier1Report(
+      { cartoonLevel: 3, location: SAMPLE_LOCATION, eventId: null },
+      transport,
+    );
+    await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "failed");
+
+    // Every app-foreground or new report triggers a pass: none of them may
+    // send it again before the wait is over.
+    await processQueue(transport);
+    await processQueue(transport);
+    expect(transport.submitTier1).toHaveBeenCalledTimes(1);
+    expect(useFeltQueueStore.getState().items[0]?.nextRetryAt).toBe(currentTime + 10 * 60_000);
+
+    currentTime += 10 * 60_000;
+    await processQueue(transport);
+    expect(transport.submitTier1).toHaveBeenCalledTimes(2);
+    expect(useFeltQueueStore.getState().items).toHaveLength(1);
+  });
+
+  it("details attached while refused details were in flight are still sent", async () => {
+    const { enqueueTier1Report, enqueueTier2Report, useFeltQueueStore } = loadQueue();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let tier2Calls = 0;
+    const transport = {
+      submitTier1: jest.fn(async (report: { reportId: string }) => ({
+        outcome: "submitted" as const,
+        serverReportId: report.reportId,
+      })),
+      submitTier2: jest.fn(async (report: { detailId: string }) => {
+        tier2Calls += 1;
+        if (tier2Calls === 1) {
+          await gate;
+          return { outcome: "failed" as const, retryable: false };
+        }
+        return { outcome: "submitted" as const, serverReportId: report.detailId };
+      }),
+    };
+
+    const tier1 = await enqueueTier1Report(
+      { cartoonLevel: 5, location: SAMPLE_LOCATION, eventId: null },
+      transport,
+    );
+    await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "submitted");
+    await enqueueTier2Report({ feltReportId: tier1.reportId, answers: EMPTY_ANSWERS }, transport);
+    await waitFor(() => tier2Calls === 1);
+    await enqueueTier2Report(
+      { feltReportId: tier1.reportId, answers: { ...EMPTY_ANSWERS, felt: "yes" } as Tier2Answers },
+      transport,
+    );
+
+    release();
+    await waitFor(() => transport.submitTier2.mock.calls.length === 2);
+    await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "submitted");
+  });
+
+  it("a report the server already has as withdrawn is marked withdrawn on the phone and not sent again", async () => {
+    const {
+      enqueueTier1Report,
+      enqueueTier2Report,
+      processQueue,
+      useFeltQueueStore,
+      isWithdrawn,
+      countUnsentReports,
+    } = loadQueue();
+    const transport = {
+      submitTier1: jest.fn(async (report: { reportId: string }) => ({
+        outcome: "submitted" as const,
+        serverReportId: report.reportId,
+      })),
+      submitTier2: jest.fn(async () => ({ outcome: "withdrawn-on-server" as const })),
+    };
+
+    const tier1 = await enqueueTier1Report(
+      { cartoonLevel: 5, location: SAMPLE_LOCATION, eventId: null },
+      transport,
+    );
+    await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "submitted");
+    await enqueueTier2Report(
+      { feltReportId: tier1.reportId, answers: { ...EMPTY_ANSWERS, comment: "Shook hard." } },
+      transport,
+    );
+    await waitFor(() => Boolean(useFeltQueueStore.getState().items[0]?.withdrawnAt));
+
+    await processQueue(transport);
+
+    const item = useFeltQueueStore.getState().items[0]!;
+    expect(transport.submitTier2).toHaveBeenCalledTimes(1);
+    expect(isWithdrawn(item)).toBe(true);
+    expect(item.withdrawnOnServer).toBe(true);
+    expect(countUnsentReports()).toBe(0);
+  });
+
+  it("a phone updated with details stuck in the old loop sends them once more, then stops", async () => {
+    const { processQueue, useFeltQueueStore } = loadQueue();
+    const transport = {
+      submitTier1: jest.fn(async () => ({ outcome: "submitted" as const, serverReportId: "x" })),
+      submitTier2: jest.fn(async () => ({ outcome: "failed" as const, retryable: false })),
+    };
+    // What 26.5.6 and earlier saved after a refusal for good: "failed" with
+    // no retry time, which those versions read as "due now".
+    useFeltQueueStore.setState({
+      items: [
+        {
+          tier1: {
+            reportId: "stuck-report",
+            deviceId: "device-1",
+            eventId: null,
+            eventRegistration: null,
+            cartoonLevel: 5,
+            location: SAMPLE_LOCATION,
+            feltAt: 1_700_000_000_000,
+            createdAt: 1_700_000_000_000,
+            submittedAt: 1_700_000_000_500,
+          },
+          tier2: {
+            detailId: "stuck-detail",
+            feltReportId: "stuck-report",
+            deviceId: "device-1",
+            answers: EMPTY_ANSWERS,
+            photoUri: null,
+            createdAt: 1_700_000_001_000,
+          },
+          state: "failed",
+          attempts: 40,
+          lastAttemptAt: 1_700_000_002_000,
+          nextRetryAt: null,
+          photoState: null,
+        },
+      ],
+    });
+
+    await processQueue(transport);
+    await processQueue(transport);
+
+    expect(transport.submitTier1).not.toHaveBeenCalled();
+    expect(transport.submitTier2).toHaveBeenCalledTimes(1);
+    expect(itemState(useFeltQueueStore, "stuck-report")).toBe("submitted");
+  });
+});
