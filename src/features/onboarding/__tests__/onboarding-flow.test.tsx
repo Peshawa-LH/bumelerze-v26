@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@testing-library/react-native";
 import type { ReactElement } from "react";
+import { BackHandler } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { useTourLaunchStore } from "@/features/tour";
@@ -20,13 +21,20 @@ const mockBack = jest.fn();
 // and every onboarding screen run for real, so this exercises the actual
 // resume/redirect and forward-navigation logic (same "mock only the
 // network/nav edge" spirit as home-screen.test.tsx).
+let mockCanGoBack = true;
 jest.mock("expo-router", () => ({
   useRouter: () => ({
     push: mockPush,
     replace: mockReplace,
     back: mockBack,
-    canGoBack: () => true,
+    canGoBack: () => mockCanGoBack,
   }),
+  // Android's Back button (useHardwareBack) listens while the screen is shown.
+  useFocusEffect: (effect: () => void | (() => void)) => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require inside a jest.mock factory
+    const { useEffect } = require("react");
+    useEffect(() => effect(), [effect]);
+  },
   Redirect: ({ href }: { href: string }) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require required inside a jest.mock factory
     const { Text } = require("react-native");
@@ -49,6 +57,7 @@ jest.mock("@/features/location", () => ({
 // Imported after the mock above so the mocked module graph is in place.
 /* eslint-disable import/first -- see comment above */
 import OnboardingMissionScreen from "../../../../app/onboarding/index";
+import OnboardingLanguageScreen from "../../../../app/onboarding/language";
 import OnboardingDoneScreen from "../../../../app/onboarding/done";
 import OnboardingLocationScreen from "../../../../app/onboarding/location";
 import OnboardingNotificationsScreen from "../../../../app/onboarding/notifications";
@@ -243,3 +252,90 @@ function i18nText(key: string): string {
 function i18nAllow(): string {
   return i18nText("onboarding.location.allow");
 }
+
+/**
+ * A2-8 (Android parity sweep 2026-12-03): the welcome screen stays mounted
+ * under the language screen. Continue saves "language" as the step to resume
+ * at, and the welcome screen then turned itself into a redirect, so the
+ * language screen's back arrow (and Android's Back) bounced straight back to
+ * the language screen. On the web as well.
+ */
+describe("onboarding: going back", () => {
+  beforeEach(() => {
+    mockPush.mockClear();
+    mockReplace.mockClear();
+    mockBack.mockClear();
+    mockCanGoBack = true;
+    usePrefsStore.setState({
+      onboardingCompleted: false,
+      onboardingStep: "mission",
+      referencePlace: null,
+      referenceCheckedAt: null,
+      hasHydrated: true,
+    });
+  });
+
+  afterEach(async () => {
+    await cleanup();
+  });
+
+  it("[regression] the welcome screen shows itself again when you come back to it", async () => {
+    await renderWithProviders(<OnboardingMissionScreen />);
+    await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+    expect(usePrefsStore.getState().onboardingStep).toBe("language");
+
+    expect(await screen.findByText("Welcome to Bumelerze")).toBeTruthy();
+    expect(screen.queryByText(/^redirect:/)).toBeNull();
+  });
+
+  it("[regression] the back arrow on a resumed screen (no history) goes to the step before it", async () => {
+    usePrefsStore.setState({ onboardingStep: "language" });
+    mockCanGoBack = false;
+    await renderWithProviders(<OnboardingLanguageScreen />);
+
+    fireEvent.press(screen.getByRole("button", { name: "Back" }));
+
+    expect(usePrefsStore.getState().onboardingStep).toBe("mission");
+    expect(mockReplace).toHaveBeenCalledWith("/onboarding");
+  });
+
+  describe("Android's Back button", () => {
+    type BackListener = Parameters<typeof BackHandler.addEventListener>[1];
+    let listeners: BackListener[];
+    const press = () =>
+      [...listeners]
+        .reverse()
+        .some((listener) => listener({} as Parameters<BackListener>[0]) === true);
+
+    beforeEach(() => {
+      listeners = [];
+      jest
+        .spyOn(BackHandler, "addEventListener")
+        .mockImplementation((_event, listener) => {
+          listeners.push(listener);
+          return {
+            remove: () => {
+              listeners = listeners.filter((l) => l !== listener);
+            },
+          };
+        });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it("[regression] on a resumed screen (no history) does what the back arrow does", async () => {
+      usePrefsStore.setState({ onboardingStep: "language" });
+      mockCanGoBack = false;
+      await renderWithProviders(<OnboardingLanguageScreen />);
+
+      expect(press()).toBe(true);
+      expect(usePrefsStore.getState().onboardingStep).toBe("mission");
+      expect(mockReplace).toHaveBeenCalledWith("/onboarding");
+    });
+
+    it("with a screen beneath, leaves the step back to the navigator", async () => {
+      usePrefsStore.setState({ onboardingStep: "language" });
+      await renderWithProviders(<OnboardingLanguageScreen />);
+      expect(press()).toBe(false);
+    });
+  });
+});

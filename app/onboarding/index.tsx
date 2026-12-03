@@ -1,4 +1,5 @@
 import { Redirect, useRouter } from "expo-router";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -15,8 +16,13 @@ import {
 export default function OnboardingMissionScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const onboardingStep = usePrefsStore((state) => state.onboardingStep);
   const setOnboardingStep = usePrefsStore((state) => state.setOnboardingStep);
+  // Read once, when the screen first mounts (the preferences are loaded by
+  // then: the root layout waits for them). This screen stays mounted under
+  // the next ones; following the live step, it turned itself into a
+  // redirect after Continue, and going back to it bounced forward again
+  // (A2-8).
+  const [resumeStep] = useState(() => usePrefsStore.getState().onboardingStep);
 
   // A forced reload mid-onboarding (the language screen's RTL-flip restart
   // is the only thing that triggers one) remounts the whole app back here,
@@ -24,8 +30,8 @@ export default function OnboardingMissionScreen() {
   // reload, bounce straight to that step instead of making the user redo
   // screens they already completed (brief: "must ... RESUME
   // onboarding, not restart it").
-  if (onboardingStep !== "mission") {
-    return <Redirect href={onboardingRouteForStep(onboardingStep)} />;
+  if (resumeStep !== "mission") {
+    return <Redirect href={onboardingRouteForStep(resumeStep)} />;
   }
 
   function handleContinue() {

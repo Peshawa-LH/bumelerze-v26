@@ -6,6 +6,8 @@ import i18n from "@/i18n";
 
 jest.mock("expo-router", () => ({
   useRouter: () => ({ back: jest.fn(), replace: jest.fn(), canGoBack: () => true }),
+  // Android Back listener (useHardwareBack): not exercised here.
+  useFocusEffect: () => undefined,
 }));
 
 // eslint-disable-next-line import/first -- after the mock above

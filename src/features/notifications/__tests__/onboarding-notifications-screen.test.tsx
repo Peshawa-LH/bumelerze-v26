@@ -17,6 +17,8 @@ import { usePrefsStore } from "@/features/onboarding";
 
 const mockPush = jest.fn();
 jest.mock("expo-router", () => ({
+  // Android Back listener (useHardwareBack): not exercised here.
+  useFocusEffect: () => undefined,
   useRouter: () => ({
     push: mockPush,
     replace: jest.fn(),

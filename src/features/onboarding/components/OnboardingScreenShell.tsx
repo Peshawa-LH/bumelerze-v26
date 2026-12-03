@@ -4,8 +4,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useHardwareBack } from "@/lib/use-hardware-back";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
-import { ONBOARDING_STEPS, type OnboardingStepId } from "../store";
+import { onboardingRouteForStep } from "../routes";
+import { ONBOARDING_STEPS, usePrefsStore, type OnboardingStepId } from "../store";
 import { ProgressDots } from "./ProgressDots";
 
 interface OnboardingScreenShellProps {
@@ -50,16 +52,31 @@ export function OnboardingScreenShell({
 
   const stepIndex = ONBOARDING_STEPS.indexOf(step);
 
+  const setOnboardingStep = usePrefsStore((state) => state.setOnboardingStep);
+
   function handleBack() {
-    // A resumed-after-restart screen (see app/onboarding/index.tsx) arrives
-    // via `router.replace`, so it has no back history — fall back to the
-    // start of the flow instead of a no-op/crash on `router.back()`.
     if (router.canGoBack()) {
       router.back();
-    } else {
-      router.replace("/onboarding");
+      return;
     }
+    // A resumed-after-restart screen (see app/onboarding/index.tsx) arrives
+    // via `router.replace`, so it has no back history. Go to the step before
+    // it, saved first: the first screen forwards to the saved step, so
+    // replacing to it alone bounced straight back here (A2-8).
+    const previous = ONBOARDING_STEPS[Math.max(stepIndex - 1, 0)] ?? "mission";
+    setOnboardingStep(previous);
+    router.replace(onboardingRouteForStep(previous));
   }
+
+  // Android's Back does what the back arrow does on a screen with nothing
+  // beneath it; with a screen beneath, the navigator steps back as usual.
+  useHardwareBack(() => {
+    if (!showBack || router.canGoBack()) {
+      return false;
+    }
+    handleBack();
+    return true;
+  });
 
   return (
     <View
