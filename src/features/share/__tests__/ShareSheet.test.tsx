@@ -157,6 +157,18 @@ describe("ShareSheet on the phone", () => {
     await waitFor(() => expect(screen.queryByTestId("share-card-host")).toBeNull());
   });
 
+  it("[A2-5] says the caption was copied when the phone copies it for an image share (Android)", async () => {
+    mockDeliver.mockImplementation(
+      async (_image: unknown, request: { onCaptionCopied?: () => void }) => {
+        request.onCaptionCopied?.();
+        return "shared";
+      },
+    );
+    await open();
+    await fireEvent.press(screen.getByTestId("share-image-square"));
+    expect(await screen.findByText("Caption copied")).toBeTruthy();
+  });
+
   it("makes the story image for the story button", async () => {
     await open();
     await fireEvent.press(screen.getByTestId("share-image-story"));

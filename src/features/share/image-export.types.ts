@@ -15,4 +15,10 @@ export interface ImageDeliveryRequest {
   caption: string;
   /** Share dialog title. */
   title: string;
+  /**
+   * Android: called once the caption is on the clipboard, just before the
+   * system share sheet opens (that sheet cannot carry text with a file), so
+   * the sheet can say "Caption copied" (A2-5).
+   */
+  onCaptionCopied?: () => void;
 }

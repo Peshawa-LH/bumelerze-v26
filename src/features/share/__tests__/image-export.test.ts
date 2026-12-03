@@ -117,6 +117,28 @@ describe("phone share image export", () => {
       expect(share).not.toHaveBeenCalled();
     });
 
+    it("[A2-5] Android: says the caption is copied before the share sheet opens", async () => {
+      Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+      mockCopy.mockResolvedValue(true);
+      const order: string[] = [];
+      mockShareFile.mockImplementation(async () => {
+        order.push("share sheet");
+      });
+      const onCaptionCopied = jest.fn(() => order.push("caption copied"));
+      await deliverImage(IMAGE, { ...REQUEST, onCaptionCopied });
+      expect(onCaptionCopied).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(["caption copied", "share sheet"]);
+    });
+
+    it("Android: no caption notice when the copy failed", async () => {
+      Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
+      mockCopy.mockResolvedValue(false);
+      const onCaptionCopied = jest.fn();
+      await deliverImage(IMAGE, { ...REQUEST, onCaptionCopied });
+      expect(onCaptionCopied).not.toHaveBeenCalled();
+      expect(mockShareFile).toHaveBeenCalledTimes(1);
+    });
+
     it("Android without a share sheet says so", async () => {
       Object.defineProperty(Platform, "OS", { value: "android", configurable: true });
       mockSharingAvailable = false;

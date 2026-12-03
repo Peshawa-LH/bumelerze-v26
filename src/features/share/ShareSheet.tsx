@@ -195,6 +195,8 @@ export function ShareSheet({
       fileName: `bumelerze-${shareId}-${size}.png`,
       caption,
       title: t("share.title"),
+      // Android copies the caption for the person to paste (A2-5).
+      onCaptionCopied: () => setStatus("share.captionCopied"),
     };
     try {
       let image = images[size];

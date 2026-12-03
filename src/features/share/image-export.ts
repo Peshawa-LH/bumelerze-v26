@@ -55,11 +55,12 @@ export async function rasterizeCard(card: unknown, size: ShareCardSize): Promise
  * Photos (the app declares the add-to-Photos permission text).
  * Android: React Native's share sheet cannot carry a file, so the picture
  * goes through `expo-sharing` and the caption is copied first, ready to
- * paste (Instagram and TikTok take the picture only anyway).
+ * paste (Instagram and TikTok take the picture only anyway); the sheet is
+ * told (`onCaptionCopied`) so it can say so.
  */
 export async function deliverImage(
   image: ShareImage,
-  { fileName, caption, title }: ImageDeliveryRequest,
+  { fileName, caption, title, onCaptionCopied }: ImageDeliveryRequest,
 ): Promise<ImageDeliveryOutcome> {
   const file = new File(Paths.cache, fileName);
   file.create({ overwrite: true });
@@ -71,7 +72,9 @@ export async function deliverImage(
   if (!(await Sharing.isAvailableAsync())) {
     return "unavailable";
   }
-  await copyText(caption);
+  if (await copyText(caption)) {
+    onCaptionCopied?.();
+  }
   await Sharing.shareAsync(file.uri, {
     mimeType: "image/png",
     UTI: "public.png",
