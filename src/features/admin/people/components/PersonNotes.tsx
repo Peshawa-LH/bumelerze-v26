@@ -130,6 +130,6 @@ export function PersonNotes({
 }
 
 const styles = StyleSheet.create({
-  input: { minHeight: 64, borderWidth: 1, borderRadius: 10 },
+  input: { minHeight: 64, borderWidth: 1, borderRadius: 10, textAlignVertical: "top" },
   note: { borderWidth: 1, borderRadius: 12 },
 });

@@ -317,7 +317,7 @@ export function LimitAccountSheet({
               accessibilityLabel={t("restrictions.admin.noteLabel")}
               maxLength={NOTE_MAX_LENGTH}
               multiline
-              style={[input, { minHeight: 64 }]}
+              style={[input, { minHeight: 64, textAlignVertical: "top" }]}
               testID="limit-note-input"
             />
 

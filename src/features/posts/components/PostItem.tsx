@@ -544,5 +544,5 @@ const styles = StyleSheet.create({
   card: { borderBottomWidth: StyleSheet.hairlineWidth },
   row: { flexDirection: "row", alignItems: "center" },
   name: { fontWeight: "600", flexShrink: 1 },
-  input: { minHeight: 88, borderWidth: 1, borderRadius: 12 },
+  input: { minHeight: 88, borderWidth: 1, borderRadius: 12, textAlignVertical: "top" },
 });

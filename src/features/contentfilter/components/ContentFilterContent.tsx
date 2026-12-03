@@ -531,6 +531,6 @@ const styles = StyleSheet.create({
   content: { width: "100%", maxWidth: 560, alignSelf: "center" },
   card: { borderWidth: 1, borderRadius: 12 },
   row: { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
-  input: { minHeight: 88, borderWidth: 1, borderRadius: 12 },
+  input: { minHeight: 88, borderWidth: 1, borderRadius: 12, textAlignVertical: "top" },
   line: { minHeight: 48, borderWidth: 1, borderRadius: 12 },
 });

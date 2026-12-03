@@ -700,7 +700,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     minHeight: 52,
   },
-  bio: { minHeight: 88 },
+  bio: { minHeight: 88, textAlignVertical: "top" },
   photoRow: {
     flexDirection: "row",
     alignItems: "center",

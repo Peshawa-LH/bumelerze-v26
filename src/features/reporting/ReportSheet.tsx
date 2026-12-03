@@ -215,5 +215,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   dot: { width: 10, height: 10, borderRadius: 5 },
-  note: { minHeight: 72, borderWidth: 1, borderRadius: 12 },
+  note: { minHeight: 72, borderWidth: 1, borderRadius: 12, textAlignVertical: "top" },
 });

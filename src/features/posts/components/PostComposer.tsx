@@ -183,7 +183,7 @@ export function PostComposer({
 }
 
 const styles = StyleSheet.create({
-  input: { minHeight: 96, borderWidth: 1, borderRadius: 12 },
+  input: { minHeight: 96, borderWidth: 1, borderRadius: 12, textAlignVertical: "top" },
   footer: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   button: {
     minHeight: 44,

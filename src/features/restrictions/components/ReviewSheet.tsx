@@ -167,5 +167,5 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: "row", alignItems: "center" },
   title: { flex: 1 },
   close: { minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" },
-  input: { minHeight: 96, borderWidth: 1, borderRadius: 12 },
+  input: { minHeight: 96, borderWidth: 1, borderRadius: 12, textAlignVertical: "top" },
 });
