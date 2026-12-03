@@ -25,7 +25,7 @@
     "file:src/features/geo/data/fe-region-translations.ts": "5563fb896d6aa9bf"
   },
   "event-route": {
-    "file:app/(tabs)/(home,map,sensor,profile,settings)/event/[id].tsx": "713ebb20ce207c36",
+    "file:app/(tabs)/(home,map,sensor,profile,settings)/event/[id].tsx": "d696e876bd0e037c",
     "file:app/account/sign-in.tsx": "ba108542fdd02bd3",
     "file:app/(tabs)/(home,map,sensor,profile,settings)/notification-settings.tsx": "81ac8231333e9ff7"
   },
