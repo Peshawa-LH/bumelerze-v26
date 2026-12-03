@@ -10,6 +10,7 @@ import {
   currentAppleLanguage,
   setAppleLanguage,
 } from "./apple-languages";
+import { leadWithRtlMark } from "./bidi";
 import { appLanguageCode } from "./language-codes";
 import { initialTranslations, loadTranslation } from "./locale-resources";
 
@@ -72,8 +73,11 @@ export function textDirectionFor(locale: string): TextDirection {
  * under right-aligned labels and puts its last word at the reading start
  * (A-7, B-3, B-6, B-7, B-8). `dir="auto"` also overrides the CSS
  * `direction` that `style.writingDirection` sets, so the attribute itself
- * has to change. Spread it on the element; it is `{}` on native, where
- * `writingDirection` (see `directionStyle`) is honoured directly.
+ * has to change. Spread it on the element; it is `{}` on native. iOS honours
+ * `writingDirection` (see `directionStyle`) directly; Android ignores it and
+ * takes a paragraph's direction from its first letter, so there a Latin-first
+ * Sorani or Arabic translation starts with a right-to-left mark instead
+ * (`rtlLeadPostProcessor` below, `leadWithRtlMark`).
  */
 export function directionProps(locale: string): { dir?: TextDirection } {
   return Platform.OS === "web" ? { dir: textDirectionFor(locale) } : {};
@@ -363,13 +367,35 @@ if (Platform.OS === "web") {
   applyDocumentLangWeb(initialLocale);
 }
 
+/**
+ * iOS/Android: a Sorani or Arabic translation that opens with a Latin word
+ * ("PGA ی دیزاین", "{{network}} ئەم ڕووداوە …") starts with a right-to-left
+ * mark, so the phone lays the line out right to left (`leadWithRtlMark`;
+ * Android ignores `writingDirection`, A2-1). Runs after interpolation, so a
+ * Latin value at the start counts too. The web pins direction with `dir`
+ * (`directionProps`) and keeps its strings as they are.
+ */
+const RTL_LEAD_POST_PROCESSOR = "rtlLead";
+const rtlLeadPostProcessor = {
+  type: "postProcessor" as const,
+  name: RTL_LEAD_POST_PROCESSOR,
+  process(value: string, _key: string | string[], options: { lng?: string }, translator: { language?: string }) {
+    if (Platform.OS === "web" || typeof value !== "string") {
+      return value;
+    }
+    const language = options.lng ?? translator.language ?? "en";
+    return isRTLLocale(language) ? leadWithRtlMark(value) : value;
+  },
+};
+
 // eslint-disable-next-line import/no-named-as-default-member -- standard i18next init idiom
-void i18n.use(initReactI18next).init({
+void i18n.use(initReactI18next).use(rtlLeadPostProcessor).init({
   resources,
   lng: initialLocale,
   fallbackLng: "en",
   interpolation: { escapeValue: false },
   returnNull: false,
+  postProcess: [RTL_LEAD_POST_PROCESSOR],
 });
 
 /**

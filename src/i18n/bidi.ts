@@ -27,3 +27,30 @@ export function firstStrongDirection(text: string): TextDirection | null {
   }
   return null;
 }
+
+/** U+200F RIGHT-TO-LEFT MARK: an invisible right-to-left letter. */
+export const RIGHT_TO_LEFT_MARK = "‏";
+
+/**
+ * Puts a right-to-left mark in front of a sentence that contains right-to-left
+ * words but opens with a Latin one ("PGA ی دیزاین", "Sa لە T = ١.٠ چرکە",
+ * "USGS ئەم ڕووداوە …"), so the paragraph is laid out right to left.
+ *
+ * Android ignores `writingDirection`: a paragraph takes its direction from its
+ * first letter (React Native's text layout uses `FIRSTSTRONG_LTR`), and such a
+ * Sorani or Arabic line came out left to right with its words in the wrong
+ * order (A2-1, Android parity sweep 2026-12-03). Text that already opens right
+ * to left, and text with no right-to-left letter at all (a code, an address,
+ * an English sentence), is returned unchanged.
+ */
+export function leadWithRtlMark(text: string): string {
+  if (text.startsWith(RIGHT_TO_LEFT_MARK) || firstStrongDirection(text) !== "ltr") {
+    return text;
+  }
+  for (const character of text) {
+    if (LETTER.test(character) && RTL_BLOCK.test(character)) {
+      return RIGHT_TO_LEFT_MARK + text;
+    }
+  }
+  return text;
+}
