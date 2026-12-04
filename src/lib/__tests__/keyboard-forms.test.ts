@@ -6,8 +6,9 @@ import { join, relative } from "path";
  * parity inventory). Jest cannot show a keyboard, so this is a source rule:
  * every file with a `TextInput` is listed with the screen scroll view or
  * sheet that holds it, and each of those spreads `KEYBOARD_AWARE_SCROLL`
- * or rises with a `KeyboardAvoidingView`. A new form fails here until its
- * host is named.
+ * or rises with a `KeyboardAvoidingView` (or `KeyboardAvoidingScreen`, which
+ * measures where the screen starts on the phone). A new form fails here
+ * until its host is named.
  */
 
 const ROOT = join(__dirname, "..", "..", "..");
@@ -133,7 +134,7 @@ describe("keyboard and text fields (source scan)", () => {
     const hosts = [...new Set(Object.values(FORM_HOSTS).flat())];
     const unaware = hosts.filter((host) => {
       const source = readFileSync(join(ROOT, host), "utf8");
-      return !/\{\.\.\.KEYBOARD_AWARE_SCROLL\}|<KeyboardAvoidingView\b/.test(source);
+      return !/\{\.\.\.KEYBOARD_AWARE_SCROLL\}|<KeyboardAvoiding(View|Screen)\b/.test(source);
     });
     expect(unaware).toEqual([]);
   });

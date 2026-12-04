@@ -3,8 +3,6 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -14,6 +12,7 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { DirectionalChevron } from "@/components/DirectionalChevron";
+import { KeyboardAvoidingScreen } from "@/components/KeyboardAvoidingScreen";
 import { Avatar, getAvatarUrl, useAccount } from "@/features/account";
 import {
   useContentFilterActions,
@@ -502,10 +501,14 @@ export function EventHubContent({
   );
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
+    // The comment box is docked at the bottom, under a stack header and above
+    // the tab bar. React Native's avoiding view measures itself from its
+    // parent, so it padded too little by the header's height, and on Android
+    // (edge to edge, the keyboard no longer shrinks the window) it did not
+    // pad at all: the keyboard covered the box (Android parity A2, hub
+    // composer). `KeyboardAvoidingScreen` measures where the hub starts on the
+    // phone, as Feedback does (A1-5). The web keeps a plain view.
+    <KeyboardAvoidingScreen testID="hub-keyboard">
       <FlatList<HubThread>
         {...tabBarScroll}
         testID="hub-list"
@@ -601,7 +604,7 @@ export function EventHubContent({
           onClose={() => setSharing(false)}
         />
       ) : null}
-    </KeyboardAvoidingView>
+    </KeyboardAvoidingScreen>
   );
 }
 

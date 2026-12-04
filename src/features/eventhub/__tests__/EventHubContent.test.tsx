@@ -88,6 +88,16 @@ describe("EventHubContent", () => {
     expect(text).toContain("M 4.2");
   });
 
+  it("[regression] docks the comment box inside the measured keyboard screen (Android parity A2)", async () => {
+    // Jest shows no keyboard; `KeyboardAvoidingScreen`'s own tests cover the
+    // padding on iOS and Android. This pins the hub to it, so the comment box
+    // rises above the keyboard under the stack header on both phones.
+    await renderHub(makeTransport());
+    const keyboard = await screen.findByTestId("hub-keyboard");
+    expect(within(keyboard).getByTestId("hub-dock")).toBeTruthy();
+    expect(within(keyboard).getByTestId("hub-list")).toBeTruthy();
+  });
+
   describe("prebunk card", () => {
     it("shows the 'no one can predict earthquakes' reminder on every hub", async () => {
       await renderHub(makeTransport());
