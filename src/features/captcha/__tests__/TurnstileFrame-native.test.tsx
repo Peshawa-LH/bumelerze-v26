@@ -117,11 +117,18 @@ describe("TurnstileFrame (iOS/Android WebView bridge)", () => {
       /^[A-Za-z][A-Za-z0-9+\-.]+:(\/\/)?[^/]*/.exec(url)?.[0] ?? "";
     const passes = (url: string) =>
       ["about:blank", ...TURNSTILE_ORIGIN_WHITELIST]
-        .map((entry) => new RegExp(`^${entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, ".*")}`))
+        .map(
+          (entry) =>
+            new RegExp(
+              `^${entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, ".*")}`,
+            ),
+        )
         .some((pattern) => pattern.test(origin(url)));
     expect(passes("about:srcdoc")).toBe(true);
     expect(passes("about:blank")).toBe(true);
-    expect(passes("https://challenges.cloudflare.com/cdn-cgi/challenge-platform/x")).toBe(true);
+    expect(passes("https://challenges.cloudflare.com/cdn-cgi/challenge-platform/x")).toBe(
+      true,
+    );
     expect(passes("http://challenges.cloudflare.com/")).toBe(false);
     expect(passes("bumelerze://event/1")).toBe(false);
   });
