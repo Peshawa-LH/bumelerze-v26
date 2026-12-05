@@ -129,7 +129,7 @@ export function PinMap({ start, onPoint, accessibilityLabel }: PinMapProps) {
               draggable
               onDragEnd={handleDragEnd}
             >
-              <NativeMapPin color={colors.status.danger} />
+              <NativeMapPin color={colors.status.dangerFill} />
             </ViewAnnotation>
           </MapView>
         ) : null}

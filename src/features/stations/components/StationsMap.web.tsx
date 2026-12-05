@@ -10,7 +10,7 @@ import { resolveCatalogMapStyle } from "@/features/map/style-catalog";
 import { getConfiguredMapTilerKey } from "@/features/map/style-provider";
 import { useTheme } from "@/theme";
 import type { LiveStation, StationFreshness } from "../types";
-import { freshnessColor } from "./colors";
+import { freshnessFillColor } from "./colors";
 import type { StationsMapProps } from "./StationsMap";
 
 const SOURCE_ID = "bumelerze-stations";
@@ -128,7 +128,7 @@ export function StationsMap({
       map.addControl(new maplibre.AttributionControl({ compact: true }));
       map.on("load", () => {
         for (const tier of TIERS) {
-          const image = drawTriangle(freshnessColor(colorsRef.current, tier));
+          const image = drawTriangle(freshnessFillColor(colorsRef.current, tier));
           if (image && !map.hasImage(`station-${tier}`)) {
             map.addImage(`station-${tier}`, image, { pixelRatio: 2 });
           }

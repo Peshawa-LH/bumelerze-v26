@@ -37,10 +37,10 @@ export function PinMap({ start, onPoint, accessibilityLabel }: PinMapProps) {
   const startRef = useRef(start);
   // The pin survives a basemap switch: the rebuilt map starts where it was.
   const lastPointRef = useRef<{ lat: number; lon: number } | null>(null);
-  const pinColorRef = useRef(colors.status.danger);
+  const pinColorRef = useRef(colors.status.dangerFill);
   useEffect(() => {
-    pinColorRef.current = colors.status.danger;
-  }, [colors.status.danger]);
+    pinColorRef.current = colors.status.dangerFill;
+  }, [colors.status.dangerFill]);
 
   useEffect(() => {
     let cancelled = false;

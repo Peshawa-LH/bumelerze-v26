@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import {
+  dangerDark,
   damageGradeOnFillDark,
   damageGradeOnFillLight,
   damageGradePalette,
@@ -11,6 +12,7 @@ import {
   logoBrand,
   neutral,
   magnitudeBandPalette,
+  status,
 } from "../palette";
 import { darkColors, lightColors } from "../semantic";
 
@@ -332,7 +334,11 @@ describe("link text — WCAG AA (4.5:1) on every surface it sits on", () => {
     ["light", lightColors],
     ["dark", darkColors],
   ] as const)("%s theme", (_name, colors) => {
-    for (const surface of [colors.surface.base, colors.surface.raised, colors.surface.sunken]) {
+    for (const surface of [
+      colors.surface.base,
+      colors.surface.raised,
+      colors.surface.sunken,
+    ]) {
       expect(contrastRatio(colors.text.link, surface)).toBeGreaterThanOrEqual(4.5);
     }
   });
@@ -340,5 +346,48 @@ describe("link text — WCAG AA (4.5:1) on every surface it sits on", () => {
   it("the dark link stays the brand blue's hue, only lighter; the brand fill is unchanged", () => {
     expect(darkColors.text.link).not.toBe(darkColors.brand.primary);
     expect(darkColors.brand.primary).toBe("#3E7C93");
+  });
+});
+
+describe("danger red — readable on the dark theme too (2026-12-05)", () => {
+  const THEMES = [
+    ["light", lightColors],
+    ["dark", darkColors],
+  ] as const;
+
+  it.each(THEMES)(
+    "%s theme: error text, borders and icons reach 4.5:1 on the page, cards and panels",
+    (_name, colors) => {
+      for (const surface of [
+        colors.surface.base,
+        colors.surface.raised,
+        colors.surface.sunken,
+      ]) {
+        expect(contrastRatio(colors.status.danger, surface)).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
+
+  it.each(THEMES)("%s theme: white text on a red fill reaches 4.5:1", (_name, colors) => {
+    expect(contrastRatio("#FFFFFF", colors.status.dangerFill)).toBeGreaterThanOrEqual(
+      4.5,
+    );
+  });
+
+  it("[regression] the one red used to read 3.56 / 3.12 / 2.83 on the dark page, cards and panels", () => {
+    expect(contrastRatio(status.danger, "#000000")).toBeCloseTo(3.56, 1);
+    expect(contrastRatio(status.danger, "#141414")).toBeCloseTo(3.12, 1);
+    expect(contrastRatio(status.danger, "#1E1E1E")).toBeCloseTo(2.83, 1);
+    expect(darkColors.status.danger).toBe(dangerDark);
+  });
+
+  it("fills and map symbols keep today's red, the same in both themes; the light theme is unchanged", () => {
+    expect(lightColors.status.danger).toBe("#C3202B");
+    expect(lightColors.status.dangerFill).toBe("#C3202B");
+    expect(darkColors.status.dangerFill).toBe("#C3202B");
+  });
+
+  it("white on the lighter red would fail, which is why fills keep the darker red", () => {
+    expect(contrastRatio("#FFFFFF", dangerDark)).toBeLessThan(4.5);
   });
 });

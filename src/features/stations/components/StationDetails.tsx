@@ -8,7 +8,7 @@ import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import type { UseStationTraceResult } from "../queries";
 import { TRACE_WINDOW_MS, traceLookbackMs } from "../trace-transport";
 import type { LiveStation } from "../types";
-import { freshnessColor } from "./colors";
+import { freshnessFillColor } from "./colors";
 import { StationTraceChart } from "./StationTraceChart";
 
 interface StationDetailsProps {
@@ -30,7 +30,7 @@ export function StationDetails({ station, trace }: StationDetailsProps) {
   const dirProps = directionProps(locale);
   const dirStyle = directionStyle(locale);
 
-  const badgeColor = freshnessColor(colors, freshness);
+  const badgeColor = freshnessFillColor(colors, freshness);
   const tierLabel =
     status === "loading"
       ? t("stations.tier.unknown")
@@ -90,8 +90,12 @@ export function StationDetails({ station, trace }: StationDetailsProps) {
       >
         {[
           isolateNumeric(station.id),
-          isolateNumeric(t("stations.channel", { channel: station.channel, sps: station.sps })),
-          t("stations.distanceFromReference", { km: Math.round(station.distanceKmFromErbil) }),
+          isolateNumeric(
+            t("stations.channel", { channel: station.channel, sps: station.sps }),
+          ),
+          t("stations.distanceFromReference", {
+            km: Math.round(station.distanceKmFromErbil),
+          }),
         ].join(" · ")}
       </Text>
 

@@ -9,6 +9,7 @@
 import {
   actionRed,
   brand,
+  dangerDark,
   damageGradeOnFillDark,
   damageGradeOnFillLight,
   damageGradePalette,
@@ -49,7 +50,13 @@ export interface SemanticColors {
   status: {
     success: string;
     warning: string;
+    /** Red for error text, borders and icons on the page. Lighter in the
+     * dark theme so it stays readable there (`dangerDark`). */
     danger: string;
+    /** Red for filled shapes with white text on them (the solid "Delete"
+     * button, badges) and for map and share-image symbols: the same red in
+     * both themes. */
+    dangerFill: string;
     info: string;
   };
   /** Event-card magnitude stripe. Not a scientific scale — see
@@ -94,7 +101,7 @@ export const lightColors: SemanticColors = {
     felt: actionRed.light,
     feltOnFill: neutral[0],
   },
-  status,
+  status: { ...status, dangerFill: status.danger },
   magnitudeBand: magnitudeBandPalette,
   intensity: intensityRamp,
   intensityOnFill: intensityOnFillLight,
@@ -140,7 +147,7 @@ export const darkColors: SemanticColors = {
     felt: actionRed.dark,
     feltOnFill: neutral[1100],
   },
-  status,
+  status: { ...status, danger: dangerDark, dangerFill: status.danger },
   magnitudeBand: magnitudeBandPalette,
   intensity: intensityRamp,
   intensityOnFill: intensityOnFillDark,

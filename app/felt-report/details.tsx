@@ -269,9 +269,8 @@ export default function DetailsReportScreen() {
           <Text
             accessibilityRole="alert"
             testID="felt-photo-refused"
-            // Calm and readable on both themes, like the feedback screen's
-            // own "couldn't be read" line (the danger red is under 4.5:1 on
-            // the dark theme's black).
+            // Calm, like the feedback screen's own "couldn't be read" line:
+            // the felt flow may be used seconds after shaking.
             style={{
               color: colors.text.secondary,
               fontSize: typography.bodyMeta.fontSize,

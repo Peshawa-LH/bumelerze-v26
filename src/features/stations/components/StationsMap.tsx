@@ -11,7 +11,7 @@ import { useNativeBasemap } from "@/features/map/use-native-basemap";
 import { useTheme } from "@/theme";
 import { stationIconDataUri } from "../station-icon";
 import type { LiveStation, StationFreshness } from "../types";
-import { freshnessColor } from "./colors";
+import { freshnessFillColor } from "./colors";
 
 export interface StationsMapProps {
   stations: LiveStation[];
@@ -123,7 +123,7 @@ export function StationsMap({
           `station-${tier}`,
           {
             source: {
-              uri: stationIconDataUri(freshnessColor(colors, tier)),
+              uri: stationIconDataUri(freshnessFillColor(colors, tier)),
               scale: ICON_SCALE,
             },
           },

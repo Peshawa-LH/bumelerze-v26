@@ -288,7 +288,7 @@ export function ShakeMapView(props: ShakeMapViewProps) {
           const markerEl = document.createElement("div");
           markerEl.innerHTML = buildStarMarkerSvgMarkup(
             EPICENTER_MARKER_SIZE_PX,
-            colors.status.danger,
+            colors.status.dangerFill,
             colors.surface.base,
           );
           const markerInstance = new maplibre.Marker({

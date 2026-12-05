@@ -17,3 +17,12 @@ export function freshnessColor(colors: SemanticColors, tier: StationFreshness): 
       return colors.text.secondary;
   }
 }
+
+/** The same tiers for the map triangles and the details badge (white text on
+ * it): live keeps the fill red, the same in both themes. */
+export function freshnessFillColor(
+  colors: SemanticColors,
+  tier: StationFreshness,
+): string {
+  return tier === "live" ? colors.status.dangerFill : freshnessColor(colors, tier);
+}

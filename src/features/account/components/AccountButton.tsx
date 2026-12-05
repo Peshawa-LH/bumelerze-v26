@@ -2,7 +2,8 @@ import { Pressable, StyleSheet, Text } from "react-native";
 
 import { useTheme, nativeFontFamily } from "@/theme";
 
-export type AccountButtonTone = "primary" | "secondary" | "destructive" | "destructiveSolid";
+export type AccountButtonTone =
+  "primary" | "secondary" | "destructive" | "destructiveSolid";
 
 interface AccountButtonProps {
   label: string;
@@ -31,15 +32,17 @@ export function AccountButton({
     : tone === "primary"
       ? colors.brand.primary
       : tone === "destructiveSolid"
-        ? colors.status.danger
+        ? colors.status.dangerFill
         : "transparent";
   const borderColor = disabled
     ? colors.border.default
-    : tone === "destructive" || tone === "destructiveSolid"
-      ? colors.status.danger
-      : tone === "primary"
-        ? colors.brand.primary
-        : colors.border.default;
+    : tone === "destructiveSolid"
+      ? colors.status.dangerFill
+      : tone === "destructive"
+        ? colors.status.danger
+        : tone === "primary"
+          ? colors.brand.primary
+          : colors.border.default;
   const textColor = disabled
     ? colors.text.tertiary
     : solid

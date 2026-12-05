@@ -27,7 +27,7 @@ export function damageBandColor(band: DamageBand, colors: Theme["colors"]): stri
     case "orange":
       return colors.damageGrade[4] ?? colors.status.warning;
     case "red":
-      return colors.status.danger;
+      return colors.status.dangerFill;
     default:
       return colors.status.info;
   }
@@ -42,7 +42,13 @@ export function damageBandColor(band: DamageBand, colors: Theme["colors"]): stri
  * casualties (D45; this component has no fatality field to read even if
  * it wanted to).
  */
-export function RiskDamageBandTag({ band, t, colors, typography, spacing }: RiskDamageBandTagProps) {
+export function RiskDamageBandTag({
+  band,
+  t,
+  colors,
+  typography,
+  spacing,
+}: RiskDamageBandTagProps) {
   const title = t(`eventDetail.risk.band.${band}.title`);
   const sentence = t(`eventDetail.risk.band.${band}.sentence`);
 

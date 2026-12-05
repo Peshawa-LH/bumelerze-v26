@@ -1006,7 +1006,12 @@ export function buildCardModel(input: CardInput): CardModel {
     towns,
     townDot: { fill: colors.text.primary, halo: "#FFFFFF" },
     labels,
-    star: { points: star, fill: colors.status.danger, stroke: "#FFFFFF", strokeWidth: 4 },
+    star: {
+      points: star,
+      fill: colors.status.dangerFill,
+      stroke: "#FFFFFF",
+      strokeWidth: 4,
+    },
     bounds,
   };
 

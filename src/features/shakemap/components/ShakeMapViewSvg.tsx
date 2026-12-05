@@ -396,7 +396,7 @@ export function ShakeMapView({
             <Polygon
               testID="shakemap-epicenter"
               points={starPointsAttribute(epicenterPoint.x, epicenterPoint.y, 6)}
-              fill={colors.status.danger}
+              fill={colors.status.dangerFill}
               stroke={colors.surface.base}
               strokeWidth={1}
               strokeLinejoin="round"

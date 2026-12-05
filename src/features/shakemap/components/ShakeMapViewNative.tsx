@@ -276,7 +276,7 @@ export function ShakeMapViewNative({
                         EPICENTER_PT / 2,
                         EPICENTER_PT * 0.42,
                       )}
-                      fill={colors.status.danger}
+                      fill={colors.status.dangerFill}
                       stroke={colors.surface.base}
                       strokeWidth={1.5}
                       strokeLinejoin="round"

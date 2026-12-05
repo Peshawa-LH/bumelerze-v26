@@ -117,6 +117,15 @@ export const status = {
   info: "#2E6E9E",
 } as const;
 
+/** Danger red for text, borders and icons in the dark theme: `status.danger`'s
+ * hue, lighter. `status.danger` itself reads only 3.56:1 on the page (#000),
+ * 3.12:1 on cards (#141414) and 2.83:1 on panels (#1E1E1E); this reaches
+ * 6.36:1, 5.58:1 and 5.05:1 (WCAG AA 4.5:1). Filled shapes with white text on
+ * them and map symbols keep `status.danger` (`status.dangerFill` in the
+ * theme): white on this lighter red would read only 3.30:1. Same approach as
+ * `brand.linkDark`. */
+export const dangerDark = "#F2595C";
+
 /**
  * IMS-25 intensity ramp (IMS-25 extends EMS-98), indexed I..XII (array
  * index 1..12, index 0 unused so the Roman-numeral level reads directly as

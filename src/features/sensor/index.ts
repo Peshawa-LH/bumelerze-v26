@@ -1,4 +1,4 @@
-export { axisColor, AXIS_CHIP_ON_FILL_TEXT } from "./colors";
+export { axisColor, axisFillColor, AXIS_CHIP_ON_FILL_TEXT } from "./colors";
 export {
   ACCELEROMETER_UPDATE_INTERVAL_MS,
   PLOT_BIN_MS,

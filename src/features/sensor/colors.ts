@@ -4,12 +4,11 @@ import type { AxisKey } from "./types";
 /**
  * Axis→color mapping derived from the app's existing `status.*` semantic
  * tokens (already used elsewhere, e.g. `EventCard`'s magnitude accent
- * stripe) rather than inventing new palette entries. `semantic.ts` assigns
- * `status` the exact same object for both light and dark themes, so these
- * three colors need no separate dark-mode variant and are guaranteed to
- * stay distinguishable from each other regardless of scheme — three already
- * visually distinct hues (red / blue / green), never reusing the reserved
- * `action.felt` red (that token is exclusively the felt-report CTA).
+ * stripe) rather than inventing new palette entries: three visually distinct
+ * hues (red / blue / green), never reusing the reserved `action.felt` red
+ * (that token is exclusively the felt-report CTA). Lines and dots on the
+ * page; the red is a little lighter in the dark theme (`status.danger`).
+ * A filled chip with white text uses `axisFillColor`.
  */
 export function axisColor(colors: SemanticColors, axis: AxisKey): string {
   switch (axis) {
@@ -22,14 +21,20 @@ export function axisColor(colors: SemanticColors, axis: AxisKey): string {
   }
 }
 
+/** The axis color for a filled chip with white text on it: X keeps the fill
+ * red (`status.dangerFill`), the same in both themes. */
+export function axisFillColor(colors: SemanticColors, axis: AxisKey): string {
+  return axis === "x" ? colors.status.dangerFill : axisColor(colors, axis);
+}
+
 /**
  * Text color used on top of a *filled* axis chip (see `AxisToggleChips`).
  * Deliberately not `colors.text.inverse` — that token flips per color
  * scheme (near-white in light mode, near-black in dark mode) because it's
  * designed to sit on `colors.brand.primary`, which itself flips lightness
- * per scheme. The three status colors above do not flip — they're the same
- * dark, saturated hex in both themes (palette.ts) — so a single white
- * always reads correctly on top of them. Same placeholder-palette caveat as
+ * per scheme. The three chip fills (`axisFillColor`) do not flip — they're
+ * the same dark, saturated hex in both themes (palette.ts) — so a single
+ * white always reads correctly on top of them. Same placeholder-palette caveat as
  * the rest of `palette.ts`: exact contrast is owner-review territory, not
  * locked here.
  */

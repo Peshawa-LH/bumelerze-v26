@@ -3,7 +3,11 @@ import { Text, View, type LayoutChangeEvent } from "react-native";
 import { useTranslation } from "react-i18next";
 import Svg, { Polyline } from "react-native-svg";
 
-import { axisColor, AXIS_CHIP_ON_FILL_TEXT } from "@/features/sensor/colors";
+import {
+  axisColor,
+  axisFillColor,
+  AXIS_CHIP_ON_FILL_TEXT,
+} from "@/features/sensor/colors";
 import type { AxisKey } from "@/features/sensor/types";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
@@ -150,7 +154,7 @@ export function SensorPreview() {
               borderRadius: 999,
               paddingVertical: spacing[1],
               paddingHorizontal: spacing[3],
-              backgroundColor: axisColor(colors, axis),
+              backgroundColor: axisFillColor(colors, axis),
             }}
           >
             <Text

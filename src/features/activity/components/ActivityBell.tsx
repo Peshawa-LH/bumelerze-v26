@@ -46,7 +46,7 @@ export function ActivityBell({ transport }: { transport?: ActivityTransport }) {
       />
       {unread > 0 ? (
         <View
-          style={[styles.badge, { backgroundColor: colors.status.danger }]}
+          style={[styles.badge, { backgroundColor: colors.status.dangerFill }]}
           testID="activity-bell-count"
         >
           <Text
