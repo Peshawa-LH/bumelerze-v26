@@ -1,9 +1,10 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { AccountButton } from "@/features/account/components/AccountButton";
+import { forgetJoinKey, heldJoinKey } from "@/features/links/join-key";
 import { useTheme } from "@/theme";
 import {
   CODE_PATTERN,
@@ -25,7 +26,11 @@ export function JoinScreen() {
     key?: string | string[];
   }>();
   const linkCode = paramText(params.code);
-  const linkKey = paramText(params.key);
+  // An invite link's key never reaches the route: it is held from the moment
+  // the link arrived (features/links/join-key.ts). Read once per code, so the
+  // form is not restarted when the key is let go after a sent request.
+  const heldKey = useMemo(() => (linkCode ? heldJoinKey(linkCode) : null), [linkCode]);
+  const linkKey = paramText(params.key) || (heldKey ?? "");
   return (
     <ScreenFrame title={t("building.join.title")}>
       <AccountGate message={t("building.join.gate")}>
@@ -48,7 +53,7 @@ function paramText(value: string | string[] | undefined): string {
 /**
  * Code + key of someone else's home. The request waits for the owner. The
  * fields can be filled by typing, by scanning the family's QR code, or by
- * opening the invite link (`/home/join?code=...&key=...`), which pre-fills them
+ * opening the invite link (`/home/join?code=...#key=...`), which pre-fills them
  * but never sends the request: the person taps "Ask to join".
  */
 export function JoinForm({
@@ -89,6 +94,7 @@ export function JoinForm({
     setError(null);
     try {
       const result = await actions.join(normalizeCode(code), normalizeKey(key));
+      forgetJoinKey();
       if (result.status === "approved") {
         router.replace({
           pathname: "/home/[tagId]/report",

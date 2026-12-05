@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, screen } from "@testing-library/react-native";
 
+import { forgetJoinKey, heldJoinKey, holdJoinKey } from "@/features/links/join-key";
 import i18n from "@/i18n";
 import { JoinScreen } from "../components/JoinScreen";
 import { HomeError } from "../types";
@@ -80,6 +81,7 @@ describe("Join a home", () => {
     jest.clearAllMocks();
     resetMockTransport();
     mockParams = {};
+    forgetJoinKey();
     mockCanScan = true;
     mockScanText = "";
     mockAccount = { status: "account", userId: "u-9" };
@@ -192,6 +194,33 @@ describe("Join a home", () => {
       expect(screen.getByTestId("join-key").props.value).toBe("ABCD2345");
       expect(submitDisabled()).toBe(false);
       expect(mockTransport.requestJoin).not.toHaveBeenCalled();
+    });
+
+    it("[regression] a link with the key after #: the route has the code only, the held key fills the form (audit APP-05)", async () => {
+      holdJoinKey("BMH-7K3Q9P", "ABCD2345");
+      mockParams = { code: "bmh-7k3q9p" };
+      await renderWithProviders(<JoinScreen />);
+      expect(screen.getByTestId("join-code").props.value).toBe("bmh-7k3q9p");
+      expect(screen.getByTestId("join-key").props.value).toBe("ABCD2345");
+      expect(mockTransport.requestJoin).not.toHaveBeenCalled();
+    });
+
+    it("a key held for another home is not used", async () => {
+      holdJoinKey("BMH-AAAAAA", "ABCD2345");
+      mockParams = { code: "BMH-7K3Q9P" };
+      await renderWithProviders(<JoinScreen />);
+      expect(screen.getByTestId("join-key").props.value).toBe("");
+    });
+
+    it("lets go of the held key once the request is sent, and keeps the waiting card", async () => {
+      mockTransport.requestJoin.mockResolvedValue({ tagId: "tag-1", status: "pending" });
+      holdJoinKey("BMH-7K3Q9P", "ABCD2345");
+      mockParams = { code: "BMH-7K3Q9P" };
+      await renderWithProviders(<JoinScreen />);
+      await submit();
+      expect(mockTransport.requestJoin).toHaveBeenCalledWith("BMH-7K3Q9P", "ABCD2345");
+      expect(heldJoinKey("BMH-7K3Q9P")).toBeNull();
+      expect(screen.getByTestId("join-waiting")).toBeTruthy();
     });
 
     it("an anonymous user opening the link is asked to sign in first; the link params stay for the return", async () => {

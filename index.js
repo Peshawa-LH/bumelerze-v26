@@ -1,4 +1,4 @@
-// The app's entry: Expo Router's own, plus one web-only line.
+// The app's entry: Expo Router's own, plus two web-only steps.
 // (Expo Router "custom entry point": https://docs.expo.dev/router/installation/)
 //
 // Web: the offline catalogue runs SQLite in a Web Worker
@@ -19,6 +19,9 @@
 // (`catalog-first-download.test.ts` fails if expo-sqlite renames that key).
 import { Platform } from "react-native";
 
+// Web: a family invite's key leaves the page address before Expo Router reads
+// it (security audit APP-05; must stay above expo-router/entry).
+import "./src/features/links/join-key-entry";
 import "expo-router/entry";
 
 if (Platform.OS === "web") {

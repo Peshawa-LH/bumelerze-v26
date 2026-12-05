@@ -15,8 +15,7 @@ export const LABEL_MAX = 60;
 /** `home_tags.unit_label` check: at most 40 characters. */
 export const UNIT_LABEL_MAX = 40;
 /** The join link carries the code and the key and nothing else (never the
- * location). It is the short `bumelerze.com/join` link, which the website
- * forwards to the app's `/home/join` route with the same query. */
+ * location): the app's own `/home/join` route on the app host. */
 export const JOIN_LINK_BASE = SHORT_JOIN_URL;
 /** `create_home_tag` refuses a sixth active home per account. */
 export const MAX_HOMES_PER_ACCOUNT = 5;
@@ -57,23 +56,84 @@ export function isValidKey(value: string): boolean {
 }
 
 /** The link the family QR code carries: the home code and the join key, which
- * is what a person would otherwise type. Never the location. */
+ * is what a person would otherwise type. Never the location. The key goes
+ * after `#` (security audit APP-05): browsers never send that part to a
+ * server, so the key stays out of the host's request logs and of the
+ * address another site sees as the referrer. */
 export function buildJoinLink(code: string, key: string): string {
-  return `${JOIN_LINK_BASE}?code=${encodeURIComponent(code)}&key=${encodeURIComponent(key)}`;
+  return `${JOIN_LINK_BASE}?code=${encodeURIComponent(code)}#key=${encodeURIComponent(key)}`;
+}
+
+/** A join address: a path ending in `/join`, then an optional query and `#…`. */
+const JOIN_ADDRESS = /^([^?#]*\/join\/?)(?:\?([^#]*))?(?:#(.*))?$/;
+
+function decodePart(text: string): string {
+  try {
+    return decodeURIComponent(text.replace(/\+/g, " "));
+  } catch {
+    return text;
+  }
+}
+
+/** `a=1&b=2` as name/value pairs. By hand: React Native's URL classes are
+ * incomplete. */
+function readPairs(part: string | undefined): [string, string][] {
+  return (part ?? "")
+    .split("&")
+    .filter((pair) => pair !== "")
+    .map((pair) => {
+      const at = pair.indexOf("=");
+      return at < 0
+        ? [decodePart(pair), ""]
+        : [decodePart(pair.slice(0, at)), decodePart(pair.slice(at + 1))];
+    });
+}
+
+function valueOf(pairs: [string, string][], name: string): string {
+  return pairs.find(([key]) => key === name)?.[1] ?? "";
+}
+
+/** An invite link taken apart (texts as written, not normalized). */
+export interface JoinLinkParts {
+  code: string;
+  /** From after `#` (links since 2026-12), else from the query (older links
+   * and printed QR codes); "" when there is none. */
+  key: string;
+  /** The same address without the key: the query keeps everything else, the
+   * `#…` part is dropped. */
+  withoutKey: string;
+}
+
+/** Null when `text` is not a join address (any host, the app scheme, or a
+ * path alone). */
+export function joinLinkParts(text: string): JoinLinkParts | null {
+  const match = JOIN_ADDRESS.exec(text.trim());
+  if (!match) {
+    return null;
+  }
+  const [, path = "", query, fragment] = match;
+  const queryPairs = readPairs(query);
+  const kept = (query ?? "")
+    .split("&")
+    .filter((pair) => pair !== "" && decodePart(pair.split("=")[0] ?? "") !== "key");
+  return {
+    code: valueOf(queryPairs, "code"),
+    key: valueOf(readPairs(fragment), "key") || valueOf(queryPairs, "key"),
+    withoutKey: kept.length > 0 ? `${path}?${kept.join("&")}` : path,
+  };
 }
 
 /** Reads a scanned QR text (or a pasted link) back into a code and key.
- * Accepts the short link (`…/join?`), the app's own route (`…/home/join?`,
- * also on QR codes printed before the short link existed) and the app-scheme
- * link; null for anything else or when the code or key has the wrong shape. */
+ * Accepts the app's route (`…/home/join?`), the website's short link
+ * (`…/join?`, on QR codes printed before the app host) and the app-scheme
+ * link, with the key after `#` or, on older links, in the query; null for
+ * anything else or when the code or key has the wrong shape. */
 export function parseJoinLink(text: string): { code: string; key: string } | null {
-  const trimmed = text.trim();
-  const query = trimmed.includes("?") ? trimmed.slice(trimmed.indexOf("?") + 1) : "";
-  if (!/\/join\/?\?/.test(trimmed) || !query) {
+  const parts = joinLinkParts(text);
+  if (!parts) {
     return null;
   }
-  const params = new URLSearchParams(query.split("#")[0]);
-  const code = normalizeCode(params.get("code") ?? "");
-  const key = normalizeKey(params.get("key") ?? "");
+  const code = normalizeCode(parts.code);
+  const key = normalizeKey(parts.key);
   return CODE_PATTERN.test(code) && KEY_PATTERN.test(key) ? { code, key } : null;
 }

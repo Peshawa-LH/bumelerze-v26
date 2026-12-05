@@ -10,6 +10,7 @@ import path from "node:path";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform, Settings } from "react-native";
 
+import { forgetJoinKey, heldJoinKey } from "@/features/links/join-key";
 import { useArrivedLinkStore } from "@/features/links/pending-link";
 import { prepareForRestart, rememberRestartResume } from "@/i18n/restart-resume";
 import { redirectSystemPath } from "../+native-intent";
@@ -60,14 +61,31 @@ describe("redirectSystemPath", () => {
   it.each([
     ["https://app.bumelerze.com/e/bml20170001", "/event/bml20170001"],
     ["https://app.bumelerze.com/u/peshawa", "/u/peshawa"],
-    ["https://app.bumelerze.com/home/join?code=AB&key=xy", "/home/join?code=AB&key=xy"],
+    ["https://app.bumelerze.com/home/join?code=AB&key=xy", "/home/join?code=AB"],
     ["bumelerze://e/bml20170001", "/event/bml20170001"],
     ["bumelerze://event/bml20170001", "/event/bml20170001"],
-    ["https://bumelerze.com/join?code=AB&key=xy", "/home/join?code=AB&key=xy"],
+    ["https://bumelerze.com/join?code=AB&key=xy", "/home/join?code=AB"],
   ])("opens %s at %s and notes it", (url, expected) => {
     expect(redirectSystemPath({ path: url, initial: true })).toBe(expected);
     expect(useArrivedLinkStore.getState().arrived).toBe(expected);
   });
+
+  it.each([
+    "https://app.bumelerze.com/home/join?code=BMH-7K3Q9P#key=ABCD2345",
+    "https://app.bumelerze.com/home/join?code=BMH-7K3Q9P&key=ABCD2345",
+    "bumelerze://home/join?code=BMH-7K3Q9P#key=ABCD2345",
+  ])(
+    "[regression] %s: the key is held for the join form, never in the route or the noted link (audit APP-05)",
+    (url) => {
+      forgetJoinKey();
+      expect(redirectSystemPath({ path: url, initial: true })).toBe(
+        "/home/join?code=BMH-7K3Q9P",
+      );
+      expect(useArrivedLinkStore.getState().arrived).toBe("/home/join?code=BMH-7K3Q9P");
+      expect(heldJoinKey("BMH-7K3Q9P")).toBe("ABCD2345");
+      forgetJoinKey();
+    },
+  );
 
   it("starts at Home for an address that is not a screen, and stays put later", () => {
     const callback = "bumelerze://auth/callback?code=abc";
@@ -120,7 +138,10 @@ describe("redirectSystemPath on Android (check A1-1)", () => {
 
   it("without a note opens links as before", async () => {
     await expect(
-      redirectSystemPath({ path: "https://app.bumelerze.com/e/bml20170001", initial: true }),
+      redirectSystemPath({
+        path: "https://app.bumelerze.com/e/bml20170001",
+        initial: true,
+      }),
     ).resolves.toBe("/event/bml20170001");
     await expect(
       redirectSystemPath({ path: "bumelerze://auth/callback?code=abc", initial: true }),

@@ -18,7 +18,8 @@ export const APP_ORIGIN = "https://app.bumelerze.com";
 export const SHORT_EVENT_URL_BASE = `${APP_ORIGIN}/e`;
 /** app.bumelerze.com/u/<username>: the app's own public profile route */
 export const SHORT_PROFILE_URL_BASE = `${APP_ORIGIN}/u`;
-/** app.bumelerze.com/home/join?code=…&key=…: the app's own join route */
+/** app.bumelerze.com/home/join?code=…#key=…: the app's own join route (the key
+ * after `#` never reaches the server; features/links/join-key.ts) */
 export const SHORT_JOIN_URL = `${APP_ORIGIN}/home/join`;
 
 /** Pages on the website the app links to. */

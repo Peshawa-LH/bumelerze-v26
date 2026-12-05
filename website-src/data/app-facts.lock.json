@@ -136,7 +136,7 @@
     "file:app/(tabs)/(home,map,sensor,profile,settings)/handbook.tsx": "9a65a5f90b71c871"
   },
   "app-address": {
-    "file:src/config/urls.ts": "0f93ffd0c1889e66",
+    "file:src/config/urls.ts": "ba833c183b1f2ba6",
     "file:app/home/join.tsx": "3c7470d0cbb4bb90",
     "file:app/(tabs)/(home,map,sensor,profile,settings)/u/[username]/index.tsx": "c11fa159c5aaf043"
   }

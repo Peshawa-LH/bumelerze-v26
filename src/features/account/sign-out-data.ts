@@ -20,6 +20,7 @@ import {
   processQueue,
 } from "@/features/felt/queue";
 import { useTier2DraftStore } from "@/features/felt/tier2-draft-store";
+import { forgetJoinKey } from "@/features/links/join-key";
 import { useArrivedLinkStore, usePendingLinkStore } from "@/features/links/pending-link";
 import {
   clearCheckIns,
@@ -152,6 +153,7 @@ export async function clearPersonalDataOnDevice(): Promise<void> {
   await attempt(releaseAllDurablePhotos);
   await attempt(() => {
     usePendingLinkStore.getState().clear();
+    forgetJoinKey();
     useArrivedLinkStore.getState().setArrived(null);
   });
   await attempt(() => clearPersonalQueries());

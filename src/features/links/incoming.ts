@@ -4,7 +4,8 @@
  * The iOS/Android app is opened by three kinds of address:
  * - **app.bumelerze.com** (universal links, once the Apple Team ID exists):
  *   the same paths the web app serves. Shared links and QR codes point here
- *   (src/config/urls.ts): `/e/<id>`, `/u/<username>`, `/home/join?code=…&key=…`.
+ *   (src/config/urls.ts): `/e/<id>`, `/u/<username>`, `/home/join?code=…#key=…`
+ *   (the key is taken out before this runs: join-key.ts).
  * - **bumelerze://…** (the app's own scheme, app.config.ts): the first part
  *   after `//` is the first path segment, so `bumelerze://e/<id>` is `/e/<id>`.
  * - **bumelerze.com** (the website): it only forwards a few old short links

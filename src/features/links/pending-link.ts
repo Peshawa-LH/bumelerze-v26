@@ -6,6 +6,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { isOnboardingPath, resolveIncomingLink } from "./incoming";
+import { takeJoinKeyFromWebAddress } from "./join-key";
 
 /**
  * A link that opens the app before onboarding is finished is kept and opened
@@ -120,6 +121,11 @@ export function noteWebEntryLink(): void {
     noteIncomingLink(link.path);
   }
 }
+// The key of a family invite link has already left the address (index.js
+// loads join-key-entry.ts first); this second look only matters if that
+// order ever changes. Either way the link noted (and kept until the welcome
+// steps are done) has no key.
+takeJoinKeyFromWebAddress();
 noteWebEntryLink();
 
 export interface PendingLinkOptions {
@@ -159,7 +165,13 @@ export function usePendingLink({ ready, onboardingCompleted }: PendingLinkOption
   // (`/?id=<id>` for an event; found 2026-12-01).
   const mainStackShown = !isOnboardingPath(pathname);
   useEffect(() => {
-    if (!ready || !hydrated || !onboardingCompleted || pending === null || !mainStackShown) {
+    if (
+      !ready ||
+      !hydrated ||
+      !onboardingCompleted ||
+      pending === null ||
+      !mainStackShown
+    ) {
       return;
     }
     const { savedAt, clear } = usePendingLinkStore.getState();

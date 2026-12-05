@@ -514,7 +514,7 @@ describe("forwards from bumelerze.com to app.bumelerze.com", () => {
     expect(`${SHARE_EVENT_URL_BASE}/bml20170001`).toBe(`${APP}/e/bml20170001`);
     expect(`${SHARE_PROFILE_URL_BASE}/dilan.k`).toBe(`${APP}/u/dilan.k`);
     expect(buildJoinLink("BMH-7K3Q9P", "ABCD2345")).toBe(
-      `${APP}/home/join?code=BMH-7K3Q9P&key=ABCD2345`,
+      `${APP}/home/join?code=BMH-7K3Q9P#key=ABCD2345`,
     );
     // Links shared before 2026-10-14 still work through the website.
     expect(appRedirect("/e/bml20170001", "", "")).toBe(`${APP}/event/bml20170001`);

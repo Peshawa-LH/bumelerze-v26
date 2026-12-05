@@ -53,9 +53,8 @@ describe("resolveIncomingLink: app.bumelerze.com (universal links)", () => {
 
   it("resolves the links the app itself shares and prints in QR codes", () => {
     expect(pathOf(buildShareUrl("bml20170001"))).toBe("/event/bml20170001");
-    expect(pathOf(buildJoinLink("AB12CD", "k3y_v4lue"))).toBe(
-      "/home/join?code=AB12CD&key=k3y_v4lue",
-    );
+    // The key after # is never part of the route (join-key.ts holds it).
+    expect(pathOf(buildJoinLink("AB12CD", "k3y_v4lue"))).toBe("/home/join?code=AB12CD");
   });
 });
 

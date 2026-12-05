@@ -1,6 +1,7 @@
 import { Platform } from "react-native";
 
 import { resolveIncomingLink } from "@/features/links/incoming";
+import { takeJoinKeyFrom } from "@/features/links/join-key";
 import { noteIncomingLink } from "@/features/links/pending-link";
 import { takeRestartResume, takeRestartResumeAsync } from "@/i18n/restart-resume";
 
@@ -11,7 +12,10 @@ import { takeRestartResume, takeRestartResumeAsync } from "@/i18n/restart-resume
  * - `https://app.bumelerze.com/…` (universal links), `bumelerze://…` and the
  *   website's old short links become the app path the web would show:
  *   `/e/<id>` goes straight to `/event/<id>`, `/u/<username>` and
- *   `/home/join?code=…&key=…` stay as they are (src/features/links/incoming.ts).
+ *   `/home/join?code=…` stay as they are (src/features/links/incoming.ts).
+ * - A family invite's key (`#key=…`, or `&key=…` on older QR codes) is taken
+ *   out first and held for the join form, so no route or kept link carries
+ *   it (src/features/links/join-key.ts).
  * - The link is noted, so one that arrives before onboarding is finished
  *   opens right after it (src/features/links/pending-link.ts).
  * - Static files, the Google / Apple sign-in return (`bumelerze://auth/callback`,
@@ -57,7 +61,7 @@ export function redirectSystemPath({
 /** The app path for an address the phone hands over (no restart note). */
 function openSystemPath(path: string, initial: boolean): string | null {
   try {
-    const link = resolveIncomingLink(path);
+    const link = resolveIncomingLink(takeJoinKeyFrom(path));
     if (link.kind === "passthrough") {
       return path;
     }
