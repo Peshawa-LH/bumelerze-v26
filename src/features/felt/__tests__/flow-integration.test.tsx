@@ -76,6 +76,17 @@ jest.mock("expo-image-picker", () => ({
   launchImageLibraryAsync: (...args: unknown[]) => mockLaunchImageLibraryAsync(...args),
 }));
 
+// The phone's re-save (downscale + JPEG, which drops the place a photo was
+// taken) has its own tests in `src/lib/__tests__/durable-photo-file.test.ts`.
+// Here it works and keeps the picked uri, unless a test makes it refuse the
+// photo (security audit APP-10).
+const mockWriteDurablePhoto = jest.fn(async (asset: { uri: string }) => asset.uri);
+jest.mock("@/lib/durable-photo-file", () => ({
+  writeDurablePhotoFile: (asset: { uri: string }) => mockWriteDurablePhoto(asset),
+  releaseDurablePhoto: jest.fn(),
+  releaseAllDurablePhotos: jest.fn(),
+}));
+
 /* eslint-disable import/first -- after the mocks above, see top-of-file comment */
 import Tier1FeltReportScreen from "../../../../app/felt-report/index";
 import DamageReportScreen from "../../../../app/felt-report/damage";

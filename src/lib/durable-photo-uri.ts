@@ -1,8 +1,10 @@
 import { Platform } from "react-native";
 
 import { writeDurablePhotoFile } from "./durable-photo-file";
+import { PhotoUnusableError } from "./photo-unusable";
 
 export { releaseAllDurablePhotos, releaseDurablePhoto } from "./durable-photo-file";
+export { PhotoUnusableError, isPhotoUnusableError } from "./photo-unusable";
 
 /**
  * A picked photo's uri, made safe to persist and upload LATER.
@@ -29,6 +31,11 @@ export { releaseAllDurablePhotos, releaseDurablePhoto } from "./durable-photo-fi
  * same JPEG quality, and is kept in the app's Documents folder, which the
  * system never empties (`durable-photo-file.ts`). The transports read that
  * `file://` uri with `expo-file-system` as before.
+ *
+ * Location (security audit APP-10): re-saving also drops the place the photo
+ * was taken and the camera details stored in the file. A photo that cannot
+ * be re-saved (a format the browser cannot open, a phone error) is refused
+ * with `PhotoUnusableError`, never kept as it came from the camera.
  */
 export interface PickedAsset {
   uri: string;
@@ -50,45 +57,21 @@ export async function toDurablePhotoUri(
   if (Platform.OS !== "web") {
     return await writeDurablePhotoFile(asset, maxEdgePx, quality);
   }
-  const blob: Blob = asset.file ?? (await fetch(asset.uri).then((r) => r.blob()));
   try {
+    const blob: Blob = asset.file ?? (await fetch(asset.uri).then((r) => r.blob()));
     return await downscaleToJpegDataUrl(blob, maxEdgePx, quality);
   } catch {
-    // Canvas can refuse (CSP, a HEIC the browser cannot decode) — a
-    // full-size data uri is still durable, just bigger.
-    return await blobToDataUrl(blob);
+    // The browser could not open or redraw it (a HEIC Chrome cannot decode,
+    // a blocked canvas): refused, never kept as the original file.
+    throw new PhotoUnusableError();
   }
 }
 
-export async function blobToDataUrl(blob: Blob): Promise<string> {
-  // `Blob.arrayBuffer()` exists in every current browser and in Node, so
-  // this path needs no `FileReader` event plumbing; the reader below is
-  // only for a runtime that lacks it.
-  if (typeof blob.arrayBuffer === "function" && typeof btoa === "function") {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    let binary = "";
-    const CHUNK = 0x8000; // String.fromCharCode's argument limit
-    for (let i = 0; i < bytes.length; i += CHUNK) {
-      binary += String.fromCharCode(...bytes.subarray(i, i + CHUNK));
-    }
-    return `data:${blob.type || "application/octet-stream"};base64,${btoa(binary)}`;
-  }
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(reader.error ?? new Error("FileReader failed"));
-    reader.onload = () => {
-      const result = reader.result;
-      if (typeof result !== "string") {
-        reject(new Error("FileReader produced no data url"));
-        return;
-      }
-      resolve(result);
-    };
-    reader.readAsDataURL(blob);
-  });
-}
-
-async function downscaleToJpegDataUrl(blob: Blob, maxEdgePx: number, quality: number): Promise<string> {
+async function downscaleToJpegDataUrl(
+  blob: Blob,
+  maxEdgePx: number,
+  quality: number,
+): Promise<string> {
   const bitmap = await createImageBitmap(blob);
   const scale = Math.min(1, maxEdgePx / Math.max(bitmap.width, bitmap.height));
   const width = Math.max(1, Math.round(bitmap.width * scale));
@@ -102,7 +85,12 @@ async function downscaleToJpegDataUrl(blob: Blob, maxEdgePx: number, quality: nu
   }
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close?.();
-  return canvas.toDataURL("image/jpeg", quality);
+  const url = canvas.toDataURL("image/jpeg", quality);
+  // A canvas the browser could not draw gives "data:," (no image at all).
+  if (!url.startsWith("data:image/")) {
+    throw new Error("canvas produced no image");
+  }
+  return url;
 }
 
 /** The mime type a `data:` uri declares, or `null` for any other uri. */

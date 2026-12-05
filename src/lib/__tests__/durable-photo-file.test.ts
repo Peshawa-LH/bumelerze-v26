@@ -4,6 +4,8 @@ import {
   releaseDurablePhoto,
   writeDurablePhotoFile,
 } from "../durable-photo-file";
+/** What a refused photo looks like to the screens (security audit APP-10). */
+const UNUSABLE = { name: "PhotoUnusableError" };
 
 const mockResize = jest.fn();
 const mockRender = jest.fn();
@@ -76,11 +78,19 @@ describe("writeDurablePhotoFile (phone)", () => {
     jest.clearAllMocks();
     mockRendered = { width: 4032, height: 3024 };
     mockExists = true;
-    mockSave.mockResolvedValue({ uri: "file:///cache/ImageManipulator/out.jpg", width: 1600, height: 1200 });
+    mockSave.mockResolvedValue({
+      uri: "file:///cache/ImageManipulator/out.jpg",
+      width: 1600,
+      height: 1200,
+    });
   });
 
   it("downscales to the longest edge, saves JPEG at the quality, and keeps it in Documents", async () => {
-    KEPT = await writeDurablePhotoFile({ uri: PICKED, width: 4032, height: 3024 }, 1600, 0.72);
+    KEPT = await writeDurablePhotoFile(
+      { uri: PICKED, width: 4032, height: 3024 },
+      1600,
+      0.72,
+    );
     expect(KEPT).toMatch(KEPT_NAME);
     expect(mockMkdir).toHaveBeenCalledWith({ intermediates: true, idempotent: true });
     expect(mockResize).toHaveBeenCalledWith({ width: 1600, height: 1200 });
@@ -105,29 +115,49 @@ describe("writeDurablePhotoFile (phone)", () => {
     expect(mockRender).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps a full-size copy when the image cannot be re-encoded", async () => {
+  // Security audit APP-10: re-saving is what drops the place a photo was
+  // taken. These paths used to keep the original file (location included).
+  it("[regression] refuses a photo that cannot be re-saved, and never keeps the original", async () => {
     mockSave.mockRejectedValue(new Error("unsupported"));
-    const kept = await writeDurablePhotoFile({ uri: PICKED, width: 10, height: 10 }, 1600, 0.72);
-    expect(kept).toMatch(KEPT_NAME);
-    expect(mockCopy).toHaveBeenCalledWith(PICKED, kept);
+    const pending = writeDurablePhotoFile(
+      { uri: PICKED, width: 10, height: 10 },
+      1600,
+      0.72,
+    );
+    await expect(pending).rejects.toMatchObject(UNUSABLE);
+    expect(mockCopy).not.toHaveBeenCalled();
+    expect(mockMove).not.toHaveBeenCalled();
+    expect(mockReleaseImage).toHaveBeenCalled();
+    expect(mockReleaseContext).toHaveBeenCalled();
   });
 
-  it("falls back to the picker's own uri when nothing can be written", async () => {
-    mockSave.mockRejectedValue(new Error("unsupported"));
-    mockCopy.mockImplementation(() => {
+  it("[regression] refuses it when the re-saved file cannot be kept, never handing back the picker's file", async () => {
+    mockMove.mockImplementationOnce(() => {
       throw new Error("disk full");
     });
-    await expect(writeDurablePhotoFile({ uri: PICKED, width: 10, height: 10 }, 1600, 0.72)).resolves.toBe(
-      PICKED,
-    );
-    mockCopy.mockReset();
+    await expect(
+      writeDurablePhotoFile({ uri: PICKED, width: 10, height: 10 }, 1600, 0.72),
+    ).rejects.toMatchObject(UNUSABLE);
+    expect(mockCopy).not.toHaveBeenCalled();
+  });
+
+  it("refuses it when the photo folder cannot be made", async () => {
+    mockMkdir.mockImplementationOnce(() => {
+      throw new Error("read-only");
+    });
+    await expect(
+      writeDurablePhotoFile({ uri: PICKED, width: 10, height: 10 }, 1600, 0.72),
+    ).rejects.toMatchObject(UNUSABLE);
+    expect(mockSave).not.toHaveBeenCalled();
   });
 });
 
 describe("durablePhotoName", () => {
   it("is the time and an eight-character random tail", () => {
     expect(durablePhotoName(0, 0)).toBe("0-00000000.jpg");
-    expect(durablePhotoName(1_792_000_000_000, 0.5)).toMatch(/^[0-9a-z]+-[0-9a-z]{8}\.jpg$/);
+    expect(durablePhotoName(1_792_000_000_000, 0.5)).toMatch(
+      /^[0-9a-z]+-[0-9a-z]{8}\.jpg$/,
+    );
     expect(durablePhotoName(1, 0.1)).not.toBe(durablePhotoName(1, 0.2));
   });
 });

@@ -17,6 +17,7 @@ import { PlaceSearch } from "@/features/geo/components/PlaceSearch";
 import { placeDisplayName, type Place } from "@/features/geo/place-search";
 import { localizeDigits } from "@/lib/format-numbers";
 import { openLink } from "@/lib/open-link";
+import { isPhotoUnusableError } from "@/lib/photo-unusable";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import {
   BIO_MAX_LENGTH,
@@ -165,7 +166,13 @@ export function ProfileForm({
         setAvatar({ kind: "new", uri });
       }
     } catch (error) {
-      setErrorText(accountErrorText(t, error));
+      // A photo that could not be re-saved without the place it was taken
+      // is refused (audit APP-10).
+      setErrorText(
+        isPhotoUnusableError(error)
+          ? t("account.profile.photoUnusable")
+          : accountErrorText(t, error),
+      );
     }
   }
 

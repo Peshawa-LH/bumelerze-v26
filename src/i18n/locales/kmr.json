@@ -1314,7 +1314,8 @@
       "photo": {
         "addLabel": "Wêneyekê zêde bike",
         "removeLabel": "Wêne rake",
-        "hint": "Wêneyek vebijarkî ya zirarê zêde bike"
+        "hint": "Wêneyek vebijarkî ya zirarê zêde bike",
+        "unusable": "Ev wêne nayê bikaranîn. Wêneyekî din hilbijêre an wêneyekî nû bikişîne."
       },
       "addMoreDetail": "Hûrgiliyên zêdetir zêde bike"
     },
@@ -1926,6 +1927,7 @@
       "photoChoose": "Wêne hilbijêre",
       "photoChange": "Wêne biguherîne",
       "photoRemove": "Wêne rake",
+      "photoUnusable": "Ev wêne nayê bikaranîn. Wêneyekî din hilbijêre an wêneyekî nû bikişîne.",
       "professionLabel": "Pîşe (bi dilê te)",
       "professionHint": "Taybet. Qet ji kesî re nayê nîşandan.",
       "preferNot": "Nexwazim bibêjim",
@@ -2063,7 +2065,8 @@
         "intro": "Tenê kesên ku tu erê dikî dikarin wan bibînin. Paşê alîkariya endazyar dikin.",
         "take": "Wêne bikişîne",
         "choose": "Hilbijêre",
-        "remove": "Rake"
+        "remove": "Rake",
+        "unusable": "Ev wêne nayê bikaranîn. Wêneyekî din hilbijêre an wêneyekî nû bikişîne."
       },
       "review": {
         "title": "Bersivên xwe kontrol bike",

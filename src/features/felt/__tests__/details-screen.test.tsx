@@ -6,6 +6,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
+import { PhotoUnusableError } from "@/lib/photo-unusable";
 import {
   enqueueTier1Report,
   FELT_COMMENT_MAX_LENGTH,
@@ -54,6 +55,17 @@ const mockLaunchImageLibraryAsync = jest.fn();
 jest.mock("expo-image-picker", () => ({
   MediaTypeOptions: { Images: "Images" },
   launchImageLibraryAsync: (...args: unknown[]) => mockLaunchImageLibraryAsync(...args),
+}));
+
+// The phone's re-save (downscale + JPEG, which drops the place a photo was
+// taken) has its own tests in `src/lib/__tests__/durable-photo-file.test.ts`.
+// Here it works and keeps the picked uri, unless a test makes it refuse the
+// photo (security audit APP-10).
+const mockWriteDurablePhoto = jest.fn(async (asset: { uri: string }) => asset.uri);
+jest.mock("@/lib/durable-photo-file", () => ({
+  writeDurablePhotoFile: (asset: { uri: string }) => mockWriteDurablePhoto(asset),
+  releaseDurablePhoto: jest.fn(),
+  releaseAllDurablePhotos: jest.fn(),
 }));
 
 jest.mock("expo-crypto", () => ({
@@ -150,6 +162,42 @@ describe("Window 3 — details screen (comment + photo + submit)", () => {
     });
 
     expect(useTier2DraftStore.getState().photoUri).toBeNull();
+  });
+
+  it("[regression] a photo that cannot be re-saved without its location is refused, and said so (audit APP-10)", async () => {
+    mockLaunchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///tmp/IMG_0001.heic" }],
+    });
+    mockWriteDurablePhoto.mockRejectedValueOnce(new PhotoUnusableError());
+
+    await act(async () => {
+      renderWithProviders(<DetailsReportScreen />);
+    });
+    const addButton = screen.getByRole("button", {
+      name: i18n.t("felt.details.photo.addLabel"),
+    });
+    await act(async () => {
+      fireEvent.press(addButton);
+    });
+
+    // Nothing attached: the picked file never reaches the report.
+    expect(useTier2DraftStore.getState().photoUri).toBeNull();
+    expect(
+      screen.getByText(
+        "This photo can't be used. Choose another photo or take a new one.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByTestId("felt-photo-refused").props.accessibilityRole).toBe(
+      "alert",
+    );
+
+    // Another photo that re-saves fine replaces the message with the photo.
+    await act(async () => {
+      fireEvent.press(addButton);
+    });
+    expect(useTier2DraftStore.getState().photoUri).toBe("file:///tmp/IMG_0001.heic");
+    expect(screen.queryByTestId("felt-photo-refused")).toBeNull();
   });
 
   it("Submit upgrades the same queue item in place (comment + photo), then navigates to the shared done screen", async () => {

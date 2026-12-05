@@ -1314,7 +1314,8 @@
       "photo": {
         "addLabel": "Add a photo",
         "removeLabel": "Remove photo",
-        "hint": "Attach an optional photo of any damage"
+        "hint": "Attach an optional photo of any damage",
+        "unusable": "This photo can't be used. Choose another photo or take a new one."
       },
       "addMoreDetail": "Add more detail"
     },
@@ -1926,6 +1927,7 @@
       "photoChoose": "Choose photo",
       "photoChange": "Change photo",
       "photoRemove": "Remove photo",
+      "photoUnusable": "This photo can't be used. Choose another photo or take a new one.",
       "professionLabel": "Profession (optional)",
       "professionHint": "Private. Never shown to others.",
       "preferNot": "Prefer not to say",
@@ -2063,7 +2065,8 @@
         "intro": "Only people you approve can see them. They help an engineer later.",
         "take": "Take photo",
         "choose": "Choose",
-        "remove": "Remove"
+        "remove": "Remove",
+        "unusable": "This photo can't be used. Choose another photo or take a new one."
       },
       "review": {
         "title": "Check your answers",

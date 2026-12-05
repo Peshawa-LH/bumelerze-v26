@@ -8,6 +8,7 @@ import {
 } from "@testing-library/react-native";
 
 import i18n from "@/i18n";
+import { PhotoUnusableError } from "@/lib/photo-unusable";
 import { NewHomeScreen } from "../components/NewHomeScreen";
 import { useHomePhotoQueueStore } from "../photo-queue";
 import {
@@ -377,6 +378,37 @@ describe("Tag my building flow", () => {
       pathname: "/home/[tagId]/report",
       params: { tagId: "tag-1" },
     });
+  });
+
+  it("[regression] a photo that cannot be re-saved is refused in its own card and the slot stays empty (audit APP-10)", async () => {
+    const refused = i18n.t("building.flow.photos.unusable");
+    await renderWithProviders(<NewHomeScreen />);
+    await reachQuestions();
+    await answerAll(() => "dk");
+
+    mockPickPhoto.mockRejectedValueOnce(new PhotoUnusableError());
+    await press("photo-front-library");
+    expect(
+      within(screen.getByTestId("photo-slot-front")).getByText(refused),
+    ).toBeTruthy();
+    expect(within(screen.getByTestId("photo-slot-back")).queryByText(refused)).toBeNull();
+    expect(screen.queryByTestId("photo-front-remove")).toBeNull();
+
+    // Another photo that re-saves fine fills the slot and clears the message.
+    await press("photo-front-library");
+    await waitFor(() => expect(screen.getByTestId("photo-front-remove")).toBeTruthy());
+    expect(screen.queryByText(refused)).toBeNull();
+
+    // The "more photos" card says it in its own place too.
+    mockPickPhoto.mockRejectedValueOnce(new PhotoUnusableError());
+    await press("photo-more-camera");
+    expect(within(screen.getByTestId("photo-more")).getByText(refused)).toBeTruthy();
+    expect(screen.queryByTestId("photo-extra-0")).toBeNull();
+
+    // Any other failed pick stays quiet, as before (photos are optional).
+    mockPickPhoto.mockRejectedValueOnce(new Error("camera unavailable"));
+    await press("photo-back-camera");
+    expect(screen.queryByText(refused)).toBeNull();
   });
 
   it("queues picked photos with the report and uploads them in the background", async () => {

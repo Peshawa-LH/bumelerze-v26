@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 
 import { KEYBOARD_AWARE_SCROLL } from "@/lib/keyboard-scroll";
-import { toDurablePhotoUri } from "@/lib/durable-photo-uri";
+import { isPhotoUnusableError, toDurablePhotoUri } from "@/lib/durable-photo-uri";
 import {
   Image,
   Pressable,
@@ -59,6 +59,8 @@ export default function DetailsReportScreen() {
   const initDraft = useTier2DraftStore((state) => state.initDraft);
 
   const [comment, setComment] = useState(answers.comment ?? "");
+  // A photo that could not be re-saved without its location (audit APP-10).
+  const [photoRefused, setPhotoRefused] = useState(false);
 
   useEffect(() => {
     if (feltReportId) {
@@ -77,20 +79,28 @@ export default function DetailsReportScreen() {
     // re-encoded lost detail twice. Library first (most common path), no
     // editing UI (a felt report shouldn't ask the user to crop anything
     // mid-aftershock).
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 1,
-      allowsEditing: false,
-      allowsMultipleSelection: false,
-    });
-    if (!result.canceled && result.assets[0]) {
-      // Read at pick time: a web `blob:` uri does not survive to the queued
-      // upload (see `toDurablePhotoUri`).
-      setPhotoUri(await toDurablePhotoUri(result.assets[0]));
+    setPhotoRefused(false);
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 1,
+        allowsEditing: false,
+        allowsMultipleSelection: false,
+      });
+      if (!result.canceled && result.assets[0]) {
+        // Read at pick time: a web `blob:` uri does not survive to the queued
+        // upload (see `toDurablePhotoUri`).
+        setPhotoUri(await toDurablePhotoUri(result.assets[0]));
+      }
+    } catch (error) {
+      // The report goes on without the photo. One that could not be re-saved
+      // (which drops the place it was taken) is refused, and said so.
+      setPhotoRefused(isPhotoUnusableError(error));
     }
   }
 
   function handleRemovePhoto() {
+    setPhotoRefused(false);
     setPhotoUri(null);
   }
 
@@ -172,7 +182,10 @@ export default function DetailsReportScreen() {
         </Pressable>
       </View>
 
-      <ScrollView {...KEYBOARD_AWARE_SCROLL} contentContainerStyle={{ gap: spacing[3], paddingTop: spacing[3] }}>
+      <ScrollView
+        {...KEYBOARD_AWARE_SCROLL}
+        contentContainerStyle={{ gap: spacing[3], paddingTop: spacing[3] }}
+      >
         <Text
           style={{
             color: colors.text.secondary,
@@ -252,6 +265,24 @@ export default function DetailsReportScreen() {
             </Text>
           </Pressable>
         )}
+        {photoRefused && !photoUri ? (
+          <Text
+            accessibilityRole="alert"
+            testID="felt-photo-refused"
+            // Calm and readable on both themes, like the feedback screen's
+            // own "couldn't be read" line (the danger red is under 4.5:1 on
+            // the dark theme's black).
+            style={{
+              color: colors.text.secondary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              lineHeight: typography.bodyMeta.lineHeight,
+              ...READING_START,
+            }}
+          >
+            {t("felt.details.photo.unusable")}
+          </Text>
+        ) : null}
 
         <Pressable
           accessibilityRole="button"

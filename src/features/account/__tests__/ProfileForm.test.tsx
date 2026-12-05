@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
+import { PhotoUnusableError } from "@/lib/photo-unusable";
 import { ProfileForm } from "../components/ProfileForm";
 
 const mockBack = jest.fn();
@@ -150,6 +151,20 @@ describe("ProfileForm", () => {
     );
     expect(mockRefresh).toHaveBeenCalled();
     expect(mockBack).toHaveBeenCalled();
+  });
+
+  it("[regression] refuses a profile photo that cannot be re-saved, and keeps the old one (audit APP-10)", async () => {
+    mockPick.mockRejectedValueOnce(new PhotoUnusableError());
+    await render(<ProfileForm profile={null} privateProfile={null} />);
+    await press("profile-photo-choose");
+    expect(screen.getByText(i18n.t("account.profile.photoUnusable"))).toBeTruthy();
+
+    await typeName("Shilan");
+    await press("profile-terms");
+    await press("profile-save");
+    expect(mockSave).toHaveBeenCalledWith(
+      expect.objectContaining({ avatar: { kind: "keep" } }),
+    );
   });
 
   it("sends a newly picked photo and shows save errors", async () => {

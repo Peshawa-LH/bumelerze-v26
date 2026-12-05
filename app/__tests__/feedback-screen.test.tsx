@@ -11,6 +11,7 @@ import { StyleSheet, type ViewStyle } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
+import { PhotoUnusableError } from "@/lib/photo-unusable";
 import { FEEDBACK_PHOTO_MAX_COUNT, useFeedbackQueueStore } from "@/features/feedback";
 
 /**
@@ -62,6 +63,17 @@ const mockLaunchImageLibraryAsync = jest.fn();
 jest.mock("expo-image-picker", () => ({
   MediaTypeOptions: { Images: "Images" },
   launchImageLibraryAsync: (...args: unknown[]) => mockLaunchImageLibraryAsync(...args),
+}));
+
+// The phone's re-save (downscale + JPEG, which drops the place a photo was
+// taken) has its own tests in `src/lib/__tests__/durable-photo-file.test.ts`.
+// Here it works and keeps the picked uri, unless a test makes it refuse the
+// photo (security audit APP-10).
+const mockWriteDurablePhoto = jest.fn(async (asset: { uri: string }) => asset.uri);
+jest.mock("@/lib/durable-photo-file", () => ({
+  writeDurablePhotoFile: (asset: { uri: string }) => mockWriteDurablePhoto(asset),
+  releaseDurablePhoto: jest.fn(),
+  releaseAllDurablePhotos: jest.fn(),
 }));
 
 jest.mock("expo-crypto", () => ({
@@ -266,6 +278,34 @@ describe("Feedback screen", () => {
         name: i18n.t("feedback.photo.removeThumbnailLabel", { index: 2 }),
       }),
     ).toBeNull();
+  });
+
+  it("[regression] a screenshot that cannot be re-saved is left out and said so, never attached as picked (audit APP-10)", async () => {
+    mockPickerAssets(["file:///tmp/one.jpg", "file:///tmp/two.heic"]);
+    mockWriteDurablePhoto.mockImplementation(async (asset: { uri: string }) => {
+      if (asset.uri.endsWith(".heic")) {
+        throw new PhotoUnusableError();
+      }
+      return asset.uri;
+    });
+    try {
+      await renderWithProviders(<FeedbackScreen />);
+      await addScreenshots();
+
+      expect(removeThumbnailButton(1)).toBeTruthy();
+      expect(
+        screen.queryByRole("button", {
+          name: i18n.t("feedback.photo.removeThumbnailLabel", { index: 2 }),
+        }),
+      ).toBeNull();
+      expect(
+        screen.getByText(i18n.t("feedback.photo.unreadable", { count: 1 })),
+      ).toBeTruthy();
+    } finally {
+      mockWriteDurablePhoto.mockImplementation(
+        async (asset: { uri: string }) => asset.uri,
+      );
+    }
   });
 
   it("a canceled picker leaves the existing set untouched", async () => {

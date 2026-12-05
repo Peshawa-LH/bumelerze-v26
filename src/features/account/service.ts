@@ -16,7 +16,11 @@ import {
 import { SupabaseGuidelinesTransport } from "@/features/guidelines/transport";
 import { isValidUsername, normalizeUsername } from "@/features/community/username";
 import { SUPPORTED_LOCALES } from "@/i18n";
-import { dataUriMimeType, releaseDurablePhoto, toDurablePhotoUri } from "@/lib/durable-photo-uri";
+import {
+  dataUriMimeType,
+  releaseDurablePhoto,
+  toDurablePhotoUri,
+} from "@/lib/durable-photo-uri";
 import {
   getSupabaseClient,
   resetAnonymousSignIn,
@@ -644,12 +648,11 @@ export async function saveProfile(input: SaveProfileInput): Promise<void> {
 // ---------------------------------------------------------------------------
 
 /**
- * Picks a square photo from the library. On web it is downscaled to
- * 256 px JPEG in a canvas (`toDurablePhotoUri`). On native no image
- * manipulation module is installed (deliberately: no new native deps), so
- * the picker's own crop + low JPEG quality is used and `uploadAvatar`
- * enforces the 1 MB bucket limit instead of resizing.
- * Returns the local uri, or null if the user cancelled.
+ * Picks a square photo from the library and re-saves it as a 256 px JPEG
+ * (`toDurablePhotoUri`: a canvas on the web, `expo-image-manipulator` on a
+ * phone); `uploadAvatar` still enforces the 1 MB bucket limit.
+ * Returns the local uri, or null if the user cancelled. Throws
+ * `PhotoUnusableError` for a photo that cannot be re-saved (audit APP-10).
  */
 export async function pickAvatar(): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -792,7 +795,9 @@ export interface SignOutOptions {
 /** Signs out, clears this person's data from the device, then immediately
  * becomes a fresh anonymous user so reporting keeps working. The new
  * identity (and new device id) has no link to the account. */
-export async function signOutAccount({ sendFirst = true }: SignOutOptions = {}): Promise<void> {
+export async function signOutAccount({
+  sendFirst = true,
+}: SignOutOptions = {}): Promise<void> {
   const client = requireClient();
   if (sendFirst) {
     await sendWaitingItems();

@@ -9,6 +9,7 @@ import { DEFAULT_PLACE_ID, gazetteerPlaceById, type Place } from "@/features/geo
 import { PlaceSearch } from "@/features/geo/components/PlaceSearch";
 import { usePrefsStore } from "@/features/onboarding";
 import { localizeDigits } from "@/lib/format-numbers";
+import { isPhotoUnusableError } from "@/lib/photo-unusable";
 import { useTheme } from "@/theme";
 import {
   HOME_PHOTO_MAX_COUNT,
@@ -501,18 +502,25 @@ function PhotosStep({ state, onChange }: StepProps) {
   const { t, i18n } = useTranslation();
   const { colors, spacing } = useTheme();
   const [busy, setBusy] = useState(false);
+  // The card whose photo was refused: it could not be re-saved without the
+  // place it was taken (audit APP-10). The message shows in that card.
+  const [refusedIn, setRefusedIn] = useState<PhotoSlot | "more" | null>(null);
   const nextExtraId = useRef(0);
   const full = !canAddPhoto(state);
 
   async function pickSlot(slot: PhotoSlot, source: PhotoSource) {
     setBusy(true);
+    setRefusedIn(null);
     try {
       const uri = await pickHomePhoto(source);
       if (uri) {
         onChange(setPhoto(state, slot, uri));
       }
-    } catch {
+    } catch (error) {
       // A failed pick leaves the slot as it was; photos are optional.
+      if (isPhotoUnusableError(error)) {
+        setRefusedIn(slot);
+      }
     } finally {
       setBusy(false);
     }
@@ -520,14 +528,18 @@ function PhotosStep({ state, onChange }: StepProps) {
 
   async function pickExtra(source: PhotoSource) {
     setBusy(true);
+    setRefusedIn(null);
     try {
       const uri = await pickHomePhoto(source);
       if (uri) {
         nextExtraId.current += 1;
         onChange(addExtraPhoto(state, `extra-${nextExtraId.current}`, uri));
       }
-    } catch {
+    } catch (error) {
       // Same as above.
+      if (isPhotoUnusableError(error)) {
+        setRefusedIn("more");
+      }
     } finally {
       setBusy(false);
     }
@@ -589,6 +601,9 @@ function PhotosStep({ state, onChange }: StepProps) {
                 />
               </View>
             </View>
+            {refusedIn === slot ? (
+              <ErrorText>{t("building.flow.photos.unusable")}</ErrorText>
+            ) : null}
             {uri ? (
               <AccountButton
                 tone="destructive"
@@ -663,6 +678,9 @@ function PhotosStep({ state, onChange }: StepProps) {
             />
           </View>
         </View>
+        {refusedIn === "more" ? (
+          <ErrorText>{t("building.flow.photos.unusable")}</ErrorText>
+        ) : null}
       </View>
       <Meta testID="photo-count">
         {full

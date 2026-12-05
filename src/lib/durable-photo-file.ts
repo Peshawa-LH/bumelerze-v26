@@ -1,5 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
 
+import { PhotoUnusableError } from "./photo-unusable";
+
 /**
  * Phone half of `durable-photo-uri.ts`: a picked photo, downscaled and
  * re-encoded like the web does it, kept where the system never deletes it.
@@ -18,8 +20,13 @@ export interface DurablePhotoSource {
 }
 
 /** A file name no other kept photo has: the time plus a random tail. */
-export function durablePhotoName(now: number = Date.now(), random: number = Math.random()): string {
-  return `${now.toString(36)}-${Math.floor(random * 36 ** 8).toString(36).padStart(8, "0")}.jpg`;
+export function durablePhotoName(
+  now: number = Date.now(),
+  random: number = Math.random(),
+): string {
+  return `${now.toString(36)}-${Math.floor(random * 36 ** 8)
+    .toString(36)
+    .padStart(8, "0")}.jpg`;
 }
 
 function photoFolder(): Directory {
@@ -48,23 +55,25 @@ export function downscaleSize(
 /**
  * Downscales the photo to `maxEdgePx` on its longest edge, saves it as JPEG
  * at `quality`, and moves it into `Documents/photos/`. Returns its
- * `file://` uri. An image that cannot be re-encoded is copied there full
- * size (still durable; the upload checks the size limit); if even that
- * fails, the picker's own uri comes back, as before.
+ * `file://` uri. Re-saving drops the place and camera details stored in the
+ * file, so an image that cannot be re-saved, or kept, is refused with
+ * `PhotoUnusableError` (security audit APP-10): the original file is never
+ * kept or uploaded in its place.
  */
 export async function writeDurablePhotoFile(
   asset: DurablePhotoSource,
   maxEdgePx: number,
   quality: number,
 ): Promise<string> {
-  const target = new File(photoFolder(), durablePhotoName());
   try {
+    const target = new File(photoFolder(), durablePhotoName());
     // Required at the first photo rather than imported at the top: the module
     // brings in the `expo` runtime, which replaced `fetch` in the tests of
     // every transport that imports this file. A plain `require` stays in the
     // main bundle (an `import()` became a separate download in development).
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred on purpose, see above
-    const { ImageManipulator, SaveFormat } = require("expo-image-manipulator") as typeof import("expo-image-manipulator");
+    const { ImageManipulator, SaveFormat } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- deferred on purpose, see above
+      require("expo-image-manipulator") as typeof import("expo-image-manipulator");
     const context = ImageManipulator.manipulate(asset.uri);
     try {
       let { width, height } = asset;
@@ -80,7 +89,10 @@ export async function writeDurablePhotoFile(
       }
       const image = await context.renderAsync();
       try {
-        const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: quality });
+        const saved = await image.saveAsync({
+          format: SaveFormat.JPEG,
+          compress: quality,
+        });
         new File(saved.uri).moveSync(target);
       } finally {
         image.release();
@@ -90,12 +102,7 @@ export async function writeDurablePhotoFile(
     }
     return target.uri;
   } catch {
-    try {
-      new File(asset.uri).copySync(target);
-      return target.uri;
-    } catch {
-      return asset.uri;
-    }
+    throw new PhotoUnusableError();
   }
 }
 
@@ -110,7 +117,10 @@ export function releaseDurablePhoto(uri: string): void {
     return;
   }
   try {
-    const folder = new Directory(Paths.document, DURABLE_PHOTO_FOLDER).uri.replace(/\/?$/, "/");
+    const folder = new Directory(Paths.document, DURABLE_PHOTO_FOLDER).uri.replace(
+      /\/?$/,
+      "/",
+    );
     if (!uri.startsWith(folder)) {
       return;
     }
