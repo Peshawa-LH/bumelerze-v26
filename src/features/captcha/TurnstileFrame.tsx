@@ -84,7 +84,7 @@ export function TurnstileFrame({
       testID="turnstile-webview"
       accessibilityLabel={accessibilityLabel}
       source={{ uri }}
-      originWhitelist={["https://*"]}
+      originWhitelist={TURNSTILE_ORIGIN_WHITELIST}
       onShouldStartLoadWithRequest={(request) =>
         isAllowedTurnstileNavigation(request.url, request.isTopFrame)
       }
@@ -100,6 +100,18 @@ export function TurnstileFrame({
     />
   );
 }
+
+/**
+ * The origins react-native-webview lets a frame of the check page load (it
+ * adds "about:blank" itself). Turnstile draws parts of its widget in
+ * `about:srcdoc` frames, and Cloudflare's guide for mobile apps lists that
+ * origin as required: on iOS every frame's navigation passes this list, and
+ * without it the check never finished, so the sign-in went out without a
+ * token and Supabase refused it ("No connection"; iPhone simulator,
+ * 5 Dec 2026). Where a frame may go is still decided by
+ * `isAllowedTurnstileNavigation`; the page itself never leaves our origin.
+ */
+export const TURNSTILE_ORIGIN_WHITELIST = ["https://*", "about:srcdoc"];
 
 const styles = StyleSheet.create({
   visible: {

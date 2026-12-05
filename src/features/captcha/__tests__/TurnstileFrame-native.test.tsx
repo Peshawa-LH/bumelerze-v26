@@ -4,7 +4,7 @@ import { TURNSTILE_TEST_SITE_KEYS } from "../test-keys";
 import { TURNSTILE_PAGE_URL } from "../config";
 
 import type { TurnstileFrameProps } from "../frame-types";
-import { TurnstileFrame } from "../TurnstileFrame";
+import { TURNSTILE_ORIGIN_WHITELIST, TurnstileFrame } from "../TurnstileFrame";
 
 /**
  * iOS/Android bridge (A1.4), with react-native-webview replaced by a plain
@@ -105,6 +105,25 @@ describe("TurnstileFrame (iOS/Android WebView bridge)", () => {
     expect(
       allow({ url: "https://www.cloudflare.com/privacypolicy/", isTopFrame: true }),
     ).toBe(false);
+  });
+
+  it("[regression] lets Turnstile's about:srcdoc frames load (iPhone sign-in, 5 Dec 2026)", async () => {
+    const { webview } = await setup();
+    expect(webview().props.originWhitelist).toBe(TURNSTILE_ORIGIN_WHITELIST);
+    // react-native-webview 14 matches the start of a URL's origin against
+    // "about:blank" plus this list ("*" = anything) and cancels the rest:
+    // on iOS that includes every frame inside the page.
+    const origin = (url: string) =>
+      /^[A-Za-z][A-Za-z0-9+\-.]+:(\/\/)?[^/]*/.exec(url)?.[0] ?? "";
+    const passes = (url: string) =>
+      ["about:blank", ...TURNSTILE_ORIGIN_WHITELIST]
+        .map((entry) => new RegExp(`^${entry.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\\\*/g, ".*")}`))
+        .some((pattern) => pattern.test(origin(url)));
+    expect(passes("about:srcdoc")).toBe(true);
+    expect(passes("about:blank")).toBe(true);
+    expect(passes("https://challenges.cloudflare.com/cdn-cgi/challenge-platform/x")).toBe(true);
+    expect(passes("http://challenges.cloudflare.com/")).toBe(false);
+    expect(passes("bumelerze://event/1")).toBe(false);
   });
 
   it("an impossible key renders nothing and fails instead of crashing", async () => {
