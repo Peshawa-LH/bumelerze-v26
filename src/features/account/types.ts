@@ -53,6 +53,9 @@ export type AccountErrorCode =
   | "password_mismatch"
   | "rate_limited"
   | "network"
+  /** Cloudflare's security check (CAPTCHA) did not pass, so the server
+   * refused the sign-in; a lost connection stays "network". */
+  | "security_check"
   | "no_session"
   | "name_length"
   | "terms_required"

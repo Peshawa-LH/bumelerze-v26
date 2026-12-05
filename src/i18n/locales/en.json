@@ -1977,6 +1977,7 @@
       "invalid_email": "Check the email address.",
       "rate_limited": "Too many tries. Wait a minute and try again.",
       "network": "No connection. Try again.",
+      "security_check": "The security check didn't finish. Try again.",
       "no_session": "Please sign in first.",
       "name_length": "Name must be 2–40 characters.",
       "terms_required": "Please accept the terms to continue.",

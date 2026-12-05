@@ -1,10 +1,10 @@
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { AppState, Platform, type NativeEventSubscription } from "react-native";
 
 import { signInAnonymouslyWithCaptcha } from "@/features/captcha/auth";
 
 import { createReviewReadonlyFetch, isReviewReadonlyBuild } from "./review-readonly";
+import { authStorage } from "./session-storage";
 
 /**
  * Supabase client wiring — env-gated, ready before any Supabase project
@@ -66,10 +66,11 @@ let cachedClient: SupabaseClient | null = null;
 /**
  * Returns the singleton Supabase client, or `null` when unconfigured — never
  * throws, so callers can write `const client = getSupabaseClient(); if
- * (!client) return ...;` without a try/catch. AsyncStorage-backed auth
- * storage (matches `features/felt/device-id.ts` and the felt-queue
- * persister's own storage choice) so an anonymous-auth session survives app
- * restarts instead of re-signing-in every cold start.
+ * (!client) return ...;` without a try/catch. The session is kept so that
+ * an anonymous-auth session survives app restarts instead of re-signing-in
+ * every cold start: sealed with a keychain key on iOS/Android
+ * (`./session-storage.ts`, audit APP-03), the browser's storage on the web
+ * (`./session-storage.web.ts`).
  */
 export function getSupabaseClient(): SupabaseClient | null {
   if (!isSupabaseConfigured()) {
@@ -82,7 +83,7 @@ export function getSupabaseClient(): SupabaseClient | null {
     // casts here just satisfy the compiler without re-deriving that.
     cachedClient = createClient(url as string, anonKey as string, {
       auth: {
-        storage: AsyncStorage,
+        storage: authStorage,
         autoRefreshToken: true,
         persistSession: true,
         // Sign-in is email + password: no flow returns session tokens in the
@@ -139,7 +140,7 @@ async function performAnonymousSignIn(): Promise<void> {
   }
 
   // A prior launch may already have a persisted anonymous session (restored
-  // from AsyncStorage above) — skip the network round-trip entirely when so.
+  // from `authStorage` above) — skip the network round-trip entirely when so.
   const { data: sessionData } = await client.auth.getSession();
   if (sessionData.session) {
     return;

@@ -126,6 +126,27 @@ describe("getSupabaseClient", () => {
   });
 });
 
+describe("where the session is kept (audit APP-03)", () => {
+  it("[regression] iOS/Android: the client keeps its session in the keychain-sealed store", () => {
+    setEnv("https://example.supabase.co", "anon-key-value");
+    const lib = loadLib();
+    const sdk = loadMockedSdk();
+    lib.getSupabaseClient();
+    const { authStorage } =
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- same module registry as loadLib
+      require("../session-storage") as typeof import("../session-storage");
+    const options = sdk.createClient.mock.calls[0][2] as { auth: { storage: unknown } };
+    expect(options.auth.storage).toBe(authStorage);
+  });
+
+  it("web: the browser's storage, as before (no keychain module in the web bundle)", () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- the web file, read directly
+    const web = require("../session-storage.web") as { authStorage: unknown };
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- the same mocked module instance
+    expect(web.authStorage).toBe(require("@react-native-async-storage/async-storage"));
+  });
+});
+
 describe("getSupabaseClient in a review-safe (read-only) build", () => {
   it("passes no fetch of its own when the flag is off, so supabase-js uses the global fetch", () => {
     setEnv("https://example.supabase.co", "anon-key-value");

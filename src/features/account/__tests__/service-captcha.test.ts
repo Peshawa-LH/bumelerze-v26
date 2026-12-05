@@ -87,16 +87,21 @@ describe("signInWithPassword", () => {
     });
   });
 
-  it("a CAPTCHA refusal shows the existing 'No connection' line", async () => {
+  it("a CAPTCHA refusal says the security check didn't finish, not 'No connection'", async () => {
     mockClient!.auth.signInWithPassword.mockResolvedValueOnce({
       data: { user: null, session: null },
       error: CAPTCHA_REFUSAL,
     });
     await expect(signInWithPassword("a@b.co", "secret-123")).rejects.toMatchObject({
-      code: "network",
+      code: "security_check",
     });
     expect(
       toAccountError({ message: "captcha protection: request disallowed" }).code,
+    ).toBe("security_check");
+    // A phone that is really offline still hears "No connection".
+    expect(
+      toAccountError({ name: "AuthRetryableFetchError", message: "Failed to fetch" })
+        .code,
     ).toBe("network");
   });
 });
@@ -115,7 +120,7 @@ describe("changeAccountPassword", () => {
     });
   });
 
-  it("a CAPTCHA refusal there is 'No connection', never 'wrong current password', and changes nothing", async () => {
+  it("a CAPTCHA refusal there is 'security check', never 'wrong current password', and changes nothing", async () => {
     mockClient!.auth.signInWithPassword.mockResolvedValueOnce({
       data: { user: null, session: null },
       error: CAPTCHA_REFUSAL,
@@ -123,7 +128,7 @@ describe("changeAccountPassword", () => {
     await expect(
       changeAccountPassword("the old one", "a brand new one"),
     ).rejects.toMatchObject({
-      code: "network",
+      code: "security_check",
     });
     expect(mockClient!.auth.updateUser).not.toHaveBeenCalled();
   });

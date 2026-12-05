@@ -94,11 +94,13 @@ export function toAccountError(
   ) {
     return new AccountError("network", message);
   }
-  // CAPTCHA protection on and no valid Turnstile token (A1.4: blocked,
-  // offline or timed out): "No connection. Try again." — trying again
-  // fetches a new token, and nothing else would help the person more.
+  // CAPTCHA protection on and no valid Turnstile token (A1.4: refused or
+  // timed out). The server answered, so the connection works: "The security
+  // check didn't finish. Try again." (owner's wording, 2026-12-05) — trying
+  // again fetches a new token. A phone that is really offline fails above,
+  // with "network".
   if (e.code === "captcha_failed" || /captcha/i.test(message)) {
-    return new AccountError("network", message);
+    return new AccountError("security_check", message);
   }
   // A session the server no longer knows (signed out elsewhere, or ended
   // when two-step sign-in was turned on on another device).
