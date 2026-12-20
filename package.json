@@ -70,6 +70,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@testing-library/react-native": "^14.0.1",
     "@types/geojson": "^7946.0.16",
     "@types/jest": "30.0.0",
@@ -94,6 +95,7 @@
     "lint": "expo lint",
     "format": "prettier --write .",
     "test": "jest",
+    "test:sql": "node --test \"supabase/migrations/behaviour/*.behaviour.mjs\"",
     "generate:assets": "node scripts/generate-assets.js",
     "build:site": "node scripts/build-website.mjs",
     "build:site-assets": "node scripts/build-website-assets.mjs",
