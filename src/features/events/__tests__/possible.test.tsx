@@ -134,7 +134,11 @@ describe("SupabasePossibleEventsTransport.fetchPossibleEvents", () => {
     expect(mockSelect).toHaveBeenCalledWith(
       [...POSSIBLE_EVENT_ROW_COLUMNS, POSSIBLE_EVENT_SOURCES_EMBED].join(", "),
     );
-    expect(POSSIBLE_EVENT_SOURCES_EMBED).toBe("event_source_records(provider_event_id)");
+    // Named relationship: the bare embed is ambiguous on the live database
+    // (five links between the two tables) and is refused with PGRST201.
+    expect(POSSIBLE_EVENT_SOURCES_EMBED).toBe(
+      "event_source_records!event_source_records_event_id_fkey(provider_event_id)",
+    );
     expect(mockEq).toHaveBeenCalledWith("status", "possible");
     expect(mockGte).toHaveBeenCalledWith("created_at", expect.any(String));
     expect(mockOrder).toHaveBeenCalledWith("created_at", { ascending: false });

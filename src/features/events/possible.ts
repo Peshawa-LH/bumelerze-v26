@@ -62,8 +62,14 @@ export const POSSIBLE_EVENT_ROW_COLUMNS = [
 ] as const;
 
 /** The source records embedded in the same read (one per row today), for
- * `PossibleEvent.providerIds`. */
-export const POSSIBLE_EVENT_SOURCES_EMBED = "event_source_records(provider_event_id)";
+ * `PossibleEvent.providerIds`. The relationship is named: `events` and
+ * `event_source_records` are linked five ways (the records' own `event_id`
+ * and the four "which record gave this field" links on `events`), and
+ * without the name the server refuses the read as ambiguous (PGRST201,
+ * HTTP 300), which the list showed as "nothing to show" from 26.5.2 to
+ * 26.5.10. The rows still arrive under the key `event_source_records`. */
+export const POSSIBLE_EVENT_SOURCES_EMBED =
+  "event_source_records!event_source_records_event_id_fkey(provider_event_id)";
 
 const sourceIdsSchema = z
   .array(
