@@ -56,6 +56,7 @@ function storedRecord(overrides: Partial<StoredSourceRecord> = {}): StoredSource
     authorAgency: "EMSC",
     magnitudeAuthor: "EMSC",
     reviewStatus: "automatic",
+    verified: true,
     fetchedAtMs: 1_700_000_000_000,
     ...overrides,
   };

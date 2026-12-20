@@ -113,6 +113,11 @@ export interface StoredSourceRecord {
   authorAgency: string | null;
   magnitudeAuthor: string | null;
   reviewStatus: "automatic" | "reviewed" | "deleted";
+  /** An agency stands behind this record (`verified_at` is set): the server
+   * read it from the agency, or the engine checked it there. A record sent
+   * from an app is unverified until then and never takes part in choosing an
+   * earthquake's time, place or magnitude (`derivation.ts`). */
+  verified: boolean;
   fetchedAtMs: number;
 }
 

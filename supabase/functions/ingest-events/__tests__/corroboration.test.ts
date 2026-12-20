@@ -17,6 +17,7 @@ function record(overrides: Partial<StoredSourceRecord>): StoredSourceRecord {
     authorAgency: null,
     magnitudeAuthor: null,
     reviewStatus: "automatic",
+    verified: true,
     fetchedAtMs: 0,
     ...overrides,
   };

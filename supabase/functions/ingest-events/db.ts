@@ -71,13 +71,14 @@ interface SourceRecordRow {
   author_agency: string | null;
   magnitude_author: string | null;
   review_status: "automatic" | "reviewed" | "deleted";
+  verified_at: string | null;
   fetched_at: string;
 }
 
 const SOURCE_RECORD_COLUMNS =
   "source_record_id, event_id, provider, provider_event_id, parsed_origin_time, " +
   "parsed_lat, parsed_lon, parsed_depth_km, parsed_magnitude, parsed_mag_type, " +
-  "parsed_place, author_agency, magnitude_author, review_status, fetched_at";
+  "parsed_place, author_agency, magnitude_author, review_status, verified_at, fetched_at";
 
 function mapSourceRecordRow(row: SourceRecordRow): StoredSourceRecord {
   return {
@@ -95,6 +96,7 @@ function mapSourceRecordRow(row: SourceRecordRow): StoredSourceRecord {
     authorAgency: row.author_agency,
     magnitudeAuthor: row.magnitude_author,
     reviewStatus: row.review_status,
+    verified: row.verified_at !== null,
     fetchedAtMs: Date.parse(row.fetched_at),
   };
 }
@@ -208,8 +210,9 @@ export async function createSourceRecordViaEventRegistry(
   return eventId;
 }
 
-/** All non-deleted `event_source_records` for one event — the derivation
- * input (`derivation.ts`'s `deriveCanonicalFields`). */
+/** Every `event_source_records` row of one event — the derivation input
+ * (`derivation.ts`'s `deriveCanonicalFields`, which leaves out deleted and
+ * unverified records itself). */
 export async function fetchSourceRecordsForEvent(
   client: SupabaseClient,
   eventId: string,

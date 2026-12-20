@@ -1,3 +1,6 @@
+import { readFileSync } from "fs";
+import { join } from "path";
+
 import {
   deriveCanonicalFields,
   locationAuthorityRank,
@@ -21,6 +24,7 @@ function sourceRecord(overrides: Partial<StoredSourceRecord> = {}): StoredSource
     authorAgency: "EMSC",
     magnitudeAuthor: "EMSC",
     reviewStatus: "automatic",
+    verified: true,
     fetchedAtMs: 1_700_000_000_000,
     ...overrides,
   };
@@ -211,5 +215,55 @@ describe("deriveCanonicalFields", () => {
     const fallback = sourceRecord({ sourceRecordId: "fallback", authorAgency: "EMSC" });
     const result = deriveCanonicalFields([deleted, fallback]);
     expect(result?.locationSourceId).toBe("fallback");
+  });
+
+  it("leaves a record sent from an app out of every pick until an agency stands behind it", () => {
+    // Status check 2026-12-15, S-02: a made-up "Mw 5.9" must not outrank
+    // the agency's automatic ML 4.4 (rank 4 against rank 100).
+    const agency = sourceRecord({
+      sourceRecordId: "agency",
+      authorAgency: "EMSC",
+      magnitudeAuthor: "EMSC",
+      parsedMagnitude: 4.4,
+      parsedMagType: "ML",
+    });
+    const fromApp = sourceRecord({
+      sourceRecordId: "from-app",
+      provider: "usgs",
+      providerEventId: "made-up",
+      authorAgency: "ISN",
+      magnitudeAuthor: null,
+      parsedLat: 35.0,
+      parsedLon: 45.0,
+      parsedMagnitude: 5.9,
+      parsedMagType: "Mw",
+      verified: false,
+      fetchedAtMs: 1_700_000_100_000,
+    });
+    expect(magnitudeAuthorityRank(null, "Mw", "automatic")).toBeLessThan(
+      magnitudeAuthorityRank("EMSC", "ML", "automatic"),
+    );
+    const result = deriveCanonicalFields([agency, fromApp]);
+    expect(result?.magnitude).toBe(4.4);
+    expect(result?.magType).toBe("ML");
+    expect(result?.magnitudeSourceId).toBe("agency");
+    expect(result?.locationSourceId).toBe("agency");
+    expect(result?.lat).toBe(agency.parsedLat);
+
+    // The same record once the agency confirmed it takes part again.
+    const confirmed = deriveCanonicalFields([agency, { ...fromApp, verified: true }]);
+    expect(confirmed?.magnitudeSourceId).toBe("from-app");
+  });
+
+  it("changes nothing when an earthquake has only unverified records", () => {
+    expect(deriveCanonicalFields([sourceRecord({ verified: false })])).toBeNull();
+  });
+});
+
+describe("the records read from the database", () => {
+  it("carry whether an agency verified them", () => {
+    const db = readFileSync(join(__dirname, "..", "db.ts"), "utf8");
+    expect(db).toContain("review_status, verified_at, fetched_at");
+    expect(db).toContain("verified: row.verified_at !== null,");
   });
 });

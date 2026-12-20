@@ -176,13 +176,18 @@ export interface DerivedFields {
  * SEPARATE magnitude pick supplies (magnitude, magType) together (never a
  * magnitude value from one record paired with another record's type).
  *
+ * Only records an agency stands behind take part: an unverified record
+ * (sent from an app, not yet checked at the agency) is left out, the rule
+ * the database's own election (`reelect_event_canonical`) already has. So
+ * a made-up "Mw" record can never outrank an agency's magnitude.
+ *
  * Returns `null` for the whole result only when there are no eligible
- * source records at all (every one deleted) — the caller (`db.ts`) then
+ * source records at all (every one deleted or unverified) — the caller (`db.ts`) then
  * leaves the event's existing canonical fields untouched rather than
  * nulling out a NOT-NULL column.
  */
 export function deriveCanonicalFields(sourceRecords: readonly StoredSourceRecord[]): DerivedFields | null {
-  const eligible = sourceRecords.filter((r) => r.reviewStatus !== "deleted");
+  const eligible = sourceRecords.filter((r) => r.verified && r.reviewStatus !== "deleted");
   if (eligible.length === 0) {
     return null;
   }

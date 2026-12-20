@@ -57,6 +57,7 @@ class FakeDb implements Db {
       authorAgency: record.authorAgency,
       magnitudeAuthor: record.magnitudeAuthor,
       reviewStatus: record.reviewStatus,
+      verified: true,
       fetchedAtMs: this.clockMs,
     });
   }
@@ -92,6 +93,7 @@ class FakeDb implements Db {
       authorAgency: record.authorAgency,
       magnitudeAuthor: record.magnitudeAuthor,
       reviewStatus: record.reviewStatus,
+      verified: true,
       fetchedAtMs: this.clockMs,
     };
     this.sourceRecords.set(sourceRecordId, stored);
