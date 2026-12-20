@@ -21,7 +21,7 @@ checksums) is internal design material and no longer lives in this
 repository. It sits in the project's working folder:
 
 ```
-BumelerzeApp/Bumelerze_illustration_Artworks/Bumelerze-App-Visual-Assets/
+BumelerzeApp/Bumelerze-Outreach/10-Assets-Working/artwork-library/
 ```
 
 That package remains the canonical source. To add or replace an image here,

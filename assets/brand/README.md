@@ -8,7 +8,7 @@ see "Beta vs v2.0" below), and the machine-readable colour tokens in
 `tokens/`, all here. **The canonical packages** (previews, PNG exports,
 brand guidelines, reference selections) are internal design material and
 live outside this repository, in
-`BumelerzeApp/Bumelerze_illustration_Artworks/Bumelerze-App-Visual-Assets/08-Branding/`
+`BumelerzeApp/Bumelerze-Outreach/10-Assets-Working/artwork-library/08-Branding/`
 (`08-Logo_Package/` for v2.0, `Bumelerze-Beta-Logo-Package-v1.0/` for Beta —
 that directory tree is read-only from this repo's side). Change the mark
 there first, then re-export the affected files into `logo/` or `logo-beta/`
