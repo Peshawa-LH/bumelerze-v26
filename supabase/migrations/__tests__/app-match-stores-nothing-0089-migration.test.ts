@@ -64,11 +64,28 @@ describe("migration 0089: an app's match stores nothing", () => {
     expect(line).toContain("raise exception '0089: not in place: %'");
   });
 
-  it("is still the last definition of both functions", () => {
+  it("keeps its rules in every later definition of both functions", () => {
+    // 0092 redefines upsert_event_from_client (a rejected record is
+    // re-opened for an app); it must keep 0089's answer before any record
+    // is stored, and the match that prefers an earthquake that is not hidden.
     for (const file of laterMigrations()) {
-      const later = readCode(file);
-      expect(later).not.toMatch(/function\s+public\.upsert_event_from_client\s*\(/);
-      expect(later).not.toMatch(/function\s+public\.event_provider_ids\s*\(/);
+      const later = flat(readCode(file));
+      if (/function public\.upsert_event_from_client\s*\(/.test(later)) {
+        expect(later).toContain("return coalesce(v_kept_event_id, v_match_event_id);");
+        expect(later).toContain(
+          "order by (v_client and exists (select 1 from public.hidden_events h where h.event_id = e.event_id)) asc",
+        );
+        expect(
+          later.indexOf("return coalesce(v_kept_event_id, v_match_event_id);"),
+        ).toBeLessThan(
+          later.indexOf("v_match_event_id, p_provider, p_provider_event_id"),
+        );
+      }
+      if (/function public\.event_provider_ids\s*\(/.test(later)) {
+        expect(later).toContain(
+          "and s.verified_at is not null and s.review_status <> 'deleted'",
+        );
+      }
     }
   });
 });
