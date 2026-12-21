@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { HubRole } from "@/features/eventhub/types";
-import { SupabaseEventHubTransport } from "@/features/eventhub/transport";
+import { HUB_ROLE_KINDS, type HubRole } from "@/features/eventhub/types";
 import type { QueueItem } from "@/features/felt";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import { useAccount } from "./use-account";
@@ -101,17 +100,51 @@ export function useMyStats(): UseMyStatsResult {
   };
 }
 
-/** Roles of the signed-in account (`user_roles` is publicly readable). Cached
- * like the stats, so a held role does not vanish offline. */
+/** The rows of `my_roles()` as badges; unknown roles are dropped. */
+export function parseMyRoles(data: unknown): HubRole[] {
+  if (!Array.isArray(data)) {
+    return [];
+  }
+  const roles: HubRole[] = [];
+  for (const row of data) {
+    if (typeof row !== "object" || row === null) {
+      continue;
+    }
+    const { role, org_name: orgName } = row as { role?: unknown; org_name?: unknown };
+    const kind = HUB_ROLE_KINDS.find((candidate) => candidate === role);
+    if (kind) {
+      roles.push({ role: kind, orgName: typeof orgName === "string" ? orgName : null });
+    }
+  }
+  return roles;
+}
+
+/** The signed-in account's own badges (`my_roles()`, migration 0091; the
+ * table itself is closed to the app since 0080). Before 0091 the function is
+ * missing: no badges, as before. */
+export async function fetchMyRoles(): Promise<HubRole[]> {
+  const client = getSupabaseClient();
+  if (!client) {
+    return [];
+  }
+  const { data, error } = await client.rpc("my_roles");
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") {
+      return [];
+    }
+    throw error;
+  }
+  return parseMyRoles(data);
+}
+
+/** Roles of the signed-in account. Cached like the stats, so a held role does
+ * not vanish offline. */
 export function useMyRoles(): HubRole[] {
   const account = useAccount();
   const userId = account.status === "account" ? account.userId : null;
   const query = useQuery({
     queryKey: accountKeys.roles(userId ?? ""),
-    queryFn: async () => {
-      const roles = await SupabaseEventHubTransport.fetchRoles([userId as string]);
-      return roles[userId as string] ?? [];
-    },
+    queryFn: fetchMyRoles,
     enabled: isSupabaseConfigured() && userId !== null,
     staleTime: 10 * 60_000,
     retry: 1,

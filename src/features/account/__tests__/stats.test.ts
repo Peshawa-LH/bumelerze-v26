@@ -1,6 +1,18 @@
 import type { QueueItem } from "@/features/felt";
 
-import { localCounts, mergeWithLocal, parseMyStats } from "../stats";
+import {
+  fetchMyRoles,
+  localCounts,
+  mergeWithLocal,
+  parseMyRoles,
+  parseMyStats,
+} from "../stats";
+
+const mockRpc = jest.fn();
+jest.mock("@/lib/supabase", () => ({
+  getSupabaseClient: () => ({ rpc: (...args: unknown[]) => mockRpc(...args) }),
+  isSupabaseConfigured: () => true,
+}));
 
 function item(overrides: Partial<QueueItem> = {}): QueueItem {
   return {
@@ -116,5 +128,45 @@ describe("mergeWithLocal", () => {
     expect(merged.comments).toBe(7);
     expect(merged.helpfulReceived).toBe(12);
     expect(merged.familyLinked).toBe(true);
+  });
+});
+
+describe("my own badges (my_roles(), migration 0091)", () => {
+  beforeEach(() => mockRpc.mockReset());
+
+  it("reads the caller's roles and drops what the app does not show", () => {
+    expect(
+      parseMyRoles([
+        { role: "official", org_name: "Bumelerze" },
+        { role: "moderator", org_name: null },
+        { role: "admin", org_name: null },
+        "junk",
+      ]),
+    ).toEqual([
+      { role: "official", orgName: "Bumelerze" },
+      { role: "moderator", orgName: null },
+    ]);
+    expect(parseMyRoles(null)).toEqual([]);
+  });
+
+  it("asks the function, not the closed table (the 403 of 14 Dec)", async () => {
+    mockRpc.mockResolvedValue({
+      data: [{ role: "official", org_name: "Bumelerze" }],
+      error: null,
+    });
+    await expect(fetchMyRoles()).resolves.toEqual([
+      { role: "official", orgName: "Bumelerze" },
+    ]);
+    expect(mockRpc).toHaveBeenCalledWith("my_roles");
+  });
+
+  it("shows no badges on a server without the function, and fails loudly on anything else", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "PGRST202", message: "not found" },
+    });
+    await expect(fetchMyRoles()).resolves.toEqual([]);
+    mockRpc.mockResolvedValue({ data: null, error: { code: "500", message: "boom" } });
+    await expect(fetchMyRoles()).rejects.toMatchObject({ message: "boom" });
   });
 });

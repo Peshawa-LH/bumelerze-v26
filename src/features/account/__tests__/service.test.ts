@@ -75,7 +75,9 @@ function makeClient(user: { id: string; is_anonymous: boolean } | null) {
       })),
       signInWithOtp: jest.fn(ok),
       verifyOtp: jest.fn(ok),
-      signOut: jest.fn(async (..._a: unknown[]): Promise<{ error: unknown }> => ({ error: null })),
+      signOut: jest.fn(async (..._a: unknown[]): Promise<{ error: unknown }> => ({
+        error: null,
+      })),
     },
     rpc: jest.fn(async (..._a: unknown[]): Promise<Res> => ({ data: 3, error: null })),
     from,
@@ -253,8 +255,13 @@ describe("signInWithPassword", () => {
         : { data: 3, error: null },
     );
     const result = await signInWithPassword("a@b.co", "correct horse");
-    expect(mockClient?.rpc).toHaveBeenCalledWith("claim_device_handover", { p_token: token });
-    expect(mockClient?.rpc).not.toHaveBeenCalledWith("claim_device_reports", expect.anything());
+    expect(mockClient?.rpc).toHaveBeenCalledWith("claim_device_handover", {
+      p_token: token,
+    });
+    expect(mockClient?.rpc).not.toHaveBeenCalledWith(
+      "claim_device_reports",
+      expect.anything(),
+    );
     expect(result).toEqual({ userId: "uid-1", claimed: 3, needsCode: false });
   });
 
@@ -697,5 +704,72 @@ describe("toAccountError", () => {
     expect(toAccountError({ name: "AuthRetryableFetchError", message: "x" }).code).toBe(
       "network",
     );
+  });
+});
+
+describe("two-step sign-in before public changes (migration 0091)", () => {
+  // The account has two-step sign-in on; this session gave its code or not.
+  function withTwoStep(currentLevel: "aal1" | "aal2") {
+    const client = makeClient({ id: "uid-1", is_anonymous: false });
+    client.auth.getSession = jest.fn(async () => ({
+      data: {
+        session: { user: { id: "uid-1", is_anonymous: false }, access_token: "jwt" },
+      },
+    }));
+    const getAuthenticatorAssuranceLevel = jest.fn(async (_jwt?: string) => ({
+      data: { currentLevel, nextLevel: "aal2" },
+      error: null,
+    }));
+    return Object.assign(client, {
+      auth: Object.assign(client.auth, { mfa: { getAuthenticatorAssuranceLevel } }),
+    });
+  }
+
+  const base = {
+    displayName: "Shilan",
+    profession: "teacher" as const,
+    termsAccepted: true,
+    researchConsent: true,
+    avatar: { kind: "keep" } as const,
+    locale: "ckb",
+  };
+
+  it("deleting the account without the code removes nothing and asks for it", async () => {
+    const client = withTwoStep("aal1");
+    mockClient = client;
+    const heard = jest.fn();
+    const stop = (await import("../two-step-needed")).onTwoStepNeeded(heard);
+    await expect(deleteAccount()).rejects.toMatchObject({ code: "code_needed" });
+    stop();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(mockSendWaitingItems).not.toHaveBeenCalled();
+    expect(client.remove).not.toHaveBeenCalled();
+    expect(client.rpc).not.toHaveBeenCalledWith("delete_my_account");
+    // the account's own factors were asked from the server
+    expect(client.auth.mfa.getAuthenticatorAssuranceLevel).toHaveBeenCalledWith("jwt");
+  });
+
+  it("deleting the account with the code goes ahead", async () => {
+    mockClient = withTwoStep("aal2");
+    await deleteAccount();
+    expect(mockClient.rpc).toHaveBeenCalledWith("delete_my_account");
+  });
+
+  it("saving the profile without the code uploads and writes nothing", async () => {
+    const client = withTwoStep("aal1");
+    mockClient = client;
+    await expect(
+      saveProfile({
+        ...base,
+        avatar: { kind: "new", uri: "file:///photo.jpg" } as const,
+      }),
+    ).rejects.toMatchObject({ code: "code_needed" });
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it("saving the profile with the code goes ahead", async () => {
+    mockClient = withTwoStep("aal2");
+    await saveProfile(base);
+    expect(mockClient.from).toHaveBeenCalledWith("profiles");
   });
 });

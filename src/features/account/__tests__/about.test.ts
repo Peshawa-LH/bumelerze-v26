@@ -176,3 +176,17 @@ describe("aboutChanged", () => {
     expect(aboutChanged({ bio: "", city: null }, null)).toBe(false);
   });
 });
+
+describe("saveProfileAbout without the two-step code (migration 0091)", () => {
+  it("asks for the code instead of saying something went wrong", async () => {
+    mockRpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "profiles: two_step_needed" },
+    });
+    await expect(
+      saveProfileAbout({ bio: "Volunteer", city: null }),
+    ).rejects.toMatchObject({
+      code: "code_needed",
+    });
+  });
+});

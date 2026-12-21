@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { stripBidiControls } from "@/lib/bidi-text";
 import { getSupabaseClient, signInAnonymously } from "@/lib/supabase";
+import { noteTwoStepNeeded } from "@/features/account/two-step-needed";
 import { cleanNote, type ReportReason } from "@/features/reporting/reasons";
 import {
   HUB_ROLE_KINDS,
@@ -228,6 +229,11 @@ export function toHubError(error: unknown): HubError {
   const e: ErrorLike =
     typeof error === "object" && error !== null ? (error as ErrorLike) : {};
   const message = e.message ?? "";
+  // Migration 0091: this session has not given its 6-digit code. The code
+  // screen opens; the line under the box says to try again.
+  if (noteTwoStepNeeded(e)) {
+    return new HubError("unknown", message);
+  }
   // 54000 is the trigger's "too many comments" (10 per 10 minutes) and, with
   // the token flag_limit, the 30-reports-a-day limit of migration 0052.
   if (/flag_limit/.test(message)) {

@@ -1,8 +1,10 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { AppState, type AppStateStatus } from "react-native";
 
+import { signalTwoStepNeeded } from "../two-step-needed";
 import {
   FRESH_CHECK_EVERY_MS,
+  SIGNAL_QUIET_MS,
   TWO_STEP_CODE_PATH,
   __resetTwoStepGateForTests,
   useTwoStepGate,
@@ -72,7 +74,9 @@ describe("useTwoStepGate", () => {
     appStateListener = null;
     jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
       appStateListener = listener as (state: AppStateStatus) => void;
-      return { remove: mockRemove } as unknown as ReturnType<typeof AppState.addEventListener>;
+      return { remove: mockRemove } as unknown as ReturnType<
+        typeof AppState.addEventListener
+      >;
     });
   });
 
@@ -148,6 +152,46 @@ describe("useTwoStepGate", () => {
       appStateListener?.("background");
     });
     expect(mockNeeded).toHaveBeenCalledTimes(1);
+  });
+
+  it("a write refused for want of the code opens 'Enter your code' at once (migration 0091)", async () => {
+    await mount(true);
+    await settle();
+    expect(mockPush).not.toHaveBeenCalled();
+    await act(async () => signalTwoStepNeeded());
+    expect(mockPush).toHaveBeenCalledWith(TWO_STEP_CODE_PATH);
+  });
+
+  it("two refusals in quick succession open the screen once; a later one opens it again", async () => {
+    await mount(true);
+    await settle();
+    await act(async () => {
+      signalTwoStepNeeded();
+      signalTwoStepNeeded();
+    });
+    expect(mockPush).toHaveBeenCalledTimes(1);
+    now += SIGNAL_QUIET_MS;
+    await act(async () => signalTwoStepNeeded());
+    expect(mockPush).toHaveBeenCalledTimes(2);
+  });
+
+  it("a refusal on a screen that handles the code itself opens nothing", async () => {
+    mockPathname = "/account/two-step-code";
+    await mount(true);
+    await settle();
+    await act(async () => signalTwoStepNeeded());
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("stops hearing refusals once unmounted", async () => {
+    const hook = await mount(true);
+    await settle();
+    await act(async () => {
+      await hook.unmount();
+    });
+    mounted.splice(mounted.indexOf(hook), 1);
+    signalTwoStepNeeded();
+    expect(mockPush).not.toHaveBeenCalled();
   });
 
   it("stops listening when the account signs out", async () => {

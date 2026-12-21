@@ -1,3 +1,4 @@
+import { noteTwoStepNeeded } from "./two-step-needed";
 import { AccountError, type AccountErrorCode } from "./types";
 
 /**
@@ -39,6 +40,11 @@ export function toAccountError(
   // Two-step sign-in is on and this session has not given a code yet
   // (Supabase `insufficient_aal`, e.g. a password change at aal1).
   if (e.code === "insufficient_aal" || /\bAAL2\b.*required/i.test(message)) {
+    return new AccountError("code_needed", message);
+  }
+  // The same from our own tables and functions (migration 0091): the code
+  // screen opens as well.
+  if (noteTwoStepNeeded(e)) {
     return new AccountError("code_needed", message);
   }
   // A wrong or stale 6-digit code (`mfa_verification_failed`, 422), or a

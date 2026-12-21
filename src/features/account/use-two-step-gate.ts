@@ -4,14 +4,11 @@ import { AppState } from "react-native";
 
 import { ensureAccountSync, useAccountStore } from "./store";
 import { twoStepCodeNeeded } from "./two-step";
+import { onTwoStepNeeded } from "./two-step-needed";
 
 /** Screens that handle the code themselves (or are about it): never
  * interrupted by the check. */
-const OWN_CODE_PATHS = [
-  "/account/sign-in",
-  "/account/password",
-  "/account/two-step",
-];
+const OWN_CODE_PATHS = ["/account/sign-in", "/account/password", "/account/two-step"];
 
 export const TWO_STEP_CODE_PATH = "/account/two-step-code";
 
@@ -21,9 +18,16 @@ export const FRESH_CHECK_EVERY_MS = 10 * 60_000;
 
 let lastFreshCheckAt = Number.NEGATIVE_INFINITY;
 
+/** Two refused writes in quick succession open the code screen once. */
+export const SIGNAL_QUIET_MS = 2_000;
+let lastSignalPushAt = Number.NEGATIVE_INFINITY;
+
 function handlesCodeItself(pathname: string): boolean {
   return OWN_CODE_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`) || pathname.startsWith(`${path}-`),
+    (path) =>
+      pathname === path ||
+      pathname.startsWith(`${path}/`) ||
+      pathname.startsWith(`${path}-`),
   );
 }
 
@@ -49,6 +53,24 @@ export function useTwoStepGate(ready: boolean): void {
       ensureAccountSync();
     }
   }, [ready]);
+
+  // A write the server refused for want of the code (migration 0091) opens
+  // the code screen at once, wherever the person is.
+  useEffect(
+    () =>
+      onTwoStepNeeded(() => {
+        const now = Date.now();
+        if (
+          now - lastSignalPushAt < SIGNAL_QUIET_MS ||
+          handlesCodeItself(pathnameRef.current)
+        ) {
+          return;
+        }
+        lastSignalPushAt = now;
+        router.push(TWO_STEP_CODE_PATH);
+      }),
+    [router],
+  );
 
   useEffect(() => {
     if (!ready || status !== "account") {
@@ -91,4 +113,5 @@ export function useTwoStepGate(ready: boolean): void {
 /** Test-only: forget when the server was last asked. */
 export function __resetTwoStepGateForTests(): void {
   lastFreshCheckAt = Number.NEGATIVE_INFINITY;
+  lastSignalPushAt = Number.NEGATIVE_INFINITY;
 }

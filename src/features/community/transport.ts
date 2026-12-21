@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { HUB_ROLE_KINDS, type HubRole } from "@/features/eventhub/types";
 import { getSupabaseClient } from "@/lib/supabase";
+import { noteTwoStepNeeded } from "@/features/account/two-step-needed";
 import type { ReportReason } from "@/features/reporting/reasons";
 import { cleanNote } from "@/features/reporting/reasons";
 import {
@@ -257,6 +258,11 @@ export function toCommunityError(error: unknown): CommunityError {
   const e: ErrorLike =
     typeof error === "object" && error !== null ? (error as ErrorLike) : {};
   const message = e.message ?? "";
+  // Migration 0091: this session has not given its 6-digit code. Before the
+  // 42501 fallback below ("forbidden" would say the person may not).
+  if (noteTwoStepNeeded(e)) {
+    return new CommunityError("unknown", message);
+  }
   // PGRST202 / 42883: the function does not exist yet (migration not applied);
   // PGRST205 / 42P01: the same for a table (profile posts, migration 0050).
   if (

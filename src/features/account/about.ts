@@ -3,6 +3,7 @@ import { z } from "zod";
 import { stripBidiControls } from "@/lib/bidi-text";
 import { SupabaseGuidelinesTransport } from "@/features/guidelines/transport";
 import { getSupabaseClient } from "@/lib/supabase";
+import { noteTwoStepNeeded } from "./two-step-needed";
 import { AccountError } from "./types";
 
 /**
@@ -189,6 +190,9 @@ export async function saveProfileAbout(input: AboutInput): Promise<void> {
     ({ error } = await client.rpc("set_profile_about", args));
   }
   if (error) {
+    if (noteTwoStepNeeded(error)) {
+      throw new AccountError("code_needed", error.message);
+    }
     throw (
       aboutErrorCode(error.message ?? "") ?? new AccountError("unknown", error.message)
     );

@@ -48,6 +48,7 @@ import { isAcceptablePassword, isPlausibleEmail } from "./validation";
 import { signInWithPasswordWithCaptcha } from "@/features/captcha/auth";
 import { asAuthLike, isEmailTakenError, toAccountError } from "./auth-errors";
 import { twoStepCodeNeeded } from "./two-step";
+import { signalTwoStepNeeded } from "./two-step-needed";
 import { claimHandover, discardHandover, prepareHandover } from "./handover";
 import { clearPersonalDataOnDevice, sendWaitingItems } from "./sign-out-data";
 
@@ -104,6 +105,20 @@ export function toUsernameAwareError(error: unknown): AccountError {
 // ---------------------------------------------------------------------------
 // Session helpers
 // ---------------------------------------------------------------------------
+
+/**
+ * Migration 0091: an account with two-step sign-in on changes nothing in
+ * public until this session gave its code. Asked first, with the account's
+ * factors read from the server (`fresh`), because a refused picture upload
+ * only says "row-level security" and a refused deletion would come after the
+ * files are gone. Opens the code screen and stops with `code_needed`.
+ */
+async function requireCodeIfTwoStep(): Promise<void> {
+  if (await twoStepCodeNeeded({ fresh: true })) {
+    signalTwoStepNeeded();
+    throw new AccountError("code_needed");
+  }
+}
 
 export function isAccountUser(user: User | null | undefined): boolean {
   return !!user && user.is_anonymous !== true;
@@ -541,6 +556,7 @@ export async function saveProfile(input: SaveProfileInput): Promise<void> {
     throw new AccountError("terms_required");
   }
   const user = await requireAccountUser(client);
+  await requireCodeIfTwoStep();
   const previousAvatar = input.previous?.profile?.avatarPath ?? null;
   const previousPrivate = input.previous?.privateProfile ?? null;
 
@@ -814,6 +830,9 @@ export async function signOutAccount({
 export async function deleteAccount(): Promise<void> {
   const client = requireClient();
   const user = await requireAccountUser(client);
+  // Before anything is sent or removed: the server would refuse the deletion
+  // itself after the picture and home photo files were already gone.
+  await requireCodeIfTwoStep();
 
   await sendWaitingItems();
 
