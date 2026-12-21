@@ -1,6 +1,7 @@
 /**
- * The storage_purge queue of purge-home-photos (migration 0083): a deleted
- * account's folders are emptied, single files are removed, an entry leaves
+ * The storage_purge queue of purge-home-photos (migrations 0083, 0090): a
+ * deleted account's folders are emptied, single files are removed (a
+ * feedback screenshot one folder deeper), an entry leaves
  * the queue only when done, a failure keeps it, and nothing outside the
  * three photo buckets or outside a uuid folder is ever touched.
  */
@@ -69,6 +70,30 @@ describe("entryKind and isPurgeBucket", () => {
     }
   });
 
+  // A feedback screenshot lives one folder deeper than the other photos:
+  // <person>/<feedback>/<photo>.jpg (migration 0021). Until 0090 the queue
+  // refused that path and screenshots were never removed (S-03).
+  it("accepts a file one folder deeper in feedback-photos, and nowhere else", () => {
+    const screenshot = `${U1}/${U2}/33333333-3333-4333-8333-333333333333.jpg`;
+    expect(entryKind(screenshot, "feedback-photos")).toBe("file");
+    expect(entryKind(screenshot, "felt-photos")).toBeNull();
+    expect(entryKind(screenshot, "avatars")).toBeNull();
+    expect(entryKind(screenshot)).toBeNull();
+    for (const path of [
+      `${U1}/../x.jpg`,
+      `${U1}/${U2}/..`,
+      `${U1}/./x.jpg`,
+      `${U1}//x.jpg`,
+      `${U1}/${U2}/`,
+      `${U1}/a/b/c.jpg`,
+    ]) {
+      expect(entryKind(path, "feedback-photos")).toBeNull();
+    }
+    // the two older shapes are unchanged there
+    expect(entryKind(U1, "feedback-photos")).toBe("folder");
+    expect(entryKind(`${U1}/old.jpg`, "feedback-photos")).toBe("file");
+  });
+
   it("knows the three photo buckets only", () => {
     expect(isPurgeBucket("avatars")).toBe(true);
     expect(isPurgeBucket("felt-photos")).toBe(true);
@@ -107,6 +132,18 @@ describe("purgeStorageQueue", () => {
     expect(summary.done).toBe(4);
     expect(summary.failed).toBe(0);
     expect(f.done).toHaveLength(4);
+  });
+
+  it("removes a feedback screenshot at its real path", async () => {
+    const screenshot = `${U1}/${U2}/33333333-3333-4333-8333-333333333333.jpg`;
+    const f = fakePorts({}, [
+      { bucket: "feedback-photos", path: screenshot },
+      { bucket: "felt-photos", path: screenshot },
+    ]);
+    const summary = await purgeStorageQueue(f.ports);
+    expect(f.removed).toEqual([`feedback-photos:${screenshot}`]);
+    expect(summary.done).toBe(2);
+    expect(summary.entries.map((e) => e.error)).toEqual([undefined, "not_allowed"]);
   });
 
   it("keeps an entry queued when storage fails, and goes on with the rest", async () => {

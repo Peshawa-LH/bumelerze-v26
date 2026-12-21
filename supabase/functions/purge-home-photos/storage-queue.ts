@@ -10,8 +10,11 @@
 // this removes them through the Storage API.
 //
 // An entry is either a folder (an account's uuid: every file directly
-// under it) or one file (`<uuid>/<name>`). Anything else, or a bucket
-// outside the three, is dropped from the queue without touching storage.
+// under it) or one file (`<uuid>/<name>`; in feedback-photos also
+// `<uuid>/<folder>/<name>`, where the app keeps a screenshot under its
+// feedback's id, migration 0090). Anything else, or a bucket outside the
+// three, is dropped from the queue without touching storage. The database
+// queues the files below a deleted account's feedback folder one by one.
 // Idempotent: an empty folder or a file already gone is simply done; a
 // failure leaves the entry queued for the next night.
 
@@ -59,6 +62,9 @@ export interface StorageQueueSummary {
 const UUID_TEXT = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const FOLDER = new RegExp(`^${UUID_TEXT}$`);
 const FILE = new RegExp(`^${UUID_TEXT}/([^/]+)$`);
+const DEEPER_FILE = new RegExp(`^${UUID_TEXT}/([^/]+)/([^/]+)$`);
+const DEEPER_BUCKET: PurgeBucket = "feedback-photos";
+const isDots = (segment: string | undefined) => segment === "." || segment === "..";
 
 export function isPurgeBucket(value: unknown): value is PurgeBucket {
   return (
@@ -66,12 +72,17 @@ export function isPurgeBucket(value: unknown): value is PurgeBucket {
   );
 }
 
-/** "folder", "file", or null for a path this function never touches. */
-export function entryKind(path: unknown): "folder" | "file" | null {
+/** "folder", "file", or null for a path this function never touches. The
+ * bucket decides whether a file one folder deeper is allowed. */
+export function entryKind(path: unknown, bucket?: unknown): "folder" | "file" | null {
   if (typeof path !== "string") return null;
   if (FOLDER.test(path)) return "folder";
   const file = FILE.exec(path);
-  if (file && file[1] !== "." && file[1] !== "..") return "file";
+  if (file && !isDots(file[1])) return "file";
+  if (bucket === DEEPER_BUCKET) {
+    const deeper = DEEPER_FILE.exec(path);
+    if (deeper && !isDots(deeper[1]) && !isDots(deeper[2])) return "file";
+  }
   return null;
 }
 
@@ -129,7 +140,7 @@ export async function purgeStorageQueue(
   const entries: EntryResult[] = [];
   const finished: QueueEntry[] = [];
   for (const entry of queued) {
-    const kind = entryKind(entry.path);
+    const kind = entryKind(entry.path, entry.bucket);
     if (!isPurgeBucket(entry.bucket) || kind === null) {
       entries.push({ ...entry, removed: 0, done: true, error: "not_allowed" });
       finished.push(entry);
