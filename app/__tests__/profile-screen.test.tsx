@@ -54,14 +54,6 @@ jest.mock("@/features/account/use-account", () => ({
   useAccount: () => mockAccount,
 }));
 
-const mockFetchRoles = jest.fn();
-jest.mock("@/features/eventhub/transport", () => ({
-  ...jest.requireActual("@/features/eventhub/transport"),
-  SupabaseEventHubTransport: {
-    fetchRoles: (...args: unknown[]) => mockFetchRoles(...args),
-  },
-}));
-
 jest.mock("@/features/building/transport", () => ({
   ...jest.requireActual("@/features/building/transport"),
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require inside a jest.mock factory
@@ -177,7 +169,6 @@ describe("Profile tab", () => {
     mockConfigured = true;
     mockAccount = account({ status: "anonymous" });
     mockRpc.mockResolvedValue({ data: [STATS_ROW], error: null });
-    mockFetchRoles.mockResolvedValue({});
     mockSignOut.mockResolvedValue(undefined);
     mockDelete.mockResolvedValue(undefined);
     setFontScale(1);
@@ -523,9 +514,12 @@ describe("Profile tab", () => {
   describe("official account", () => {
     it("wears the round Bumelerze icon in the header and holds the role badge first in the grid", async () => {
       mockAccount = ACCOUNT;
-      mockFetchRoles.mockResolvedValue({
-        "u-owner": [{ role: "official", orgName: "Bumelerze" }],
-      });
+      // The account's own badges come from my_roles() (migration 0091).
+      mockRpc.mockImplementation(async (name: string) =>
+        name === "my_roles"
+          ? { data: [{ role: "official", org_name: "Bumelerze" }], error: null }
+          : { data: [STATS_ROW], error: null },
+      );
       await renderWithProviders(<ProfileScreen />);
       await flush();
       await flush();
