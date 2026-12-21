@@ -298,12 +298,14 @@ describe("every direct reader of the rank tables is decided", () => {
   // 0082 admin_grant_authority and user_roles_authority_guard (both demand
   // aal2 themselves), authority_people (behind has_permission() for the
   // caller, plus the rank's end date) and expire_authority_ranks (pg_cron,
-  // no session).
+  // no session). 0091: my_roles (the caller's own public badges, the same
+  // rows event_hub_roles shows to everyone; a badge, no power).
   const ADDED_LATER = [
     "admin_grant_authority",
     "authority_people",
     "event_hub_roles",
     "expire_authority_ranks",
+    "my_roles",
     "user_roles_authority_guard",
   ];
 
