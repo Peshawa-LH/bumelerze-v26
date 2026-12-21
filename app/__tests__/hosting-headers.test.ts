@@ -81,7 +81,8 @@ describe("the page policy (/*)", () => {
   it("connects only to the services the app uses, over TLS", () => {
     const connect = csp.get("connect-src") ?? [];
     expect(connect[0]).toBe("'self'");
-    for (const origin of connect.slice(1)) {
+    const inMemory = ["data:", "blob:"];
+    for (const origin of connect.slice(1).filter((value) => !inMemory.includes(value))) {
       expect(origin).toMatch(/^(https|wss):\/\/[a-z0-9.-]+$/);
     }
     for (const needed of [
@@ -100,6 +101,22 @@ describe("the page policy (/*)", () => {
     // the Atlas moved to its own host (B2.4); the app reads old addresses
     // from there (src/features/shakemap/config.ts), never from GitHub
     expect(connect).not.toContain("https://peshawa-lh.github.io");
+  });
+
+  // Every photo the web app uploads (feedback screenshot, felt photo, home
+  // photo, profile picture) is kept as a `data:` uri and read back with
+  // `fetch(uri)`; a picked file without bytes is read from its `blob:` uri.
+  // Browsers apply connect-src to both: without them the read is refused
+  // and no photo ever leaves the page (from the enforced policy of
+  // 2026-11-23 up to 26.5.11; found 2026-12-21).
+  it("lets the page read its own in-memory images (photo uploads)", () => {
+    const connect = csp.get("connect-src") ?? [];
+    expect(connect).toContain("data:");
+    expect(connect).toContain("blob:");
+    // in-memory images only: scripts and frames stay as they were
+    expect(csp.get("script-src")).not.toContain("data:");
+    expect(csp.get("script-src")).not.toContain("blob:");
+    expect(csp.get("frame-src")).toEqual(["https://challenges.cloudflare.com"]);
   });
 
   it("keeps the other hardening headers", () => {

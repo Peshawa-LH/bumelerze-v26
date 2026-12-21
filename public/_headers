@@ -4,6 +4,9 @@
 #   Turnstile), connections only to the services the app uses, no plugins,
 #   no framing. Styles may be inline (react-native-web writes <style>).
 #   Images may come from any https host (images cannot run code).
+#   connect-src also names data: and blob: : the app keeps a picked photo in
+#   memory as such an address and reads it back with fetch() before the
+#   upload; without them no photo leaves the page.
 # - The map worker gets its own policy: it evaluates the right-to-left text
 #   plugin (mapbox-gl-rtl-text.js) for Kurdish and Arabic labels, which needs
 #   'unsafe-eval' inside the worker only, never on the page.
@@ -29,7 +32,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Cross-Origin-Opener-Policy: same-origin
   Permissions-Policy: geolocation=(self), camera=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self), microphone=(), payment=(), usb=()
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://bcgyxepgruwardhozvfq.supabase.co wss://bcgyxepgruwardhozvfq.supabase.co https://earthquake.usgs.gov https://www.seismicportal.eu https://geofon.gfz.de https://tiles.openfreemap.org https://api.maptiler.com https://s3.amazonaws.com https://atlas.bumelerze.com https://service.earthscope.org wss://rtserve.earthscope.org https://eida.koeri.boun.edu.tr https://data.raspberryshake.org https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' data: blob: https://bcgyxepgruwardhozvfq.supabase.co wss://bcgyxepgruwardhozvfq.supabase.co https://earthquake.usgs.gov https://www.seismicportal.eu https://geofon.gfz.de https://tiles.openfreemap.org https://api.maptiler.com https://s3.amazonaws.com https://atlas.bumelerze.com https://service.earthscope.org wss://rtserve.earthscope.org https://eida.koeri.boun.edu.tr https://data.raspberryshake.org https://challenges.cloudflare.com; worker-src 'self' blob:; frame-src https://challenges.cloudflare.com; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 
 /_expo/static/*
   Cache-Control: public, max-age=31536000, immutable
