@@ -51,6 +51,11 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="twitter:title" content="Bumelerze" />
         <meta name="twitter:description" content={APP_SHARE_DESCRIPTION} />
         <meta name="twitter:image" content={OG_IMAGE_URL} />
+        {/* Add to Home Screen: name, own icon, no browser bars (F-5). */}
+        <link rel="manifest" href="/manifest.webmanifest" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-title" content="Bumelerze" />
         <ScrollViewStyleReset />
         {headNodes}
       </head>

@@ -54,6 +54,16 @@ describe.each([
     expect(OG_IMAGE_URL).toBe("https://bumelerze.com/og-image.jpg");
   });
 
+  // First-visitor walk 2026-12-21 (F-5): the install details were added only
+  // while the alerts tester screen was open, so a tester adding the app to the
+  // Home Screen got a page picture as its icon and Android offered no install.
+  it("can be added to the Home Screen as Bumelerze, with the app's own icon", () => {
+    expect(html).toMatch(/<link rel="manifest" href="\/manifest\.webmanifest"\s*\/?>/);
+    expect(html).toMatch(/<link rel="apple-touch-icon" href="\/apple-touch-icon\.png"\s*\/?>/);
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-capable" content="yes"\s*\/?>/);
+    expect(html).toMatch(/<meta name="apple-mobile-web-app-title" content="Bumelerze"\s*\/?>/);
+  });
+
   it("sets no theme-color (the manifest decision: no red bars)", () => {
     expect(html).not.toContain("theme-color");
   });
@@ -72,4 +82,18 @@ it("public/index.html keeps Expo's placeholders so the CLI fills in title and la
   expect(spa).toContain("<title>%WEB_TITLE%</title>");
   expect(spa).toContain('<html lang="%LANG_ISO_CODE%">');
   expect(spa).toContain('<style id="expo-reset">');
+});
+
+it("ships the Home Screen icon and a manifest without a theme colour", () => {
+  const icon = fs.readFileSync(path.join(__dirname, "../../public/apple-touch-icon.png"));
+  // a PNG, 180 x 180 (width and height in the IHDR chunk)
+  expect(icon.subarray(1, 4).toString("ascii")).toBe("PNG");
+  expect(icon.readUInt32BE(16)).toBe(180);
+  expect(icon.readUInt32BE(20)).toBe(180);
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(__dirname, "../../public/manifest.webmanifest"), "utf8"),
+  ) as { name: string; display: string; theme_color?: string };
+  expect(manifest.name).toBe("Bumelerze");
+  expect(manifest.display).toBe("standalone");
+  expect(manifest.theme_color).toBeUndefined();
 });
