@@ -142,7 +142,7 @@ describe("buildCardModel: content", () => {
     const reviewed = buildCardModel(await input({ reviewStatus: "reviewed" }));
     expect(textOf(automatic)).toContain("Automatic estimate");
     expect(
-      automatic.overlay.some((rect) => rect.stroke?.color === lightColors.status.warning),
+      automatic.overlay.some((rect) => rect.stroke?.color === lightColors.status.warningFill),
     ).toBe(true);
     expect(textOf(reviewed)).not.toContain("Automatic estimate");
   });
@@ -168,7 +168,7 @@ describe("buildCardModel: the automatic-estimate pill and the town dots (review 
         await input({ locale, size, reviewStatus: "automatic" }),
       );
       const pill = model.overlay.find(
-        (rect) => rect.stroke?.color === lightColors.status.warning,
+        (rect) => rect.stroke?.color === lightColors.status.warningFill,
       )!;
       const pillBox = {
         left: pill.x,
@@ -209,7 +209,7 @@ describe("buildCardModel: the automatic-estimate pill and the town dots (review 
     const model = buildCardModel(wide);
     expect(model.map.towns.length).toBe(model.map.labels.length);
     const pill = model.overlay.find(
-      (rect) => rect.stroke?.color === lightColors.status.warning,
+      (rect) => rect.stroke?.color === lightColors.status.warningFill,
     )!;
     const pillBox = {
       left: pill.x,

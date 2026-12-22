@@ -17,19 +17,20 @@ export interface RiskDamageBandTagProps {
  * (never a hardcoded hex) — green/yellow/red map onto the app's existing
  * status ramp; orange has no `status.*` equivalent, so it borrows DG4 from
  * the damage-grade ramp (`theme/palette.ts`), the same "orange" swatch
- * `RiskDamageGradeBar`'s own severe segment is built from. */
+ * `RiskDamageGradeBar`'s own severe segment is built from. The fill shades
+ * (`status.*Fill`): scale colours, the same in both themes. */
 export function damageBandColor(band: DamageBand, colors: Theme["colors"]): string {
   switch (band) {
     case "green":
-      return colors.status.success;
+      return colors.status.successFill;
     case "yellow":
-      return colors.status.warning;
+      return colors.status.warningFill;
     case "orange":
       return colors.damageGrade[4] ?? colors.status.warning;
     case "red":
       return colors.status.dangerFill;
     default:
-      return colors.status.info;
+      return colors.status.infoFill;
   }
 }
 

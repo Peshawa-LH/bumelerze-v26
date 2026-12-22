@@ -38,8 +38,9 @@ describe("which red each use takes", () => {
   it("sensor X axis: lines take the readable red, the tour's filled chip the fill red", () => {
     expect(axisColor(darkColors, "x")).toBe(DARK_TEXT_RED);
     expect(axisFillColor(darkColors, "x")).toBe(FILL_RED);
-    expect(axisFillColor(darkColors, "y")).toBe(axisColor(darkColors, "y"));
-    expect(axisFillColor(darkColors, "z")).toBe(axisColor(darkColors, "z"));
+    // Y and Z chips keep their fill shades too (2026-12-22, status-colours.test.ts).
+    expect(axisFillColor(darkColors, "y")).toBe(darkColors.status.infoFill);
+    expect(axisFillColor(darkColors, "z")).toBe(darkColors.status.successFill);
   });
 });
 

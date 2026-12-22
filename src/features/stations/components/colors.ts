@@ -10,7 +10,9 @@ export function freshnessColor(colors: SemanticColors, tier: StationFreshness): 
     case "live":
       return colors.status.danger;
     case "recent":
-      return colors.status.warning;
+      // The triangle fill, the same in both themes, so the list and legend
+      // keep matching the map (2026-12-22).
+      return colors.status.warningFill;
     case "silent":
       return colors.text.tertiary;
     case "unknown":
@@ -25,4 +27,13 @@ export function freshnessFillColor(
   tier: StationFreshness,
 ): string {
   return tier === "live" ? colors.status.dangerFill : freshnessColor(colors, tier);
+}
+
+/** Text on the details badge: white on the red, dark ink on the orange
+ * (white on it read only 3.27:1; 5.53 now, colour note C2) and on grey. */
+export function freshnessBadgeTextColor(
+  colors: SemanticColors,
+  tier: StationFreshness,
+): string {
+  return tier === "recent" ? colors.status.onFillInk : "#FFFFFF";
 }

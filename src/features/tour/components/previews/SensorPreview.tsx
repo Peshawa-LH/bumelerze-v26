@@ -6,7 +6,7 @@ import Svg, { Polyline } from "react-native-svg";
 import {
   axisColor,
   axisFillColor,
-  AXIS_CHIP_ON_FILL_TEXT,
+  axisChipTextColor,
 } from "@/features/sensor/colors";
 import type { AxisKey } from "@/features/sensor/types";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
@@ -159,7 +159,7 @@ export function SensorPreview() {
           >
             <Text
               style={{
-                color: AXIS_CHIP_ON_FILL_TEXT,
+                color: axisChipTextColor(colors, axis),
                 fontSize: typography.labelCaption.fontSize,
                 fontFamily: nativeFontFamily(typography.labelCaption, "700"),
                 ...READING_START,

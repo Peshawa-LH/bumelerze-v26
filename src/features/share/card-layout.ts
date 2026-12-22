@@ -1047,7 +1047,7 @@ export function buildCardModel(input: CardInput): CardModel {
       radius: pillHeight / 2,
       fill: "#FFFFFF",
       opacity: 0.94,
-      stroke: { color: colors.status.warning, width: 2 },
+      stroke: { color: colors.status.warningFill, width: 2 },
     });
     // The dot sits at the reading-start side of the text.
     const dotInset = 22;
@@ -1057,7 +1057,7 @@ export function buildCardModel(input: CardInput): CardModel {
       width: 12,
       height: 12,
       radius: 6,
-      fill: colors.status.warning,
+      fill: colors.status.warningFill,
     });
     texts.push(
       textItem(rtl, {

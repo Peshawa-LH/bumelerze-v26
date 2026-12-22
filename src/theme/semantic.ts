@@ -15,10 +15,14 @@ import {
   damageGradePalette,
   intensityOnFillDark,
   intensityOnFillLight,
+  infoDark,
   intensityRamp,
   magnitudeBandPalette,
   neutral,
+  onStatusFillInk,
   status,
+  successLight,
+  warningLight,
 } from "./palette";
 
 export interface SemanticColors {
@@ -58,6 +62,16 @@ export interface SemanticColors {
      * both themes. */
     dangerFill: string;
     info: string;
+    /** Green, amber and blue for filled shapes and scale symbols (station
+     * triangles, damage-band squares, sensor chips, the share image): the
+     * same in both themes. `success`, `warning` and `info` above are the
+     * readable shades for text, borders, icons and chart lines (2026-12-22). */
+    successFill: string;
+    warningFill: string;
+    infoFill: string;
+    /** Dark text on a filled green or amber label (`successFill`,
+     * `warningFill`); white is too faint there. */
+    onFillInk: string;
   };
   /** Event-card magnitude stripe. Not a scientific scale — see
    * `magnitudeBandPalette`. Theme-independent: one ramp that clears the
@@ -101,7 +115,16 @@ export const lightColors: SemanticColors = {
     felt: actionRed.light,
     feltOnFill: neutral[0],
   },
-  status: { ...status, dangerFill: status.danger },
+  status: {
+    ...status,
+    success: successLight,
+    warning: warningLight,
+    dangerFill: status.danger,
+    successFill: status.success,
+    warningFill: status.warning,
+    infoFill: status.info,
+    onFillInk: onStatusFillInk,
+  },
   magnitudeBand: magnitudeBandPalette,
   intensity: intensityRamp,
   intensityOnFill: intensityOnFillLight,
@@ -147,7 +170,16 @@ export const darkColors: SemanticColors = {
     felt: actionRed.dark,
     feltOnFill: neutral[1100],
   },
-  status: { ...status, danger: dangerDark, dangerFill: status.danger },
+  status: {
+    ...status,
+    danger: dangerDark,
+    info: infoDark,
+    dangerFill: status.danger,
+    successFill: status.success,
+    warningFill: status.warning,
+    infoFill: status.info,
+    onFillInk: onStatusFillInk,
+  },
   magnitudeBand: magnitudeBandPalette,
   intensity: intensityRamp,
   intensityOnFill: intensityOnFillDark,

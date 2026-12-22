@@ -126,6 +126,24 @@ export const status = {
  * `brand.linkDark`. */
 export const dangerDark = "#F2595C";
 
+/** Green, amber and info blue made readable as text, borders, icons and
+ * chart lines (owner's OK 2026-12-22, colour note of 2026-12-06, C1). Same
+ * hues as `status`, only lighter or darker, in the one theme where the
+ * `status` value fails WCAG AA: green and amber are too light on the light
+ * theme's page, cards and panels (3.41/3.19/2.92 and 3.27/3.05/2.80), info
+ * blue too dark on the dark theme's (3.84/3.37/3.05). These reach 5.84/5.46/
+ * 5.00 (green), 5.89/5.50/5.03 (amber) and 6.40/5.61/5.08 (blue). Filled
+ * shapes and scale symbols keep `status` (`status.*Fill` in the theme), as
+ * with `dangerDark`. */
+export const successLight = "#217342";
+export const warningLight = "#8D590D";
+export const infoDark = "#4B94CB";
+
+/** Text on a filled green or amber label (C2): white reads only 3.41:1 on
+ * `status.success` and 3.27:1 on `status.warning`; this dark ink 5.31 and
+ * 5.53. The same in both themes, like the fills. */
+export const onStatusFillInk = neutral[1100];
+
 /**
  * IMS-25 intensity ramp (IMS-25 extends EMS-98), indexed I..XII (array
  * index 1..12, index 0 unused so the Roman-numeral level reads directly as

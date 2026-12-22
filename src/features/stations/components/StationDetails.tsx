@@ -8,7 +8,7 @@ import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import type { UseStationTraceResult } from "../queries";
 import { TRACE_WINDOW_MS, traceLookbackMs } from "../trace-transport";
 import type { LiveStation } from "../types";
-import { freshnessFillColor } from "./colors";
+import { freshnessBadgeTextColor, freshnessFillColor } from "./colors";
 import { StationTraceChart } from "./StationTraceChart";
 
 interface StationDetailsProps {
@@ -62,7 +62,7 @@ export function StationDetails({ station, trace }: StationDetailsProps) {
         >
           <Text
             style={{
-              color: "#FFFFFF",
+              color: freshnessBadgeTextColor(colors, freshness),
               fontSize: typography.labelCaption.fontSize,
               fontFamily: nativeFontFamily(typography.labelCaption, "700"),
               ...READING_START,

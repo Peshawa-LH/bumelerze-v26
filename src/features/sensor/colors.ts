@@ -21,10 +21,23 @@ export function axisColor(colors: SemanticColors, axis: AxisKey): string {
   }
 }
 
-/** The axis color for a filled chip with white text on it: X keeps the fill
- * red (`status.dangerFill`), the same in both themes. */
+/** The axis color for a filled chip: the fill shades (`status.*Fill`), the
+ * same in both themes. */
 export function axisFillColor(colors: SemanticColors, axis: AxisKey): string {
-  return axis === "x" ? colors.status.dangerFill : axisColor(colors, axis);
+  switch (axis) {
+    case "x":
+      return colors.status.dangerFill;
+    case "y":
+      return colors.status.infoFill;
+    case "z":
+      return colors.status.successFill;
+  }
+}
+
+/** Text on a filled axis chip: white on the red and the blue, dark ink on the
+ * green (white read only 3.41:1 there; 5.31 now, colour note C2). */
+export function axisChipTextColor(colors: SemanticColors, axis: AxisKey): string {
+  return axis === "z" ? colors.status.onFillInk : AXIS_CHIP_ON_FILL_TEXT;
 }
 
 /**
