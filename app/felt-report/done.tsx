@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useCloseFeltFlow, useQueueItemState } from "@/features/felt";
+import { ReportPlaceRow } from "@/features/felt/components/ReportPlaceRow";
 import { FeltSafeCard } from "@/features/safe/components/FeltSafeCard";
 import { useHardwareBack } from "@/lib/use-hardware-back";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
@@ -85,6 +86,9 @@ export default function FeltReportDoneScreen() {
             ? t("felt.done.submittedMessage")
             : t("felt.done.queuedMessage")}
         </Text>
+        {/* Sent without any location (migration 0093): the report is not on
+         * the felt map until the town is named here. Nothing otherwise. */}
+        <ReportPlaceRow reportId={feltReportId ?? null} />
         <Pressable
           accessibilityRole="button"
           onPress={handleClose}

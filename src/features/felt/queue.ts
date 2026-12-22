@@ -88,6 +88,11 @@ export type WithdrawResult = "withdrawn" | "not_found" | "failed";
  * meanwhile. */
 export type RestoreResult = "restored" | "expired" | "conflict" | "failed";
 
+/** `setReportPlace` on the server (migration 0093): "not_open" = the report
+ * can no longer be moved (already named, withdrawn, excluded, a day old, or
+ * not this session's). */
+export type SetPlaceResult = "moved" | "not_open" | "failed";
+
 export interface FeltTransport {
   submitTier1(report: Tier1Report): Promise<TransportResult>;
   /** Tier-2 submission supersedes the device's tier-1 pick (D18 §3.2) — a
@@ -127,6 +132,8 @@ export interface FeltTransport {
   withdrawReport?(reportId: string, deviceId: string): Promise<WithdrawResult>;
   /** Optional (migration 0064): Undo of `withdrawReport`. */
   restoreReport?(reportId: string, deviceId: string): Promise<RestoreResult>;
+  /** Optional (migration 0093): name the town of a sent "default" report. */
+  setReportPlace?(reportId: string, lat: number, lon: number): Promise<SetPlaceResult>;
 }
 
 /**
@@ -815,6 +822,53 @@ export async function restoreWithdrawnReport(
     // It was never sent: send it as before.
     void processQueue(transport);
   }
+}
+
+/**
+ * Names the town of a report that was sent without any location (quality
+ * "default", migration 0093) — from the "Thank you" screen. A report still
+ * on the phone simply leaves as "manual" with the new place; one that may be
+ * on the server is moved there first (the felt map then shows it), and the
+ * phone's copy follows. Waits for a send in flight, as `withdrawReport` does.
+ * "not_open" when the report is no longer a default one (or the server
+ * refuses to move it); "failed" when the server could not be asked —
+ * nothing changes then, so the person can try again.
+ */
+export async function setReportPlace(
+  reportId: string,
+  place: { id: string; lat: number; lon: number },
+  transport: FeltTransport = getDefaultFeltTransport(),
+  waitForSendMs: number = WITHDRAW_WAIT_FOR_SEND_MS,
+): Promise<SetPlaceResult> {
+  const item = await waitUntilNotSyncing(reportId, waitForSendMs);
+  if (!item || item.state === "syncing") {
+    return "failed";
+  }
+  if (item.withdrawnAt || item.tier1.location.quality !== "default") {
+    return "not_open";
+  }
+  if (mayBeOnServer(item) && item.state !== "awaiting-backend") {
+    if (typeof transport.setReportPlace !== "function") {
+      return "failed";
+    }
+    const result = await transport
+      .setReportPlace(reportId, place.lat, place.lon)
+      .catch((): SetPlaceResult => "failed");
+    if (result !== "moved") {
+      return result;
+    }
+  }
+  const current =
+    useFeltQueueStore
+      .getState()
+      .items.find((entry) => entry.tier1.reportId === reportId) ?? item;
+  useFeltQueueStore.getState()._patchItem(reportId, {
+    tier1: {
+      ...current.tier1,
+      location: { quality: "manual", lat: place.lat, lon: place.lon, placeId: place.id },
+    },
+  });
+  return "moved";
 }
 
 // ---------------------------------------------------------------------------

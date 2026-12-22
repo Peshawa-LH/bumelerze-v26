@@ -284,6 +284,14 @@ describe("db.ts reads live reports only (migration 0064)", () => {
     expect(fetch).toContain('.is("excluded_at", null)');
   });
 
+  it("leaves reports sent without any location out of a cell (migration 0093)", () => {
+    const fetch = source.slice(
+      source.indexOf("export async function fetchReportsForEvent"),
+      source.indexOf("export async function resolveEventIdFromProvider"),
+    );
+    expect(fetch).toContain('.neq("location_quality", "default")');
+  });
+
   it("the sweep does not skip not-counted reports (a fallback for the felt_cells_refresh queue)", () => {
     const sweep = source.slice(source.indexOf("export async function fetchEventIdsWithRecentReports"));
     expect(sweep.slice(0, sweep.indexOf("if (error)"))).not.toContain('.is("excluded_at", null)');

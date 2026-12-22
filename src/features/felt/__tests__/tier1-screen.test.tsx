@@ -158,7 +158,8 @@ describe("Window 1 — tier-1 felt-report screen", () => {
     expect(items).toHaveLength(1);
     expect(items[0]?.tier1.cartoonLevel).toBe(5);
     expect(items[0]?.tier1.eventId).toBeNull();
-    expect(items[0]?.tier1.location.quality).toBe("manual");
+    // No fix and no place chosen: only the fallback town (migration 0093).
+    expect(items[0]?.tier1.location.quality).toBe("default");
     expect(items[0]?.tier2).toBeNull();
 
     const createdReportId = items[0]?.tier1.reportId;
@@ -170,7 +171,7 @@ describe("Window 1 — tier-1 felt-report screen", () => {
     );
   });
 
-  it("without GPS the location starts at the silent reference place (Hawler) and is 'manual' quality", async () => {
+  it("without GPS the location starts at the silent reference place (Hawler) and is 'default' quality (migration 0093: counted, not mapped)", async () => {
     await renderWithProviders(<Tier1FeltReportScreen />);
     await flush();
 
@@ -182,11 +183,34 @@ describe("Window 1 — tier-1 felt-report screen", () => {
     });
     await flush();
     expect(useFeltQueueStore.getState().items[0]?.tier1.location).toEqual({
-      quality: "manual",
+      quality: "default",
       lat: 36.19,
       lon: 44.01,
       placeId: "erbil",
     });
+  });
+
+  it("picking Hawler itself in 'Change' makes the report 'manual' (the person named it)", async () => {
+    await renderWithProviders(<Tier1FeltReportScreen />);
+    await flush();
+    await act(async () => {
+      fireEvent.press(screen.getByText("Change"));
+    });
+    await flush();
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText("Search for a place"), "Hawler");
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("felt-place-search-result-erbil"));
+    });
+    await flush();
+    await act(async () => {
+      fireEvent.press(screen.getByLabelText(`5. ${i18n.t("felt.tier1.levels.5.label")}`));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    await flush();
+    expect(useFeltQueueStore.getState().items[0]?.tier1.location.quality).toBe("manual");
   });
 
   it("starts at the reference place when there is one (nearest town to the last fix)", async () => {

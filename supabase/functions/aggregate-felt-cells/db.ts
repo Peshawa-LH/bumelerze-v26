@@ -35,7 +35,8 @@ export function createServiceRoleClient(): SupabaseClient {
 
 /** All counted `felt_reports` rows associated with one event (`event_id is not
  * null` is the DB's own invariant for any row this query returns, since we
- * filter on it; withdrawn reports, migration 0064, and reports a reviewer
+ * filter on it; withdrawn reports, migration 0064, reports sent without a
+ * location, migration 0093, and reports a reviewer
  * chose not to count, migration 0086, are left out). Unassociated reports (`event_id is null`) are out of
  * scope for `felt_cells`, which is keyed on `event_id` — they simply don't
  * contribute until the (separate, not-this-wave) association job attaches
@@ -53,7 +54,11 @@ export async function fetchReportsForEvent(
     // Migration 0064: a withdrawn report no longer counts anywhere public.
     .is("withdrawn_at", null)
     // Migration 0086: nor does a report a reviewer chose not to count.
-    .is("excluded_at", null);
+    .is("excluded_at", null)
+    // Migration 0093: a report sent without any location (the fallback town
+    // only) is counted in the hub but never placed on the map, until its
+    // own session names the town (it is then "manual").
+    .neq("location_quality", "default");
   if (error) {
     throw new Error(`fetchReportsForEvent(${eventId}): ${error.message}`);
   }

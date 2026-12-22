@@ -21,8 +21,12 @@ export const CARTOON_LEVELS: readonly CartoonLevel[] = [
  * report IX-XII"). */
 export const SEVERE_DESTRUCTION_THRESHOLD: CartoonLevel = 10;
 
-/** Mirrors `felt_reports.location_quality` (D18 §3.1). */
-export type LocationQuality = "gps" | "manual";
+/** Mirrors `felt_reports.location_quality` (D18 §3.1; "default" since
+ * migration 0093): "gps" = a device fix; "manual" = a place the person chose,
+ * or the town of an earlier fix; "default" = no fix and no choice, only the
+ * untouched fallback town — counted, but kept off the felt map until the
+ * person names the town ("Thank you" screen, `setReportPlace`). */
+export type LocationQuality = "gps" | "manual" | "default";
 
 /**
  * The minimal event-identity snapshot needed to resolve a felt report's

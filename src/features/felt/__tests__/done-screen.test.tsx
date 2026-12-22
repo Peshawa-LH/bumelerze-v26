@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { gazetteerPlaceById, placeDisplayName } from "@/features/geo";
 import i18n from "@/i18n";
 import { enqueueTier1Report, useFeltQueueStore } from "../";
 import type { FeltLocation } from "../types";
@@ -109,5 +110,71 @@ describe("Shared done screen", () => {
     fireEvent.press(screen.getByRole("button", { name: i18n.t("felt.done.close") }));
     expect(mockCloseFlow).toHaveBeenCalledTimes(1);
     expect(mockDismiss).not.toHaveBeenCalled();
+  });
+  describe("a report sent without any location (migration 0093)", () => {
+    const DEFAULT_LOCATION: FeltLocation = {
+      quality: "default",
+      lat: 36.19,
+      lon: 44.01,
+      placeId: "erbil",
+    };
+    const name = (id: string) => placeDisplayName(gazetteerPlaceById(id)!, "en");
+
+    it("shows the window-1 row, and choosing a town moves the report", async () => {
+      const tier1 = await enqueueTier1Report({
+        cartoonLevel: 4,
+        location: DEFAULT_LOCATION,
+        eventId: "evt-1",
+      });
+      routeParams.feltReportId = tier1.reportId;
+      await act(async () => {
+        renderWithProviders(<FeltReportDoneScreen />);
+      });
+
+      const row = screen.getByRole("button", {
+        name: new RegExp(i18n.t("felt.tier1.locationManual", { place: name("erbil") })),
+      });
+      expect(screen.getByText(i18n.t("felt.tier1.changeLocation"))).toBeTruthy();
+      await act(async () => {
+        fireEvent.press(row);
+      });
+      await act(async () => {
+        fireEvent.changeText(screen.getByLabelText(i18n.t("placeSearch.label")), "Duhok");
+      });
+      await act(async () => {
+        fireEvent.press(screen.getByTestId("report-place-search-result-duhok"));
+      });
+
+      expect(
+        screen.getByText(i18n.t("felt.tier1.locationManual", { place: name("duhok") })),
+      ).toBeTruthy();
+      expect(screen.queryByText(i18n.t("felt.tier1.changeLocation"))).toBeNull();
+      const stored = useFeltQueueStore
+        .getState()
+        .items.find((entry) => entry.tier1.reportId === tier1.reportId);
+      expect(stored?.tier1.location).toMatchObject({
+        quality: "manual",
+        placeId: "duhok",
+      });
+    });
+
+    it("shows nothing for a report with a real place", async () => {
+      for (const location of [
+        SAMPLE_LOCATION,
+        { ...DEFAULT_LOCATION, quality: "manual" as const },
+      ]) {
+        const tier1 = await enqueueTier1Report({
+          cartoonLevel: 4,
+          location,
+          eventId: "evt-1",
+        });
+        routeParams.feltReportId = tier1.reportId;
+        await act(async () => {
+          renderWithProviders(<FeltReportDoneScreen />);
+        });
+        expect(screen.queryByTestId("report-place-row")).toBeNull();
+        cleanup();
+      }
+    });
   });
 });

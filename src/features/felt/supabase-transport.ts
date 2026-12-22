@@ -11,6 +11,7 @@ import type {
   FeltTransport,
   PhotoUploadResult,
   RestoreResult,
+  SetPlaceResult,
   TransportResult,
   WithdrawResult,
 } from "./queue";
@@ -79,7 +80,7 @@ export interface FeltReportInsert {
  *  - `lat` / `lon`     <- `location.lat` / `location.lon`, rounded to
  *                        0.001 degrees (about 100 m, migration 0083; the
  *                        server rounds the same way)
- *  - `location_quality`<- `location.quality` ("gps" | "manual")
+ *  - `location_quality`<- `location.quality` ("gps" | "manual" | "default")
  *  - `created_at`      <- `createdAt` (device capture time; ISO string)
  *  - `user_id`         <- `userId` (the third argument — 2026-08-16 storage
  *                        wave: this used to be permanently unsent, "D8:
@@ -730,6 +731,40 @@ export const SupabaseTransport: FeltTransport = {
         return "withdrawn";
       }
       return error.code === "P0002" ? "not_found" : "failed";
+    } catch {
+      return "failed";
+    }
+  },
+
+  /** Migration 0093's `set_felt_report_place`: the report's own session
+   * names the town of a "default" report, once, within a day. Its refusals
+   * (not this session's, no longer default, withdrawn, excluded, too late)
+   * are all "not_open"; an older server without the function is "failed". */
+  async setReportPlace(
+    reportId: string,
+    lat: number,
+    lon: number,
+  ): Promise<SetPlaceResult> {
+    const client = getSupabaseClient();
+    if (!client) {
+      return "failed";
+    }
+    try {
+      const { error } = await client.rpc("set_felt_report_place", {
+        p_report_id: reportId,
+        p_lat: roundFeltCoordinate(lat),
+        p_lon: roundFeltCoordinate(lon),
+      });
+      if (!error) {
+        return "moved";
+      }
+      if (
+        error.code === "P0002" ||
+        /not_default|not_open|too_late/.test(error.message ?? "")
+      ) {
+        return "not_open";
+      }
+      return "failed";
     } catch {
       return "failed";
     }

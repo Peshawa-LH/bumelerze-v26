@@ -36,7 +36,12 @@ export {
   encodeEventRegistrationParam,
   toEventRegistration,
 } from "./event-registration";
-export { useFeltLocation, type UseFeltLocationResult } from "./use-felt-location";
+export {
+  placeQualityWithoutFix,
+  useFeltLocation,
+  type PlaceWithoutFix,
+  type UseFeltLocationResult,
+} from "./use-felt-location";
 export {
   PendingTransport,
   enqueueTier1Report,
@@ -47,6 +52,7 @@ export {
   processQueue,
   reconcileSubmittedReports,
   restoreWithdrawnReport,
+  setReportPlace,
   sortQueueItemsNewestFirst,
   useFeltQueueHasHydrated,
   useFeltQueueItems,
@@ -63,6 +69,7 @@ export {
   type QueueItem,
   type QueueItemState,
   type RestoreResult,
+  type SetPlaceResult,
   type TransportResult,
   type WithdrawResult,
 } from "./queue";
