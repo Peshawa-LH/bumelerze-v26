@@ -17,10 +17,12 @@ export type OnboardingStepId =
  *
  * Screen order per the v1 spec §4.11 — also drives the progress dots and the
  * resume-after-restart lookup (routes.ts), so it's the one place that order
- * is written down. */
+ * is written down. The language comes first since app 26.5.14 (first-visitor
+ * walk F-2, owner 2026-12-22): the welcome text is then read in the chosen
+ * language. */
 export const ONBOARDING_STEPS: readonly OnboardingStepId[] = [
-  "mission",
   "language",
+  "mission",
   "location",
   "notifications",
   "done",
@@ -149,8 +151,10 @@ export interface PrefsState {
 
 /** Persist schema version. 0 = the HomeBase model (`homeBase`, `homeBaseSource`,
  * `homeBaseAutoCheckedAt`, `homeBaseTier`); 1 = reference place + another
- * place; 2 = adds `referenceSource` (auto | manual); 3 = adds `beReadyHidden`. */
-export const PREFS_VERSION = 3;
+ * place; 2 = adds `referenceSource` (auto | manual); 3 = adds `beReadyHidden`;
+ * 4 = the onboarding starts with the language (a saved "mission" step now
+ * means "language done"). */
+export const PREFS_VERSION = 4;
 
 function isNotificationTier(value: unknown): value is NotificationTier {
   return NOTIFICATION_TIERS.includes(value as NotificationTier);
@@ -179,7 +183,11 @@ function readStoredPlace(value: unknown): StoredPlace | null {
 }
 
 /**
- * Persist migration, run as a chain (0 to 1, 1 to 2, then 2 to 3).
+ * Persist migration, run as a chain (0 to 1, 1 to 2, 2 to 3, then 3 to 4).
+ *
+ * Version 3 to 4: the language step moved before the welcome ("mission")
+ * step. Before, a saved "mission" was the untouched start; an unfinished
+ * onboarding saved there now starts at the language, so nobody skips it.
  *
  * Version 2 to 3: the Home "Be ready" card exists from now on, so every
  * existing install starts with it visible (`beReadyHidden` false). The Safety
@@ -220,6 +228,13 @@ export function migratePrefs(
   if (fromVersion < 3) {
     migrated = { ...migrated, beReadyHidden: migrated.beReadyHidden ?? false };
   }
+  if (
+    fromVersion < 4 &&
+    migrated.onboardingCompleted !== true &&
+    (migrated.onboardingStep === "mission" || migrated.onboardingStep === undefined)
+  ) {
+    migrated = { ...migrated, onboardingStep: "language" };
+  }
   return migrated as Partial<PrefsState>;
 }
 
@@ -255,7 +270,7 @@ export const usePrefsStore = create<PrefsState>()(
   persist(
     (set) => ({
       onboardingCompleted: false,
-      onboardingStep: "mission",
+      onboardingStep: "language",
       referencePlace: null,
       referenceSource: "auto",
       referenceOutOfRange: false,
@@ -295,7 +310,7 @@ export const usePrefsStore = create<PrefsState>()(
       setNearMeTier: (tier) => set({ nearMeTier: tier }),
       setAnotherPlaceTier: (tier) => set({ anotherPlaceTier: tier }),
       resetOnboarding: () =>
-        set({ onboardingCompleted: false, onboardingStep: "mission" }),
+        set({ onboardingCompleted: false, onboardingStep: "language" }),
       hideBeReady: () => set({ beReadyHidden: true }),
       setHasHydrated: (value) => set({ hasHydrated: value }),
     }),

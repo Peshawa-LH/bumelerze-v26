@@ -6,8 +6,9 @@ import type { OnboardingStepId } from "./store";
  * resume-after-restart redirect (app/onboarding/index.tsx) and any future
  * caller never hand-write an onboarding path string. */
 const ONBOARDING_ROUTES = {
-  mission: "/onboarding",
-  language: "/onboarding/language",
+  // The language comes first (app 26.5.14), so it is the flow's entry.
+  language: "/onboarding",
+  mission: "/onboarding/welcome",
   location: "/onboarding/location",
   notifications: "/onboarding/notifications",
   // Retired step; a saved step resumes at the end.

@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -56,8 +57,8 @@ jest.mock("@/features/location", () => ({
 
 // Imported after the mock above so the mocked module graph is in place.
 /* eslint-disable import/first -- see comment above */
-import OnboardingMissionScreen from "../../../../app/onboarding/index";
-import OnboardingLanguageScreen from "../../../../app/onboarding/language";
+import OnboardingLanguageScreen from "../../../../app/onboarding/index";
+import OnboardingMissionScreen from "../../../../app/onboarding/welcome";
 import OnboardingDoneScreen from "../../../../app/onboarding/done";
 import OnboardingLocationScreen from "../../../../app/onboarding/location";
 import OnboardingNotificationsScreen from "../../../../app/onboarding/notifications";
@@ -84,7 +85,7 @@ describe("onboarding navigation flow", () => {
     // that path has its own dedicated coverage in store.test.ts.
     usePrefsStore.setState({
       onboardingCompleted: false,
-      onboardingStep: "mission",
+      onboardingStep: "language",
       referencePlace: null,
       referenceCheckedAt: null,
       hasHydrated: true,
@@ -95,24 +96,49 @@ describe("onboarding navigation flow", () => {
     await cleanup();
   });
 
-  it("mission screen: pressing Continue advances the step and pushes the language screen", async () => {
+  it("the language comes first: Continue waits for a choice, then opens the welcome", async () => {
+    await renderWithProviders(<OnboardingLanguageScreen />);
+
+    expect(screen.getByText("Choose your language")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+    expect(mockPush).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.press(screen.getByText("English"));
+    });
+    fireEvent.press(screen.getByRole("button", { name: "Continue" }));
+
+    expect(usePrefsStore.getState().onboardingStep).toBe("mission");
+    expect(mockPush).toHaveBeenCalledWith("/onboarding/welcome");
+  });
+
+  it("welcome screen: pressing Continue advances the step and pushes the location screen", async () => {
+    usePrefsStore.setState({ onboardingStep: "mission" });
     await renderWithProviders(<OnboardingMissionScreen />);
 
     expect(screen.getByText("Welcome to Bumelerze")).toBeTruthy();
-
     fireEvent.press(screen.getByRole("button", { name: "Continue" }));
 
-    expect(usePrefsStore.getState().onboardingStep).toBe("language");
-    expect(mockPush).toHaveBeenCalledWith("/onboarding/language");
+    expect(usePrefsStore.getState().onboardingStep).toBe("location");
+    expect(mockPush).toHaveBeenCalledWith("/onboarding/location");
   });
 
-  it("mission screen: resumes past itself when a prior session already advanced (RTL-restart survival)", async () => {
+  it("language screen: resumes past itself when a prior session already advanced (RTL-restart survival)", async () => {
     usePrefsStore.setState({ onboardingStep: "location" });
 
-    await renderWithProviders(<OnboardingMissionScreen />);
+    await renderWithProviders(<OnboardingLanguageScreen />);
 
     expect(screen.getByText("redirect:/onboarding/location")).toBeTruthy();
-    expect(screen.queryByText("Welcome to Bumelerze")).toBeNull();
+    expect(screen.queryByText("Choose your language")).toBeNull();
+  });
+
+  it("a restart after choosing a right-to-left language lands on the welcome", async () => {
+    usePrefsStore.setState({ onboardingStep: "mission" });
+
+    await renderWithProviders(<OnboardingLanguageScreen />);
+
+    expect(screen.getByText("redirect:/onboarding/welcome")).toBeTruthy();
   });
 
   it("done screen: pressing the CTA completes onboarding in the shared store", async () => {
@@ -162,7 +188,8 @@ describe("onboarding navigation flow", () => {
   it("a step saved by an older version at the retired HomeBase screen resumes at the end", async () => {
     usePrefsStore.setState({ onboardingStep: "homeBase" });
 
-    await renderWithProviders(<OnboardingMissionScreen />);
+    // The flow's entry (since 26.5.14 the language screen) does the resume.
+    await renderWithProviders(<OnboardingLanguageScreen />);
 
     expect(screen.getByText("redirect:/onboarding/done")).toBeTruthy();
   });
@@ -254,11 +281,12 @@ function i18nAllow(): string {
 }
 
 /**
- * A2-8 (Android parity sweep 2026-12-03): the welcome screen stays mounted
- * under the language screen. Continue saves "language" as the step to resume
- * at, and the welcome screen then turned itself into a redirect, so the
- * language screen's back arrow (and Android's Back) bounced straight back to
- * the language screen. On the web as well.
+ * A2-8 (Android parity sweep 2026-12-03): the flow's first screen stays
+ * mounted under the next one. Continue saves the next step as the one to
+ * resume at, and the first screen then turned itself into a redirect, so the
+ * next screen's back arrow (and Android's Back) bounced straight forward
+ * again. On the web as well. Since 26.5.14 the first screen is the language
+ * and the second the welcome.
  */
 describe("onboarding: going back", () => {
   beforeEach(() => {
@@ -268,7 +296,7 @@ describe("onboarding: going back", () => {
     mockCanGoBack = true;
     usePrefsStore.setState({
       onboardingCompleted: false,
-      onboardingStep: "mission",
+      onboardingStep: "language",
       referencePlace: null,
       referenceCheckedAt: null,
       hasHydrated: true,
@@ -279,23 +307,26 @@ describe("onboarding: going back", () => {
     await cleanup();
   });
 
-  it("[regression] the welcome screen shows itself again when you come back to it", async () => {
-    await renderWithProviders(<OnboardingMissionScreen />);
+  it("[regression] the language screen shows itself again when you come back to it", async () => {
+    await renderWithProviders(<OnboardingLanguageScreen />);
+    await act(async () => {
+      fireEvent.press(screen.getByText("English"));
+    });
     await fireEvent.press(screen.getByRole("button", { name: "Continue" }));
-    expect(usePrefsStore.getState().onboardingStep).toBe("language");
+    expect(usePrefsStore.getState().onboardingStep).toBe("mission");
 
-    expect(await screen.findByText("Welcome to Bumelerze")).toBeTruthy();
+    expect(await screen.findByText("Choose your language")).toBeTruthy();
     expect(screen.queryByText(/^redirect:/)).toBeNull();
   });
 
   it("[regression] the back arrow on a resumed screen (no history) goes to the step before it", async () => {
-    usePrefsStore.setState({ onboardingStep: "language" });
+    usePrefsStore.setState({ onboardingStep: "mission" });
     mockCanGoBack = false;
-    await renderWithProviders(<OnboardingLanguageScreen />);
+    await renderWithProviders(<OnboardingMissionScreen />);
 
     fireEvent.press(screen.getByRole("button", { name: "Back" }));
 
-    expect(usePrefsStore.getState().onboardingStep).toBe("mission");
+    expect(usePrefsStore.getState().onboardingStep).toBe("language");
     expect(mockReplace).toHaveBeenCalledWith("/onboarding");
   });
 
@@ -323,18 +354,18 @@ describe("onboarding: going back", () => {
     afterEach(() => jest.restoreAllMocks());
 
     it("[regression] on a resumed screen (no history) does what the back arrow does", async () => {
-      usePrefsStore.setState({ onboardingStep: "language" });
+      usePrefsStore.setState({ onboardingStep: "mission" });
       mockCanGoBack = false;
-      await renderWithProviders(<OnboardingLanguageScreen />);
+      await renderWithProviders(<OnboardingMissionScreen />);
 
       expect(press()).toBe(true);
-      expect(usePrefsStore.getState().onboardingStep).toBe("mission");
+      expect(usePrefsStore.getState().onboardingStep).toBe("language");
       expect(mockReplace).toHaveBeenCalledWith("/onboarding");
     });
 
     it("with a screen beneath, leaves the step back to the navigator", async () => {
-      usePrefsStore.setState({ onboardingStep: "language" });
-      await renderWithProviders(<OnboardingLanguageScreen />);
+      usePrefsStore.setState({ onboardingStep: "mission" });
+      await renderWithProviders(<OnboardingMissionScreen />);
       expect(press()).toBe(false);
     });
   });

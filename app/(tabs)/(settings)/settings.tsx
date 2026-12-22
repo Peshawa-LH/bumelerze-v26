@@ -44,7 +44,7 @@ export default function SettingsScreen() {
 
   // A switch that restarts the app comes back to Settings, as the web's
   // reload does (parity re-check K1).
-  const { isRestarting, selectLocale, currentLocale } = useLocaleSwitcher({
+  const { isRestarting, pendingLocale, selectLocale, currentLocale } = useLocaleSwitcher({
     resumePath: "/settings",
   });
   const themePreference = useThemePreferencesStore((state) => state.preference);
@@ -170,6 +170,7 @@ export default function SettingsScreen() {
             <LanguageBody
               currentLocale={currentLocale}
               isRestarting={isRestarting}
+              pendingLocale={pendingLocale}
               onSelectLocale={(locale) => void handleSelectLocale(locale)}
             />
           ) : null}
@@ -228,6 +229,7 @@ export default function SettingsScreen() {
 interface LanguageBodyProps {
   currentLocale: SupportedLocale;
   isRestarting: boolean;
+  pendingLocale: SupportedLocale | null;
   onSelectLocale: (locale: SupportedLocale) => void;
 }
 
@@ -237,6 +239,7 @@ interface LanguageBodyProps {
 function LanguageBody({
   currentLocale,
   isRestarting,
+  pendingLocale,
   onSelectLocale,
 }: LanguageBodyProps) {
   const { t } = useTranslation();
@@ -264,7 +267,8 @@ function LanguageBody({
         }))}
         selected={currentLocale}
         onSelect={onSelectLocale}
-        disabled={isRestarting}
+        disabled={isRestarting || pendingLocale !== null}
+        busyValue={pendingLocale}
         testIDPrefix="settings-language-option"
       />
     </SettingsRowBody>

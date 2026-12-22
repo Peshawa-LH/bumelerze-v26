@@ -185,6 +185,7 @@ describe("language switches that restart the app (parity re-check K1)", () => {
   });
 
   it("onboarding comes back to its own start, which opens the saved step", () => {
-    expect(read("onboarding/language.tsx")).toMatch(/resumePath:\s*"\/onboarding"/);
+    // The language screen is the flow's start since 26.5.14 (`onboarding/index.tsx`).
+    expect(read("onboarding/index.tsx")).toMatch(/resumePath:\s*"\/onboarding"/);
   });
 });

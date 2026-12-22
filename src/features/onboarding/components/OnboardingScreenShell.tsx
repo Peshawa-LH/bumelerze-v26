@@ -22,7 +22,7 @@ interface OnboardingScreenShellProps {
   primaryDisabled?: boolean;
   secondaryLabel?: string;
   onSecondaryPress?: () => void;
-  /** The mission screen (first step) has nothing to go back to. */
+  /** The first step (the language) has nothing to go back to. */
   showBack?: boolean;
 }
 
@@ -63,7 +63,7 @@ export function OnboardingScreenShell({
     // via `router.replace`, so it has no back history. Go to the step before
     // it, saved first: the first screen forwards to the saved step, so
     // replacing to it alone bounced straight back here (A2-8).
-    const previous = ONBOARDING_STEPS[Math.max(stepIndex - 1, 0)] ?? "mission";
+    const previous = ONBOARDING_STEPS[Math.max(stepIndex - 1, 0)] ?? "language";
     setOnboardingStep(previous);
     router.replace(onboardingRouteForStep(previous));
   }

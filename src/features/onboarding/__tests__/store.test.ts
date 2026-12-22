@@ -52,7 +52,7 @@ describe("usePrefsStore hydration", () => {
     const state = usePrefsStore.getState();
     expect(state.hasHydrated).toBe(true);
     expect(state.onboardingCompleted).toBe(false);
-    expect(state.onboardingStep).toBe("mission");
+    expect(state.onboardingStep).toBe("language");
     expect(state.referencePlace).toBeNull();
     expect(state.referenceCheckedAt).toBeNull();
     expect(state.anotherPlace).toBeNull();
@@ -102,7 +102,7 @@ describe("usePrefsStore actions", () => {
       }
     }
     expect(raw).toContain('"onboardingStep":"location"');
-    expect(raw).toContain('"version":3');
+    expect(raw).toContain('"version":4');
   });
 
   it("completeOnboarding sets both onboardingCompleted and onboardingStep", async () => {
@@ -182,7 +182,7 @@ describe("usePrefsStore actions", () => {
 
     usePrefsStore.getState().resetOnboarding();
     expect(usePrefsStore.getState().onboardingCompleted).toBe(false);
-    expect(usePrefsStore.getState().onboardingStep).toBe("mission");
+    expect(usePrefsStore.getState().onboardingStep).toBe("language");
     expect(usePrefsStore.getState().anotherPlace).toEqual(DUHOK);
   });
 });
@@ -282,11 +282,11 @@ describe("prefs migration from the HomeBase model (persist version 0 to 1)", () 
     usePrefsStore.getState().setNearMeTier("m5");
 
     let raw: string | null = null;
-    for (let attempt = 0; attempt < 50 && !raw?.includes('"version":3'); attempt += 1) {
+    for (let attempt = 0; attempt < 50 && !raw?.includes('"version":4'); attempt += 1) {
       raw = await AsyncStorage.getItem("bumelerze.prefs");
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
-    expect(raw).toContain('"version":3');
+    expect(raw).toContain('"version":4');
     expect(raw).not.toContain("homeBase");
     expect(raw).toContain('"anotherPlace":{"placeId":"duhok"');
   });
@@ -347,15 +347,16 @@ describe("prefs migration from persist version 1 to 2 (reference source)", () =>
     expect((await loadHydrated()).getState().referenceOutOfRange).toBe(false);
   });
 
-  it("migratePrefs adds the source (and the later Be-ready flag) without touching other fields, and PREFS_VERSION is 3", () => {
+  it("migratePrefs adds the source (and the later Be-ready flag and first step) without touching other fields, and PREFS_VERSION is 4", () => {
     const { migratePrefs, PREFS_VERSION } = loadStore();
-    expect(PREFS_VERSION).toBe(3);
+    expect(PREFS_VERSION).toBe(4);
     const out = migratePrefs({ referencePlace: ERBIL, nearMeTier: "off" }, 1);
     expect(out).toEqual({
       referencePlace: ERBIL,
       nearMeTier: "off",
       referenceSource: "auto",
       beReadyHidden: false,
+      onboardingStep: "language",
     });
   });
 });
@@ -448,5 +449,33 @@ describe("migratePrefs", () => {
     expect(out.anotherPlace).toBeNull();
     expect(out.anotherPlaceTier).toBe("off");
     expect(out.referencePlace).toBeNull();
+  });
+});
+
+describe("prefs migration from persist version 3 to 4 (the language comes first)", () => {
+  it("an unfinished onboarding saved at the old first step starts at the language", () => {
+    const { migratePrefs } = loadStore();
+    expect(migratePrefs({ onboardingCompleted: false, onboardingStep: "mission" }, 3)).toEqual({
+      onboardingCompleted: false,
+      onboardingStep: "language",
+    });
+  });
+
+  it("leaves a finished onboarding, and an unfinished one further along, as they were", () => {
+    const { migratePrefs } = loadStore();
+    expect(migratePrefs({ onboardingCompleted: true, onboardingStep: "done" }, 3)).toEqual({
+      onboardingCompleted: true,
+      onboardingStep: "done",
+    });
+    for (const step of ["language", "location", "notifications"]) {
+      expect(
+        migratePrefs({ onboardingCompleted: false, onboardingStep: step }, 3).onboardingStep,
+      ).toBe(step);
+    }
+  });
+
+  it("a saved version 3 install is read through the migration", async () => {
+    await seed({ onboardingCompleted: false, onboardingStep: "mission" }, 3);
+    expect((await loadHydrated()).getState().onboardingStep).toBe("language");
   });
 });

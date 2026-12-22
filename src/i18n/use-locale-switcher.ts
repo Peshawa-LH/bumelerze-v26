@@ -28,6 +28,12 @@ export interface UseLocaleSwitcherOptions {
 
 export interface UseLocaleSwitcherResult {
   isRestarting: boolean;
+  /** The language being switched to, from the tap until it is shown (its
+   * file can take seconds to arrive on a slow phone, first-visitor walk
+   * F-4) or, when the reading direction flips, until the app restarts.
+   * Null when nothing is in progress. The pickers show a spinner on that
+   * row and take no other tap meanwhile. */
+  pendingLocale: SupportedLocale | null;
   selectLocale: (locale: SupportedLocale) => Promise<SelectLocaleResult>;
   currentLocale: SupportedLocale;
 }
@@ -44,6 +50,7 @@ export function useLocaleSwitcher(
 ): UseLocaleSwitcherResult {
   const { i18n } = useTranslation();
   const [isRestarting, setIsRestarting] = useState(false);
+  const [pendingLocale, setPendingLocale] = useState<SupportedLocale | null>(null);
   const { onBeforeRestart, resumePath } = options;
 
   const selectLocale = useCallback(
@@ -53,12 +60,24 @@ export function useLocaleSwitcher(
       // started left to right), so the pick itself repairs the direction.
       const directionIsWrong =
         Platform.OS !== "web" && isRTLLocale(locale) !== I18nManager.isRTL;
-      if (isRestarting || (locale === i18n.language && !directionIsWrong)) {
+      if (
+        isRestarting ||
+        pendingLocale !== null ||
+        (locale === i18n.language && !directionIsWrong)
+      ) {
         return { requiresRestart: false, restartFailed: false };
       }
 
-      const { requiresRestart } = await changeLocale(locale);
+      setPendingLocale(locale);
+      let requiresRestart: boolean;
+      try {
+        ({ requiresRestart } = await changeLocale(locale));
+      } catch (error) {
+        setPendingLocale(null);
+        throw error;
+      }
       if (!requiresRestart) {
+        setPendingLocale(null);
         return { requiresRestart: false, restartFailed: false };
       }
 
@@ -74,11 +93,17 @@ export function useLocaleSwitcher(
         // No restart: a later start opens what it is given.
         await discardRestartResume();
         setIsRestarting(false);
+        setPendingLocale(null);
         return { requiresRestart: true, restartFailed: true };
       }
     },
-    [i18n, isRestarting, onBeforeRestart, resumePath],
+    [i18n, isRestarting, pendingLocale, onBeforeRestart, resumePath],
   );
 
-  return { isRestarting, selectLocale, currentLocale: i18n.language as SupportedLocale };
+  return {
+    isRestarting,
+    pendingLocale,
+    selectLocale,
+    currentLocale: i18n.language as SupportedLocale,
+  };
 }

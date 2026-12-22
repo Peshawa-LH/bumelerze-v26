@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
@@ -13,6 +13,9 @@ interface SettingsOptionListProps<T extends string> {
   selected: T;
   onSelect: (value: T) => void;
   disabled?: boolean;
+  /** The option being applied right now (a language still loading): its row
+   * shows a spinner and is announced as busy. */
+  busyValue?: T | null;
   testIDPrefix?: string;
 }
 
@@ -25,6 +28,7 @@ export function SettingsOptionList<T extends string>({
   selected,
   onSelect,
   disabled = false,
+  busyValue = null,
   testIDPrefix,
 }: SettingsOptionListProps<T>) {
   const { colors, typography, spacing } = useTheme();
@@ -32,13 +36,14 @@ export function SettingsOptionList<T extends string>({
     <View style={{ gap: spacing[2] }} accessibilityRole="radiogroup">
       {options.map((option) => {
         const isActive = selected === option.value;
+        const isBusy = busyValue === option.value;
         return (
           <Pressable
             key={option.value}
             testID={testIDPrefix ? `${testIDPrefix}-${option.value}` : undefined}
             accessibilityRole="radio"
             accessibilityLabel={option.label}
-            {...a11yState({ selected: isActive, checked: isActive, disabled })}
+            {...a11yState({ selected: isActive, checked: isActive, disabled, busy: isBusy })}
             disabled={disabled}
             onPress={() => onSelect(option.value)}
             style={[
@@ -66,6 +71,15 @@ export function SettingsOptionList<T extends string>({
             >
               {option.label}
             </Text>
+            {isBusy ? (
+              <ActivityIndicator
+                size="small"
+                color={colors.text.secondary}
+                testID={testIDPrefix ? `${testIDPrefix}-${option.value}-busy` : undefined}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              />
+            ) : null}
           </Pressable>
         );
       })}
@@ -76,7 +90,10 @@ export function SettingsOptionList<T extends string>({
 const styles = StyleSheet.create({
   option: {
     minHeight: 44,
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    columnGap: 12,
     borderWidth: 1,
     borderRadius: 10,
   },

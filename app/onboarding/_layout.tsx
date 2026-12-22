@@ -13,6 +13,7 @@ export default function OnboardingLayout() {
     <StackDirection>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="index" />
+        <Stack.Screen name="welcome" />
         <Stack.Screen name="language" />
         <Stack.Screen name="location" />
         <Stack.Screen name="notifications" />
