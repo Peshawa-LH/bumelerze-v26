@@ -231,7 +231,7 @@ export function MapCoordinatePicker({
 
   return (
     <>
-      <Pressable accessibilityRole="button" onPress={handleOpen} hitSlop={8}>
+      <Pressable accessibilityRole="button" onPress={handleOpen} style={styles.openButton}>
         <Text
           style={{
             color: colors.text.link,
@@ -389,6 +389,13 @@ const mapContainerStyle: Record<string, string> = {
 };
 
 const styles = StyleSheet.create({
+  // 44 px tall: the web ignores hitSlop (first-visitor walk F-3), as in the
+  // phone version (`MapCoordinatePicker.tsx`).
+  openButton: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
   screen: {
     flex: 1,
   },

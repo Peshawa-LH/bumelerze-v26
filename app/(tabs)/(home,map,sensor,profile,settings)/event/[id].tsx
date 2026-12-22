@@ -611,7 +611,14 @@ function EventDetailHeader({
        * already computes, the event-pipeline design §4), since a far-world
        * event has no regional history worth linking to. */}
       {event.isRegional ? (
-        <Pressable accessibilityRole="button" onPress={onNavigateHistorical} hitSlop={12}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={onNavigateHistorical}
+          hitSlop={12}
+          // 44 px tall on the web too, where hitSlop does nothing
+          // (first-visitor walk F-3: the link measured 18-25 px).
+          style={styles.textLink}
+        >
           <Text
             style={{
               color: colors.text.link,
@@ -809,6 +816,11 @@ function DetailRow({ label, value, locale, colors, typography }: DetailRowProps)
 }
 
 const styles = StyleSheet.create({
+  textLink: {
+    minHeight: 44,
+    justifyContent: "center",
+    alignSelf: "flex-start",
+  },
   flex: {
     flex: 1,
   },

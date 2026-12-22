@@ -45,7 +45,7 @@ import {
   MAP_RTL_TEXT_PLUGIN_URL,
   MAP_WORKER_URL,
   MapFilterPanel,
-  MARKER_HIT_PADDING_PX,
+  markerHitSizePx,
   MapStylePicker,
   activeOverlayIds,
   applyMapOverlay,
@@ -1029,8 +1029,9 @@ export default function MapScreenWeb() {
       // brief) — unchanged shape/attributes from before this change, so
       // every existing accessibility assertion against it still holds.
       const hitEl = document.createElement("div");
-      hitEl.style.width = `${marker.diameterPx + MARKER_HIT_PADDING_PX * 2}px`;
-      hitEl.style.height = `${marker.diameterPx + MARKER_HIT_PADDING_PX * 2}px`;
+      const hitPx = markerHitSizePx(marker.diameterPx);
+      hitEl.style.width = `${hitPx}px`;
+      hitEl.style.height = `${hitPx}px`;
       hitEl.style.display = "flex";
       hitEl.style.alignItems = "center";
       hitEl.style.justifyContent = "center";

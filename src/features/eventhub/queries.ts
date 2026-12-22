@@ -108,6 +108,9 @@ export function useHubThread(
     staleTime: HUB_STALE_TIME_MS,
     refetchInterval: options.focused ? HUB_REFETCH_INTERVAL_MS : false,
     refetchIntervalInBackground: false,
+    // Kept in memory only (app security read C-1): a moderator's copy holds
+    // comments still waiting for review, and the viewer's own pending ones.
+    meta: { persist: false },
   });
   return {
     data: query.data ?? null,

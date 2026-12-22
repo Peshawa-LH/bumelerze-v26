@@ -166,3 +166,19 @@ describe("hexToRgba", () => {
     expect(hexToRgba("not-a-color", 0.5)).toBe("not-a-color");
   });
 });
+
+describe("a marker's tappable box (first-visitor walk F-3)", () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps this block self-contained
+  const { markerHitSizePx, MARKER_MIN_HIT_PX, MARKER_HIT_PADDING_PX } = require("../config");
+
+  it("is never under 44 px, however small the earthquake", () => {
+    expect(MARKER_MIN_HIT_PX).toBe(44);
+    for (const diameter of [6, 10, 18, 23, 24]) {
+      expect(markerHitSizePx(diameter)).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it("keeps the dot plus padding for bigger ones", () => {
+    expect(markerHitSizePx(40)).toBe(40 + MARKER_HIT_PADDING_PX * 2);
+  });
+});

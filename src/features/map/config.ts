@@ -114,6 +114,17 @@ export const MARKER_MAGNITUDE_CEILING = 7;
  * `diameter + 2 * MARKER_HIT_PADDING_PX` on each side. */
 export const MARKER_HIT_PADDING_PX = 10;
 
+/** The tappable box of a map marker never goes under 44 px across, the
+ * touch-target floor the rest of the app keeps (first-visitor walk F-3:
+ * small earthquakes' markers measured 38-43 px on the web). */
+export const MARKER_MIN_HIT_PX = 44;
+
+/** Width and height of a marker's tappable box: the dot plus
+ * `MARKER_HIT_PADDING_PX` on every side, at least `MARKER_MIN_HIT_PX`. */
+export function markerHitSizePx(diameterPx: number): number {
+  return Math.max(diameterPx + MARKER_HIT_PADDING_PX * 2, MARKER_MIN_HIT_PX);
+}
+
 /** Padding (px) around the fitted region bbox so edge markers aren't
  * clipped by the viewport/screen edge on initial load. */
 export const MAP_FIT_BOUNDS_PADDING_PX = 32;

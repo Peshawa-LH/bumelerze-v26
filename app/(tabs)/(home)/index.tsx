@@ -319,6 +319,10 @@ const styles = StyleSheet.create({
   },
   headerLink: {
     minHeight: HEADER_LINK_ROW_HEIGHT,
+    // Short words ("جیهان", "گرنگ" in Sorani) measured 32-40 px wide on the
+    // web (first-visitor walk F-3): at least 44, the word in the middle.
+    minWidth: 44,
+    alignItems: "center",
     justifyContent: "center",
   },
   links: {

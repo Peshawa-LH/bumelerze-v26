@@ -231,6 +231,7 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
           disabled={locationRequest === "asking"}
           onPress={() => void handleUseMyLocation()}
           hitSlop={8}
+          style={styles.textLink}
         >
           <Text
             style={{
@@ -249,6 +250,7 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
           accessibilityState={{ expanded: isPickingTown }}
           onPress={() => setIsPickingTown((value) => !value)}
           hitSlop={8}
+          style={styles.textLink}
         >
           <Text
             style={{
@@ -332,6 +334,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     columnGap: 16,
     rowGap: 8,
+  },
+  // 44 px tall on the web too, where hitSlop does nothing (first-visitor
+  // walk F-3: these links measured 18-25 px).
+  textLink: {
+    minHeight: 44,
+    justifyContent: "center",
   },
   townRow: {
     borderWidth: 1,
