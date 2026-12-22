@@ -9,7 +9,7 @@
 import { fetchJsonWithRetry } from "./http.ts";
 import { normalizeUsgsFeature, type UsgsRawFeature } from "./normalize-usgs.ts";
 import { usgsFeatureCollectionSchema, usgsFeatureSchema } from "./usgs-schema.ts";
-import type { ChannelFetchResult } from "./types.ts";
+import type { ChannelFetchResult, FeedRequestOptions } from "./types.ts";
 
 const USGS_URL = "https://earthquake.usgs.gov/fdsnws/event/1/query";
 const TIMEOUT_MS = 10_000;
@@ -21,7 +21,11 @@ export interface RegionBbox {
   maxLon: number;
 }
 
-export function buildUsgsUrl(bbox: RegionBbox, sinceMs: number): string {
+export function buildUsgsUrl(
+  bbox: RegionBbox,
+  sinceMs: number,
+  minMagnitude?: number,
+): string {
   const params = new URLSearchParams({
     format: "geojson",
     starttime: new Date(sinceMs).toISOString(),
@@ -31,16 +35,21 @@ export function buildUsgsUrl(bbox: RegionBbox, sinceMs: number): string {
     maxlongitude: String(bbox.maxLon),
     orderby: "time",
   });
+  if (minMagnitude !== undefined) {
+    params.set("minmagnitude", String(minMagnitude));
+  }
   return `${USGS_URL}?${params.toString()}`;
 }
 
 export async function fetchUsgsChannel(
   bbox: RegionBbox,
   sinceMs: number,
+  options: FeedRequestOptions = {},
 ): Promise<ChannelFetchResult> {
-  const payload = await fetchJsonWithRetry(buildUsgsUrl(bbox, sinceMs), {
-    timeoutMs: TIMEOUT_MS,
-  });
+  const payload = await fetchJsonWithRetry(
+    buildUsgsUrl(bbox, sinceMs, options.minMagnitude),
+    { timeoutMs: options.timeoutMs ?? TIMEOUT_MS, retries: options.retries },
+  );
   if (payload === null) {
     // 204 No Content or a blank body: USGS lists no event in the window
     // (it normally answers with an empty FeatureCollection instead, but the

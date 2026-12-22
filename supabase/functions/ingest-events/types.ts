@@ -132,6 +132,14 @@ export interface CandidateEvent {
   magnitude: number | null;
 }
 
+/** What a request may ask for besides its area and start time. */
+export interface FeedRequestOptions {
+  minMagnitude?: number;
+  timeoutMs?: number;
+  /** Extra attempts after the first; http.ts's own default when absent. */
+  retries?: number;
+}
+
 export interface ChannelFetchResult {
   channel: ChannelId;
   records: RawSourceRecord[];
@@ -144,6 +152,14 @@ export interface ChannelFetchResult {
    * finding D-9). Logged by index.ts so the two cases stay tellable apart;
    * optional so the Jest fakes in __tests__ need not spell it out. */
   emptyBody?: boolean;
+  /** The second, wider request of USGS and EMSC (border.ts): how many of
+   * its earthquakes were kept, or why it failed. Absent when none was sent. */
+  border?: BorderOutcome;
+}
+
+export interface BorderOutcome {
+  kept: number;
+  error: string | null;
 }
 
 export type RecordOutcome = "created" | "updated" | "unchanged" | "error";

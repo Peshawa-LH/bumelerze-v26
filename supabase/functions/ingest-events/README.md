@@ -79,6 +79,15 @@ function). Adding channel 5 means: one adapter file, one `CHANNELS` entry,
 one `cron.schedule(...)` call in a migration — this file's callers
 (`index.ts`) never change.
 
+**Border earthquakes.** USGS and EMSC send a second request beside the home
+one: M4.0 and above in a wider box (`border.ts`). Only what the SHAKEmap
+worker's own rule wants is kept: an epicentre in Iraq, or a footprint that
+reaches the home region. A failure of this request is logged and written to
+`feed_heartbeats.last_summary.border.error`; it never fails the run. GEOFON
+keeps its single request, because its server is often slow and the other two
+list the same strong earthquakes. `isWantedForShakemap` must stay equal to
+`public.shake_worker_wanted`: `npm run test:sql` compares the two.
+
 ## Dedup: ported, not imported
 
 `matching.ts`'s `isSameEarthquake`/`findMatchingEvent` are a PORT of
@@ -178,8 +187,8 @@ backoff loop — "be polite to the agencies").
 
 ## Politeness / retry policy
 
-One HTTP request per channel per invocation (never more than one outbound
-request per tick); `http.ts`'s `fetchTextWithRetry`/`fetchJsonWithRetry` add
+One HTTP request per channel per invocation, two for USGS and EMSC (see
+"Border earthquakes"; the second is tried once); `http.ts`'s `fetchTextWithRetry`/`fetchJsonWithRetry` add
 exactly ONE bounded retry after a short delay, then give up — deliberately
 not an exponential-backoff state machine, since each channel's own cron
 cadence (60s/5min/1 day) already IS the backoff for a channel that's down.

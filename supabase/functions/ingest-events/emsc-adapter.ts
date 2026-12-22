@@ -4,7 +4,7 @@
 import { fetchJsonWithRetry } from "./http.ts";
 import { normalizeEmscFeature, type EmscRawFeature } from "./normalize-emsc.ts";
 import { emscFeatureCollectionSchema, emscFeatureSchema } from "./emsc-schema.ts";
-import type { ChannelFetchResult } from "./types.ts";
+import type { ChannelFetchResult, FeedRequestOptions } from "./types.ts";
 import type { RegionBbox } from "./usgs-adapter.ts";
 
 const EMSC_URL = "https://www.seismicportal.eu/fdsnws/event/1/query";
@@ -13,7 +13,11 @@ const TIMEOUT_MS = 10_000;
 // EMSC documents the short param-name aliases (start/end, minlat/maxlat/
 // minlon/maxlon), NOT the long USGS-style names — verified live, same
 // distinction the client's own emsc.ts header comment makes.
-export function buildEmscUrl(bbox: RegionBbox, sinceMs: number): string {
+export function buildEmscUrl(
+  bbox: RegionBbox,
+  sinceMs: number,
+  minMagnitude?: number,
+): string {
   const params = new URLSearchParams({
     format: "json",
     start: new Date(sinceMs).toISOString(),
@@ -23,16 +27,21 @@ export function buildEmscUrl(bbox: RegionBbox, sinceMs: number): string {
     maxlon: String(bbox.maxLon),
     orderby: "time",
   });
+  if (minMagnitude !== undefined) {
+    params.set("minmag", String(minMagnitude));
+  }
   return `${EMSC_URL}?${params.toString()}`;
 }
 
 export async function fetchEmscChannel(
   bbox: RegionBbox,
   sinceMs: number,
+  options: FeedRequestOptions = {},
 ): Promise<ChannelFetchResult> {
-  const payload = await fetchJsonWithRetry(buildEmscUrl(bbox, sinceMs), {
-    timeoutMs: TIMEOUT_MS,
-  });
+  const payload = await fetchJsonWithRetry(
+    buildEmscUrl(bbox, sinceMs, options.minMagnitude),
+    { timeoutMs: options.timeoutMs ?? TIMEOUT_MS, retries: options.retries },
+  );
   if (payload === null) {
     // 204 No Content or a blank body: EMSC lists no event in the window.
     // Zero events, not a failed channel (http.ts header, finding D-9).

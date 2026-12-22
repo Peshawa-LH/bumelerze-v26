@@ -10,10 +10,15 @@
 // (`__tests__/heartbeat.test.ts`) the way the felt transport pins its
 // inserts against 0003.
 
-import type { ChannelId, ChannelIngestSummary } from "./types.ts";
+import type { BorderOutcome, ChannelId, ChannelIngestSummary } from "./types.ts";
 
 export type FeedHeartbeat =
-  | { ok: true; summary: ChannelIngestSummary; emptyBody: boolean }
+  | {
+      ok: true;
+      summary: ChannelIngestSummary;
+      emptyBody: boolean;
+      border?: BorderOutcome;
+    }
   | { ok: false; error: string };
 
 /** `feed_heartbeats.last_error` is checked to 500 characters. */
@@ -30,6 +35,8 @@ export interface FeedHeartbeatRow {
     unchanged: number;
     errors: number;
     emptyBody: boolean;
+    /** The wider request of USGS and EMSC (border.ts). */
+    border?: BorderOutcome;
   };
   last_error_at?: string;
   last_error?: string;
@@ -59,6 +66,15 @@ export function buildFeedHeartbeatRow(
         unchanged: heartbeat.summary.unchanged,
         errors: heartbeat.summary.errors,
         emptyBody: heartbeat.emptyBody,
+        ...(heartbeat.border
+          ? {
+              border: {
+                kept: heartbeat.border.kept,
+                error:
+                  heartbeat.border.error?.slice(0, HEARTBEAT_ERROR_MAX_LENGTH) ?? null,
+              },
+            }
+          : {}),
       },
       updated_at: nowIso,
     };

@@ -23,11 +23,17 @@
 // with a "keep in sync" comment) — a fourth documented copy, not a new
 // pattern.
 
+import { BORDER_BBOX, BORDER_MIN_MAGNITUDE, fetchWithBorder } from "./border.ts";
 import { fetchEmscChannel } from "./emsc-adapter.ts";
 import { fetchGeofonChannel } from "./geofon-adapter.ts";
 import { fetchIscChannel } from "./isc-adapter.ts";
 import { fetchUsgsChannel } from "./usgs-adapter.ts";
-import type { ChannelCadence, ChannelFetchResult, ChannelId } from "./types.ts";
+import type {
+  ChannelCadence,
+  ChannelFetchResult,
+  ChannelId,
+  FeedRequestOptions,
+} from "./types.ts";
 import type { RegionBbox } from "./usgs-adapter.ts";
 
 export const REGION_BBOX: RegionBbox = {
@@ -101,22 +107,51 @@ export interface ChannelDefinition {
   fetch: (nowMs: number) => Promise<ChannelFetchResult>;
 }
 
+/** The border request never holds the home records up for long: one attempt,
+ * and at most this many milliseconds. */
+const BORDER_TIMEOUT_MS = 5_000;
+
+type LiveFetch = (
+  bbox: RegionBbox,
+  sinceMs: number,
+  options?: FeedRequestOptions,
+) => Promise<ChannelFetchResult>;
+
+/** The run of USGS and EMSC: the home region as always, plus the strong
+ * earthquakes around it (border.ts). GEOFON keeps its single request: its
+ * server is often slow (5 to 14 seconds, measured 2026-12-22), and the other
+ * two list the same strong earthquakes. */
+function fetchHomeAndBorder(
+  fetchChannel: LiveFetch,
+  nowMs: number,
+): Promise<ChannelFetchResult> {
+  const sinceMs = nowMs - LIVE_CHANNEL_LOOKBACK_HOURS * 60 * 60 * 1000;
+  return fetchWithBorder(
+    REGION_BBOX,
+    () => fetchChannel(REGION_BBOX, sinceMs),
+    () =>
+      fetchChannel(BORDER_BBOX, sinceMs, {
+        minMagnitude: BORDER_MIN_MAGNITUDE,
+        timeoutMs: BORDER_TIMEOUT_MS,
+        retries: 0,
+      }),
+  );
+}
+
 export const CHANNELS: Record<ChannelId, ChannelDefinition> = {
   emsc: {
     id: "emsc",
     provider: "emsc",
     cadence: { kind: "live", intervalSeconds: 60 },
     label: "EMSC (seismicportal.eu)",
-    fetch: (nowMs) =>
-      fetchEmscChannel(REGION_BBOX, nowMs - LIVE_CHANNEL_LOOKBACK_HOURS * 60 * 60 * 1000),
+    fetch: (nowMs) => fetchHomeAndBorder(fetchEmscChannel, nowMs),
   },
   usgs: {
     id: "usgs",
     provider: "usgs",
     cadence: { kind: "live", intervalSeconds: 60 },
     label: "USGS / NEIC",
-    fetch: (nowMs) =>
-      fetchUsgsChannel(REGION_BBOX, nowMs - LIVE_CHANNEL_LOOKBACK_HOURS * 60 * 60 * 1000),
+    fetch: (nowMs) => fetchHomeAndBorder(fetchUsgsChannel, nowMs),
   },
   geofon: {
     id: "geofon",

@@ -106,4 +106,18 @@ describe("buildFeedHeartbeatRow", () => {
     const row = buildFeedHeartbeatRow("usgs", { ok: false, error: "x".repeat(900) }, NOW);
     expect(row.last_error).toHaveLength(HEARTBEAT_ERROR_MAX_LENGTH);
   });
+
+  it("keeps the wider request's outcome, and leaves it out when none was sent", () => {
+    const base = { ok: true as const, summary: SUMMARY, emptyBody: false };
+    const failed = buildFeedHeartbeatRow(
+      "emsc",
+      { ...base, border: { kept: 0, error: "x".repeat(900) } },
+      NOW,
+    );
+    expect(failed.last_ok_at).toBe(NOW);
+    expect(failed.last_summary?.border?.error).toHaveLength(HEARTBEAT_ERROR_MAX_LENGTH);
+    const fine = buildFeedHeartbeatRow("emsc", { ...base, border: { kept: 2, error: null } }, NOW);
+    expect(fine.last_summary?.border).toEqual({ kept: 2, error: null });
+    expect(buildFeedHeartbeatRow("isc", base, NOW).last_summary).not.toHaveProperty("border");
+  });
 });

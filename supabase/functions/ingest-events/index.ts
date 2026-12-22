@@ -162,7 +162,14 @@ Deno.serve(async (req: Request) => {
       skippedParsing: fetchResult.skippedCount,
       // "no events" said with an empty body (204) vs. with an empty list.
       emptyBody: fetchResult.emptyBody === true,
+      border: fetchResult.border,
     });
+    if (fetchResult.border?.error) {
+      log("error", requestId, "border request failed", {
+        channel: fetchResult.channel,
+        error: fetchResult.border.error,
+      });
+    }
 
     const client = createServiceRoleClient();
     const db: Db = {
@@ -190,6 +197,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       summary,
       emptyBody: fetchResult.emptyBody === true,
+      border: fetchResult.border,
     });
 
     return new Response(JSON.stringify({ data: { requestId, summary } }), {
