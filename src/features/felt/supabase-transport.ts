@@ -178,19 +178,10 @@ export interface FeltReportDetailInsert {
  *                             came from; null for the generic "no damage"
  *                             shortcut)
  *  - `road_damage_level`     <- `answers.roadDamageLevel`          (Q11)
- *  - `raw_answers`           <- the full `answers` object (jsonb) — the
- *                             column's own comment says this is the
- *                             "authoritative source for IMS-25 re-scoring"
- *                             (migration 0003). This is also where the
- *                             free-text `comment` field lives: the
- *                             migration has no discrete `comment` column on
- *                             `felt_report_details` (only the separate,
- *                             moderated `felt_comments` stream table, which
- *                             this transport does not write to), so `comment`
- *                             would otherwise be silently dropped — flagging
- *                             this as a deliberate choice, not an oversight,
- *                             consistent with the migration's own stated
- *                             purpose for `raw_answers`.
+ *  - `raw_answers`           <- the `answers` object without `comment`
+ *                             (jsonb) — the column's own comment says this
+ *                             is the "authoritative source for IMS-25
+ *                             re-scoring" (migration 0003).
  *
  * NOT mapped here: `report.answers.comment` (see `buildFeltCommentInsert`
  * below — it goes to the separate `felt_comments` stream table, not a
@@ -203,13 +194,13 @@ export interface FeltReportDetailInsert {
  * separate, retry-tracked pass, so a slow or failed photo never blocks the
  * report itself.
  *
- * `raw_answers` DOES still include the verbatim `comment` string (jsonb, per
- * the column's own "authoritative source" comment in migration 0003) — that
- * is intentional duplication for the re-scoring audit trail, not a
- * substitute for the `felt_comments` row `buildFeltCommentInsert` produces.
+ * `raw_answers` leaves the comment out (migration 0094, S-10): the text lives
+ * in `felt_comments` only, which is deleted with the account, while the
+ * answers stay. The server drops the key as well, for older app copies.
  */
 export function buildFeltReportDetailInsert(report: Tier2Report): FeltReportDetailInsert {
   const { answers } = report;
+  const { comment: _comment, ...rawAnswers } = answers;
   return {
     detail_id: report.detailId,
     felt_report_id: report.feltReportId,
@@ -225,7 +216,7 @@ export function buildFeltReportDetailInsert(report: Tier2Report): FeltReportDeta
     building_damage_level: answers.buildingDamageLevel,
     damage_typology: answers.damageTypology,
     road_damage_level: answers.roadDamageLevel,
-    raw_answers: { ...answers },
+    raw_answers: rawAnswers,
   };
 }
 

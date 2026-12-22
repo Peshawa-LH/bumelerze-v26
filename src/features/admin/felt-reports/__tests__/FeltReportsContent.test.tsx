@@ -213,7 +213,7 @@ describe("Admin > Felt reports (B2.6 stage 3)", () => {
       "Far from the earthquake",
     );
     expect(screen.getByTestId("felt-report-warning-repeat-r1")).toHaveTextContent(
-      "Several from one phone",
+      "Several from one phone or person",
     );
     expect(screen.getByTestId("felt-report-comment-toggle-r1")).toHaveTextContent(
       "Comment",

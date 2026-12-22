@@ -279,8 +279,15 @@ describe("buildFeltReportDetailInsert (pure mapping)", () => {
       building_damage_level: 1,
       damage_typology: "lowrise",
       road_damage_level: 0,
-      raw_answers: SAMPLE_TIER2_ANSWERS,
+      raw_answers: expect.objectContaining({ situation: "inside" }),
     });
+  });
+
+  it("keeps the comment out of the stored answers, and every other answer in (migration 0094, S-10)", () => {
+    const { buildFeltReportDetailInsert } = loadTransport();
+    const { comment, ...others } = SAMPLE_TIER2_ANSWERS;
+    expect(comment).toBeTruthy();
+    expect(buildFeltReportDetailInsert(SAMPLE_TIER2).raw_answers).toEqual(others);
   });
 
   it("every payload key is a real felt_report_details column (schema/app sync check, migration 0003 + 0009)", () => {

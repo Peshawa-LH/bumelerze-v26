@@ -3345,7 +3345,7 @@
       },
       "warnings": {
         "far": "Far from the earthquake",
-        "repeat": "Several from one phone"
+        "repeat": "Several from one phone or person"
       },
       "notCounted": "Not counted{{sep}}{{reason}}",
       "exclude": "Don’t count",
