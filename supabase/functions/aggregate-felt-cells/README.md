@@ -31,6 +31,11 @@ aggregates the felt-map (`src/features/feltmap/`, reading
   `aggregateCell` still dedupes inside a cell, but only there; without this
   step one person with several device ids counted once in every cell they
   reported into.
+- **Only placed reports make cells** (migration 0093): a report sent without
+  any location (`location_quality = 'default'`, the fallback town only) is
+  left out of every cell and of the shaking estimate; it still counts in the
+  hub. When its own session names the town (`set_felt_report_place`) it
+  becomes `manual`, and the event is queued in `felt_cells_refresh`.
 - **Minimal-ops, HTTP-invoked.** No queue, no dedicated scheduler process —
   just a POST endpoint. The `pg_cron` job `aggregate_felt_cells` (migration
   0017) calls it every 5 minutes in sweep mode (empty body); the debounce and
