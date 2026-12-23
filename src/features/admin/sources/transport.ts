@@ -4,7 +4,7 @@ import { call } from "../transport";
 
 /**
  * What the admin home's "Source status" card shows
- * (`admin_source_status()`, migrations 0070 and 0072, `stats.read` only):
+ * (`admin_source_status()`, migrations 0070, 0072 and 0096, `stats.read` only):
  * every feed the server ingests, how long ago it last delivered, whether it
  * is late, the operations alert open for it, and the SHAKEmap worker's start
  * (absent before 0072). Times are epoch milliseconds.
@@ -38,6 +38,11 @@ export interface WorkerLine {
   lastStatus: number | null;
   lastError: string | null;
   failures: number;
+  /** End of the GitHub token as GitHub last reported it; null when unknown
+   * (before migration 0096, or no start answered yet). */
+  tokenExpiresAt: number | null;
+  /** Earthquakes still without a map 2 hours after registration (0096). */
+  mapsOverdue: number;
 }
 
 export interface SourceStatus {
@@ -83,6 +88,8 @@ const workerSchema = z.object({
   last_status: z.coerce.number().int().nullable().optional().catch(null),
   last_error: text,
   failures: z.coerce.number().int().nonnegative().catch(0),
+  token_expires_at: text,
+  maps_overdue: z.coerce.number().int().nonnegative().catch(0),
 });
 
 export function parseSourceStatus(data: unknown): SourceStatus {
@@ -130,6 +137,8 @@ export function parseSourceStatus(data: unknown): SourceStatus {
           lastStatus: worker.data.last_status ?? null,
           lastError: worker.data.last_error ?? null,
           failures: worker.data.failures,
+          tokenExpiresAt: time(worker.data.token_expires_at),
+          mapsOverdue: worker.data.maps_overdue,
         }
       : null,
   };

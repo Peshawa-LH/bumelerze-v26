@@ -209,7 +209,8 @@ export function buildMessage(item: AlertItem): PushMessage {
       quiet: false,
       renotify: true,
       urgency: "normal",
-      ttlSeconds: 6 * 3600,
+      // Until the next repeat of a warning that stays open (0096).
+      ttlSeconds: 12 * 3600,
       timeSensitive: false,
     };
   }

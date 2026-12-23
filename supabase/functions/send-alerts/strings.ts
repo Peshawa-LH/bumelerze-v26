@@ -29,7 +29,7 @@ export const STRINGS = {
     "testTitle": "Test alert",
     "testBody": "This is a test from Bumelerze. No earthquake happened.",
     "opsTitle": "A data source needs attention",
-    "opsBody": "An earthquake feed or the SHAKEmap worker has stopped working. Open Admin to see which one."
+    "opsBody": "An earthquake feed or the SHAKEmap worker needs attention. Open Admin to see which one."
   },
   "ckb": {
     "magnitude": "{{value}} پلە",
@@ -58,7 +58,7 @@ export const STRINGS = {
     "testTitle": "ئاگادارکردنەوەی تاقیکردنەوە",
     "testBody": "ئەمە تاقیکردنەوەیەکە لە بوومەلەرزەوە. هیچ بوومەلەرزەیەک ڕووی نەداوە.",
     "opsTitle": "سەرچاوەیەکی زانیاری پێویستی بە سەرنجە",
-    "opsBody": "سەرچاوەیەکی زانیاری بوومەلەرزە یان کارپێکەری نەخشەی لەرزین لە کار وەستاوە. بەشی بەڕێوەبەر بکەرەوە بۆ ئەوەی بزانیت کامەیە."
+    "opsBody": "سەرچاوەیەکی زانیاری بوومەلەرزە یان کارپێکەری نەخشەی لەرزین پێویستی بە سەرنجە. بەشی بەڕێوەبەر بکەرەوە بۆ ئەوەی بزانیت کامەیە."
   },
   "kmr": {
     "magnitude": "{{value}} pîle",
@@ -87,7 +87,7 @@ export const STRINGS = {
     "testTitle": "Hişyariya ceribandinê",
     "testBody": "Ev ceribandinek ji Bumelerze ye. Tu erdhej çênebû.",
     "opsTitle": "Çavkaniyeke daneyan baldariyê dixwaze",
-    "opsBody": "Çavkaniyeke daneyên erdhejê an jî xebatkarê SHAKEmap ji kar sekiniye. Rêvebir veke da ku bibînî kîjan e."
+    "opsBody": "Çavkaniyeke daneyên erdhejê an jî xebatkarê SHAKEmap baldariyê dixwaze. Rêvebir veke da ku bibînî kîjan e."
   },
   "ar": {
     "magnitude": "{{value}} درجة",
@@ -116,7 +116,7 @@ export const STRINGS = {
     "testTitle": "تنبيه تجريبي",
     "testBody": "هذا اختبار من ⁦Bumelerze⁩. لم يقع أي زلزال.",
     "opsTitle": "مصدر بيانات يحتاج إلى انتباه",
-    "opsBody": "توقّف مصدر لبيانات الزلازل أو مشغّل خريطة الاهتزاز (SHAKEmap) عن العمل. افتح الإدارة لمعرفة أيّهما."
+    "opsBody": "يحتاج مصدر لبيانات الزلازل أو مشغّل خريطة الاهتزاز (SHAKEmap) إلى انتباه. افتح الإدارة لمعرفة أيّهما."
   }
 } as const;
 

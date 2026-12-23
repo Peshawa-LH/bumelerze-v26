@@ -3234,7 +3234,11 @@
         "queued": "Destpêkirineke nû li bendê ye",
         "failing": "Destpêkirinên têkçûyî li pey hev: {{number}}",
         "lastAnswer": "Bersiva dawî: {{answer}}",
-        "noAnswer": "bersiv tune"
+        "noAnswer": "bersiv tune",
+        "tokenRefused": "Token nehat qebûlkirin. Yekê nû çêke û di Vault de biguherîne.",
+        "tokenValid": "Tokena GitHub heta {{date}} derbasdar e",
+        "tokenEnds": "Tokena GitHub di {{date}} de diqede. Yekê nû çêke û di Vault de biguherîne.",
+        "mapsOverdue": "Zêdetirî 2 saetan li benda nexşeyê ne: {{number}}"
       }
     },
     "home": {
@@ -3875,7 +3879,7 @@
       "testTitle": "Hişyariya ceribandinê",
       "testBody": "Ev ceribandinek ji Bumelerze ye. Tu erdhej çênebû.",
       "opsTitle": "Çavkaniyeke daneyan baldariyê dixwaze",
-      "opsBody": "Çavkaniyeke daneyên erdhejê an jî xebatkarê SHAKEmap ji kar sekiniye. Rêvebir veke da ku bibînî kîjan e."
+      "opsBody": "Çavkaniyeke daneyên erdhejê an jî xebatkarê SHAKEmap baldariyê dixwaze. Rêvebir veke da ku bibînî kîjan e."
     },
     "language": "Hişyarî bi zimanê sepanê tên: {{language}}. Ji bo guhertinê, here Sazkarî, Ziman.",
     "devices": {

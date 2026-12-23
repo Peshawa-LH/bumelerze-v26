@@ -296,6 +296,96 @@ describe("Source status card (migrations 0070, 0072)", () => {
   });
 });
 
+describe("the worker's warnings (migration 0096)", () => {
+  const DAY = 24 * 60 * MINUTE;
+  /** 20 Dec 2027 23:00 UTC is already the 21st in Germany: the UTC day shows. */
+  const END = Date.parse("2027-12-20T23:00:00Z");
+  function worker(over: Record<string, unknown>, checkedAt = NOW) {
+    return {
+      ...answer({
+        shake_worker: {
+          token_set: true,
+          pending: false,
+          last_dispatched_at: new Date(checkedAt - 14 * MINUTE).toISOString(),
+          last_outcome: "ok",
+          last_status: 204,
+          last_error: null,
+          failures: 0,
+          token_expires_at: new Date(END).toISOString(),
+          maps_overdue: 0,
+          ...over,
+        },
+        sources: [],
+      }),
+      checked_at: new Date(checkedAt).toISOString(),
+    };
+  }
+  const show = (data: unknown) =>
+    renderWithProviders(<SourceStatusCard transport={transport(data)} />);
+
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+  afterEach(cleanup);
+
+  it("normally: until when the token is valid, and nothing needs attention", async () => {
+    await show(worker({}, END - 31 * DAY));
+    expect(await screen.findByText("GitHub token valid until Dec 20, 2027")).toBeTruthy();
+    expect(screen.getByText("All sources are working")).toBeTruthy();
+  });
+
+  it("in the last 30 days: what to do, counted once with its open alert", async () => {
+    const data = worker({}, END - 30 * DAY);
+    data.open_alerts = [
+      { kind: "github_token", provider: "github", message: "x", opened_at: iso(MINUTE) },
+    ];
+    await show(data);
+    expect(
+      await screen.findByText(
+        "GitHub token ends on Dec 20, 2027. Make a new one and replace it in Vault.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText("Need attention: 1")).toBeTruthy();
+  });
+
+  it("refused: says so, without the date of the old token", async () => {
+    await show(worker({ failures: 2, last_outcome: "failed", last_status: 401 }));
+    expect(
+      await screen.findByText(
+        "The token was refused. Make a new one and replace it in Vault.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/valid until|ends on/)).toBeNull();
+  });
+
+  it("another failure does not blame the token", async () => {
+    await show(worker({ failures: 2, last_outcome: "failed", last_status: 502 }));
+    await screen.findByText("Failed starts in a row: 2");
+    expect(screen.queryByText(/refused/)).toBeNull();
+  });
+
+  it("maps missing: how many, even while the starts work", async () => {
+    const data = worker({ maps_overdue: 3 });
+    data.open_alerts = [
+      { kind: "maps_missing", provider: "shake_worker", message: "x", opened_at: iso(1) },
+    ];
+    await show(data);
+    expect(
+      await screen.findByText("Waiting more than 2 hours for a map: 3"),
+    ).toBeTruthy();
+    expect(screen.getByText("Need attention: 1")).toBeTruthy();
+  });
+
+  it.each(["ckb", "kmr", "ar"])("%s: every new line is translated", async (locale) => {
+    await i18n.changeLanguage(locale);
+    await show(worker({ maps_overdue: 3 }, END - 5 * DAY));
+    const row = await screen.findByTestId("admin-source-worker");
+    const label = String(row.props.accessibilityLabel);
+    expect(label).not.toMatch(/admin\.sources|Waiting|ends on|\{\{/);
+    expect(label).toContain(locale === "kmr" ? "2027" : "٢٠٢٧");
+  });
+});
+
 describe("parseSourceStatus", () => {
   it("skips broken rows and reads times as epoch milliseconds", () => {
     const parsed = parseSourceStatus({

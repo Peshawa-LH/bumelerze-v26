@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import {
+  formatDateOnly,
   formatRelativeTimeValue,
   getRelativeTime,
   isolateNumeric,
@@ -26,7 +27,17 @@ const PDI = "⁩";
 const ERROR_MAX_LENGTH = 120;
 
 /** Kinds that have their own row; any other open alert only counts. */
-const ROW_ALERT_KINDS = new Set(["feed_stale", "shake_dispatch"]);
+const ROW_ALERT_KINDS = new Set([
+  "feed_stale",
+  "shake_dispatch",
+  "github_token",
+  "maps_missing",
+]);
+
+/** GitHub's answer to a start when the token has ended or was withdrawn. */
+const TOKEN_REFUSED = 401;
+/** The server's first reminder (ops_check_warnings(), 0096): 30 days. */
+const TOKEN_REMINDER_MS = 30 * 24 * 60 * 60 * 1000;
 
 type Tone = "ok" | "attention" | "quiet";
 
@@ -85,35 +96,35 @@ function sourceRow(
   };
 }
 
-function workerRow(
+/** What the worker's last start says, before the token's date and the maps. */
+function workerStart(
   t: TFunction,
   locale: string,
   worker: WorkerLine,
   now: number,
-): StatusRow {
-  const base = { key: "worker", name: t("admin.sources.worker.name") };
+): { tone: Tone; lines: string[] } {
   if (!worker.tokenSet) {
-    return { ...base, tone: "quiet", lines: [t("admin.sources.worker.noToken")] };
+    return { tone: "quiet", lines: [t("admin.sources.worker.noToken")] };
   }
   if (worker.failures > 0) {
-    return {
-      ...base,
-      tone: "attention",
-      lines: [
-        t("admin.sources.worker.failing", {
-          number: formatCount(worker.failures, locale),
-        }),
-        t("admin.sources.worker.lastAnswer", {
-          answer:
-            worker.lastStatus === null
-              ? t("admin.sources.worker.noAnswer")
-              : isolateNumeric(`GitHub ${worker.lastStatus}`),
-        }),
-      ],
-    };
+    const lines = [
+      t("admin.sources.worker.failing", {
+        number: formatCount(worker.failures, locale),
+      }),
+      t("admin.sources.worker.lastAnswer", {
+        answer:
+          worker.lastStatus === null
+            ? t("admin.sources.worker.noAnswer")
+            : isolateNumeric(`GitHub ${worker.lastStatus}`),
+      }),
+    ];
+    if (worker.lastStatus === TOKEN_REFUSED) {
+      lines.push(t("admin.sources.worker.tokenRefused"));
+    }
+    return { tone: "attention", lines };
   }
   if (worker.lastDispatchedAt === null) {
-    return { ...base, tone: "ok", lines: [t("admin.sources.worker.ready")] };
+    return { tone: "ok", lines: [t("admin.sources.worker.ready")] };
   }
   const ago = agoText(t, locale, worker.lastDispatchedAt, now);
   const lines = [
@@ -127,7 +138,39 @@ function workerRow(
   if (worker.pending) {
     lines.push(t("admin.sources.worker.queued"));
   }
-  return { ...base, tone: "ok", lines };
+  return { tone: "ok", lines };
+}
+
+function workerRow(
+  t: TFunction,
+  locale: string,
+  worker: WorkerLine,
+  now: number,
+): StatusRow {
+  let { tone, lines } = workerStart(t, locale, worker, now);
+  if (worker.mapsOverdue > 0) {
+    tone = "attention";
+    lines = [
+      ...lines,
+      t("admin.sources.worker.mapsOverdue", {
+        number: formatCount(worker.mapsOverdue, locale),
+      }),
+    ];
+  }
+  const refused = worker.failures > 0 && worker.lastStatus === TOKEN_REFUSED;
+  if (worker.tokenSet && worker.tokenExpiresAt !== null && !refused) {
+    const ending = worker.tokenExpiresAt - now <= TOKEN_REMINDER_MS;
+    // The UTC day: never later than the owner's own calendar day.
+    const date = formatDateOnly(worker.tokenExpiresAt, locale, t, "UTC");
+    tone = ending ? "attention" : tone;
+    lines = [
+      ...lines,
+      t(ending ? "admin.sources.worker.tokenEnds" : "admin.sources.worker.tokenValid", {
+        date,
+      }),
+    ];
+  }
+  return { key: "worker", name: t("admin.sources.worker.name"), tone, lines };
 }
 
 /** The rows and the count of what needs attention, from one status answer. */
@@ -152,8 +195,8 @@ export function sourceStatusRows(
 
 /**
  * Admin home, for the statistics ranks (`stats.read`): every feed the server
- * reads, how long ago it last delivered, and the SHAKEmap worker's last start
- * (migrations 0070 and 0072). Read-only like the rest of the launcher; the
+ * reads, how long ago it last delivered, and the SHAKEmap worker: its last
+ * start, overdue maps and the token's end date (migrations 0070, 0072, 0096). Read-only like the rest of the launcher; the
  * watchdog's push opens this page. The dot only repeats what the words say.
  */
 export function SourceStatusCard({

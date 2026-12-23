@@ -3234,7 +3234,11 @@
         "queued": "A new start is waiting",
         "failing": "Failed starts in a row: {{number}}",
         "lastAnswer": "Last answer: {{answer}}",
-        "noAnswer": "no answer"
+        "noAnswer": "no answer",
+        "tokenRefused": "The token was refused. Make a new one and replace it in Vault.",
+        "tokenValid": "GitHub token valid until {{date}}",
+        "tokenEnds": "GitHub token ends on {{date}}. Make a new one and replace it in Vault.",
+        "mapsOverdue": "Waiting more than 2 hours for a map: {{number}}"
       }
     },
     "home": {
@@ -3875,7 +3879,7 @@
       "testTitle": "Test alert",
       "testBody": "This is a test from Bumelerze. No earthquake happened.",
       "opsTitle": "A data source needs attention",
-      "opsBody": "An earthquake feed or the SHAKEmap worker has stopped working. Open Admin to see which one."
+      "opsBody": "An earthquake feed or the SHAKEmap worker needs attention. Open Admin to see which one."
     },
     "language": "Alerts come in the app's language: {{language}}. To change it, go to Settings, Language.",
     "devices": {

@@ -155,8 +155,9 @@ describe("buildMessage", () => {
     const m = buildMessage(item({ kind: "ops", event: null, context: null }));
     expect(m.title).toBe("A data source needs attention");
     expect(m.body).toBe(
-      "An earthquake feed or the SHAKEmap worker has stopped working. Open Admin to see which one.",
+      "An earthquake feed or the SHAKEmap worker needs attention. Open Admin to see which one.",
     );
+    expect(m.ttlSeconds).toBe(12 * 3600);
     expect(m.path).toBe("admin");
     expect(m.tag).toBe("bml-ops");
     expect(m.topic).toBe("bml-ops");
