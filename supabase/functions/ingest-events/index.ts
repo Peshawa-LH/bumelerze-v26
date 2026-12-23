@@ -43,6 +43,7 @@ import {
 import { CHANNELS, isChannelId } from "./channels.ts";
 import {
   applyDerivedFields,
+  createReserveStore,
   createServiceRoleClient,
   createSourceRecordViaEventRegistry,
   fetchSourceRecordsForEvent,
@@ -52,6 +53,7 @@ import {
 } from "./db.ts";
 import type { FeedHeartbeat } from "./heartbeat.ts";
 import { ingestChannel, type Db } from "./ingest-channel.ts";
+import { writeReserveList } from "./reserve-list.ts";
 import type { ChannelId } from "./types.ts";
 
 const RequestSchema = z
@@ -101,6 +103,20 @@ async function heartbeat(
   } catch (error) {
     log("error", requestId, "heartbeat failed", {
       channel: provider,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+/** Best effort, never throws: the reserve copy for phones an agency does not
+ * answer (reserve-list.ts, migration 0097). */
+async function reserveList(requestId: string): Promise<void> {
+  try {
+    if (await writeReserveList(createReserveStore(createServiceRoleClient()))) {
+      log("info", requestId, "reserve list written");
+    }
+  } catch (error) {
+    log("error", requestId, "reserve list failed", {
       error: error instanceof Error ? error.message : String(error),
     });
   }
@@ -199,6 +215,7 @@ Deno.serve(async (req: Request) => {
       emptyBody: fetchResult.emptyBody === true,
       border: fetchResult.border,
     });
+    await reserveList(requestId);
 
     return new Response(JSON.stringify({ data: { requestId, summary } }), {
       status: 200,

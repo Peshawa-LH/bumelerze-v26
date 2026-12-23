@@ -1,15 +1,15 @@
 {
   "feed-networks": {
-    "file:src/features/events/config.ts": "53941556bcb476ec",
+    "file:src/features/events/config.ts": "a573d58128bb737c",
     "file:src/features/events/merge.ts": "359d5bc6e332b094"
   },
   "live-card-region-rule": {
-    "file:src/features/events/config.ts": "53941556bcb476ec",
+    "file:src/features/events/config.ts": "a573d58128bb737c",
     "file:src/features/events/home-feed-policy.ts": "baa4ed157827a15c"
   },
   "live-card-significant-rule": {
     "file:src/features/events/normalize.ts": "544af332172a92ba",
-    "file:app/(tabs)/(home,map,sensor,profile,settings)/significant.tsx": "be751fcea4a88138",
+    "file:app/(tabs)/(home,map,sensor,profile,settings)/significant.tsx": "216bd79d54664d2a",
     "file:src/features/events/usgs.ts": "b6fe64ef58dfd5d6"
   },
   "live-card-wording": {

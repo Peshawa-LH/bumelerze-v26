@@ -75,6 +75,7 @@ export default function HomeScreen() {
     isHardError,
     isRefreshing,
     dataUpdatedAt,
+    reserveSince,
     refetch,
   } = useRegionEvents();
 
@@ -169,6 +170,7 @@ export default function HomeScreen() {
         isHardError={isHardError}
         isRefreshing={isRefreshing}
         dataUpdatedAt={dataUpdatedAt}
+        reserveSince={reserveSince}
         emptyMessage={t("home.emptyState")}
         onRefetch={() => void refetch()}
         applyTopInset

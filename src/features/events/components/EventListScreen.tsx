@@ -27,6 +27,8 @@ interface EventListScreenProps {
   isHardError: boolean;
   isRefreshing: boolean;
   dataUpdatedAt: number;
+  /** `useRegionEvents().reserveSince`: an old reserve copy is on screen. */
+  reserveSince?: number | null;
   emptyMessage: string;
   onRefetch: () => void;
   /** Home renders its title row and the World/Significant/Historical links
@@ -79,6 +81,7 @@ export function EventListScreen({
   isHardError,
   isRefreshing,
   dataUpdatedAt,
+  reserveSince = null,
   emptyMessage,
   onRefetch,
   headerContent,
@@ -244,7 +247,11 @@ export function EventListScreen({
   return (
     <View style={containerStyle}>
       {headerContent}
-      {isOfflineIsh ? <OfflineBanner dataUpdatedAt={dataUpdatedAt} /> : null}
+      {isOfflineIsh ? (
+        <OfflineBanner dataUpdatedAt={reserveSince ?? dataUpdatedAt} />
+      ) : reserveSince !== null ? (
+        <OfflineBanner dataUpdatedAt={reserveSince} reason="agencies" />
+      ) : null}
       <FlatList
         {...tabBarScroll}
         testID="event-list"

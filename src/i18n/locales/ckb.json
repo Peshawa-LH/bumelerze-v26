@@ -122,6 +122,7 @@
     "dateOnlyTemplate": "{{day}}ی {{month}}ی {{year}}",
     "offlineBanner": "تۆ ئۆفلاینیت. ڕووداوەکان لە {{time}}ەوە پیشان دەدرێن",
     "offlineAnnouncement": "تۆ ئۆفلاینیت. دوایین ڕووداوە پاشەکەوتکراوەکان پیشان دەدرێن.",
+    "reserveBanner": "دەزگاکانی بوومەلەرزە وەڵام نادەنەوە. ڕووداوەکان لە {{time}}ەوە پیشان دەدرێن",
     "newEventsAnnouncement": "بوومەلەرزەی نوێ لە لیستەکەدا: {{number}}",
     "newEventsAnnouncement_one": "بوومەلەرزەیەکی نوێ لە لیستەکەدایە",
     "newEventsAnnouncement_other": "{{number}} بوومەلەرزەی نوێ لە لیستەکەدان",
@@ -3224,6 +3225,7 @@
       "lastData": "دوایین زانیاری: {{ago}}",
       "late": "دواکەوتووە. دوایین زانیاری: {{ago}}",
       "alertOpened": "ئاگاداری کرایەوە: {{ago}}",
+      "reserveList": "کۆپیی یەدەگی لیستەکە",
       "lastError": "دوایین هەڵە: {{error}}",
       "worker": {
         "name": "کارپێکەری نەخشەی لەرزین",

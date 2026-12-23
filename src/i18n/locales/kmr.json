@@ -122,6 +122,7 @@
     "dateOnlyTemplate": "{{day}} {{month}} {{year}}",
     "offlineBanner": "Tu offline î. Bûyerên ji {{time}} têne nîşandan",
     "offlineAnnouncement": "Tu offline î. Bûyerên herî dawî yên tomarkirî têne nîşandan.",
+    "reserveBanner": "Saziyên erdhejê bersivê nadin. Bûyerên ji {{time}} têne nîşandan",
     "newEventsAnnouncement": "Bûmelerzeyên nû di lîsteyê de: {{number}}",
     "newEventsAnnouncement_one": "Bûmelerzeyeke nû di lîsteyê de ye",
     "newEventsAnnouncement_other": "{{number}} bûmelerzeyên nû di lîsteyê de ne",
@@ -3224,6 +3225,7 @@
       "lastData": "Daneya dawî: {{ago}}",
       "late": "Dereng. Daneya dawî: {{ago}}",
       "alertOpened": "Hişyarî vebû: {{ago}}",
+      "reserveList": "Kopiya yedek a lîsteyê",
       "lastError": "Xeletiya dawî: {{error}}",
       "worker": {
         "name": "Xebatkarê SHAKEmap",

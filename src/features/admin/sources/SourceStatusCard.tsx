@@ -32,6 +32,7 @@ const ROW_ALERT_KINDS = new Set([
   "shake_dispatch",
   "github_token",
   "maps_missing",
+  "reserve_list",
 ]);
 
 /** GitHub's answer to a start when the token has ended or was withdrawn. */
@@ -183,6 +184,19 @@ export function sourceStatusRows(
   const rows = status.sources.map((source) => sourceRow(t, locale, source, now));
   if (status.worker) {
     rows.push(workerRow(t, locale, status.worker, now));
+  }
+  const reserve = status.openAlerts.find((alert) => alert.kind === "reserve_list");
+  if (reserve) {
+    rows.push({
+      key: "reserve",
+      name: t("admin.sources.reserveList"),
+      tone: "attention",
+      lines: [
+        t("admin.sources.alertOpened", {
+          ago: agoText(t, locale, reserve.openedAt, now),
+        }),
+      ],
+    });
   }
   const other = status.openAlerts.filter(
     (alert) => !ROW_ALERT_KINDS.has(alert.kind),

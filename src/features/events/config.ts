@@ -231,6 +231,12 @@ export const GEOFON_REGION_TIMEOUT_MS = 8_000;
  * 2026-10-21). Background polls never use it. */
 export const REGION_FIRST_LOAD_GRACE_MS = 2_000;
 
+/** The reserve copy of the region list (`reserve.ts`): how long to wait for
+ * it, how often one phone may read it, and from which age the list says so. */
+export const RESERVE_TIMEOUT_MS = 4_000;
+export const RESERVE_REUSE_MS = 5 * 60_000;
+export const RESERVE_OLD_MS = 30 * 60_000;
+
 /**
  * Cross-provider dedup thresholds, the event-pipeline design §2 step 3
  * (spatial-temporal match, all tunable): two provider records are the same

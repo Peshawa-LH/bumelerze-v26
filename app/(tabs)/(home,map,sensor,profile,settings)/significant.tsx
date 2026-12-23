@@ -84,6 +84,7 @@ export default function SignificantScreen() {
         isHardError={isHardError}
         isRefreshing={isRefreshing}
         dataUpdatedAt={dataUpdatedAt}
+        reserveSince={region.reserveSince}
         emptyMessage={t("significant.emptyState")}
         onRefetch={handleRefetch}
       />

@@ -29,11 +29,13 @@ import {
   GEOFON_REGION_TIMEOUT_MS,
   NOTABLE_TAIL_STALE_TIME_MS,
   REGION_FIRST_LOAD_GRACE_MS,
+  RESERVE_OLD_MS,
   USGS_REGION_TIMEOUT_MS,
 } from "./config";
 import { fetchEmscRegionEvents } from "./emsc";
 import { fetchGeofonRegionEvents } from "./geofon";
 import { mergeProviderEvents, remergeWithout } from "./merge";
+import { fetchReserveList, type ReserveList } from "./reserve";
 import {
   fetchUsgsEventById,
   fetchUsgsNotableTailEvents,
@@ -228,6 +230,9 @@ export interface UseEventsFeedResult {
    * from `isOfflineIsh` (which still has something to render). */
   isHardError: boolean;
   dataUpdatedAt: number;
+  /** Set when no agency answered and the list on screen is our server's
+   * reserve copy from more than half an hour ago: the time of that copy. */
+  reserveSince: number | null;
   skippedCount: number;
   refetch: UseQueryResult["refetch"];
   isRefreshing: boolean;
@@ -286,8 +291,13 @@ function useEventsFeed(
     );
   }, [data, hidden]);
 
+  const reserveAsOf = data?.reserveAsOf;
   return {
     events,
+    reserveSince:
+      reserveAsOf !== undefined && query.dataUpdatedAt - reserveAsOf > RESERVE_OLD_MS
+        ? reserveAsOf
+        : null,
     isOfflineIsh: hasData && (query.isError || offlineWithoutFetch),
     isInitialLoading: query.isPending && !offlineWithoutFetch,
     isHardError: !hasData && (query.isError || offlineWithoutFetch),
@@ -318,11 +328,20 @@ interface RegionFetchResult {
    * the moment the hidden list changes, without fetching (`remergeWithout`).
    * Absent in a copy saved before 26.5.2. */
   absorbed?: Event[];
+  /** Region feed: no agency answered, every earthquake here comes from the
+   * reserve copy, and this is when our server last heard from an agency. */
+  reserveAsOf?: number;
 }
 
 /** The region legs' order: the merge's priority order (D4: USGS > EMSC >
  * GEOFON). `fetchRegionEventsMerged` lists its legs in this order. */
 export const REGION_PROVIDER_ORDER: readonly EventProvider[] = ["usgs", "emsc", "geofon"];
+
+interface ProviderLeg {
+  result?: RegionFetchResult;
+  error?: unknown;
+  cutByGrace?: boolean;
+}
 
 /** One provider's leg of the parallel region fetch: its own AbortController
  * timeout budget, resolving to the result or `undefined` on any failure
@@ -334,7 +353,7 @@ async function fetchProviderLeg(
   timeoutMs: number,
   providerLabel: string,
   graceSignal: AbortSignal,
-): Promise<{ result?: RegionFetchResult; error?: unknown; cutByGrace?: boolean }> {
+): Promise<ProviderLeg> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   const cutShort = () => controller.abort();
@@ -384,12 +403,11 @@ async function fetchProviderLeg(
  *    authority's favor. `skippedCount` sums every provider's
  *    tolerant-parsing skips.
  * 2. A SUBSET succeeds → the merge over the successful legs' lists (a
- *    failed leg contributes an empty list — the single-provider outcomes
- *    of the old two-way merge are natural special cases of this).
- *    Provider-exclusive events from a failed leg's previous poll disappear
- *    until that provider answers again — the truthful representation of
- *    "this is all we can see right now".
- * 3. ALL fail → the USGS failure (or the first leg failure available)
+ *    failed leg contributes its part of our server's reserve copy
+ *    (`reserve.ts`), or an empty list when that cannot be read either: its
+ *    own events then disappear until it answers again).
+ * 3. ALL fail → the reserve copy alone, marked `reserveAsOf`; without one
+ *    the USGS failure (or the first leg failure available)
  *    rethrows unchanged to React Query — the existing
  *    isOfflineIsh/isHardError states in `useEventsFeed` keep working
  *    exactly as before.
@@ -409,18 +427,48 @@ async function fetchProviderLeg(
  * Background polls pass nothing: the list is already showing, and a slow
  * source keeps its full budget — during a big earthquake EMSC is often the
  * slow one AND the one with the felt regional event.
+ *
+ * The reserve copy is asked for as soon as an agency fails and, on a first
+ * load, when none has answered after the grace; if it arrives before any of
+ * them it is shown at once (`partial`, so the full fetch follows).
  */
 export async function fetchRegionEventsMerged({
   firstAnswerGraceMs,
 }: { firstAnswerGraceMs?: number } = {}): Promise<RegionFetchResult> {
   const grace = new AbortController();
+  const graceOver = new Promise<null>((resolve) =>
+    grace.signal.addEventListener("abort", () => resolve(null)),
+  );
   let graceTimer: ReturnType<typeof setTimeout> | undefined;
-  const startGraceOnFirstAnswer = (leg: Awaited<ReturnType<typeof fetchProviderLeg>>) => {
-    if (leg.result && firstAnswerGraceMs !== undefined && graceTimer === undefined) {
-      graceTimer = setTimeout(() => grace.abort(), firstAnswerGraceMs);
+  let answered = false;
+  let reserve: ReserveList | null = null;
+  let reserveAsked: Promise<ReserveList | null> | undefined;
+  const askReserve = () =>
+    (reserveAsked ??= fetchReserveList().then((list) => (reserve = list)));
+
+  const onLegDone = (leg: ProviderLeg) => {
+    if (leg.result) {
+      answered = true;
+      if (firstAnswerGraceMs !== undefined && graceTimer === undefined) {
+        graceTimer = setTimeout(() => grace.abort(), firstAnswerGraceMs);
+      }
+    } else if (!leg.cutByGrace) {
+      void askReserve();
     }
     return leg;
   };
+  const noAnswerTimer =
+    firstAnswerGraceMs === undefined
+      ? undefined
+      : setTimeout(() => {
+          if (!answered) {
+            void askReserve().then((list) => {
+              if (list && Object.keys(list).length > 0 && !answered) {
+                grace.abort();
+              }
+            });
+          }
+        }, firstAnswerGraceMs);
 
   // Leg order = canonical authority order (doc comment above) — it is the
   // priority order `mergeProviderEvents` applies.
@@ -430,23 +478,36 @@ export async function fetchRegionEventsMerged({
       USGS_REGION_TIMEOUT_MS,
       "USGS",
       grace.signal,
-    ).then(startGraceOnFirstAnswer),
+    ).then(onLegDone),
     fetchProviderLeg(
       (signal) => fetchEmscRegionEvents(signal),
       EMSC_REGION_TIMEOUT_MS,
       "EMSC",
       grace.signal,
-    ).then(startGraceOnFirstAnswer),
+    ).then(onLegDone),
     fetchProviderLeg(
       (signal) => fetchGeofonRegionEvents(signal),
       GEOFON_REGION_TIMEOUT_MS,
       "GEOFON",
       grace.signal,
-    ).then(startGraceOnFirstAnswer),
+    ).then(onLegDone),
   ]);
+  clearTimeout(noAnswerTimer);
+  // A failed agency's part is waited for, on a first load no longer than the
+  // grace that the first answer started.
+  let reserveCut = false;
+  if (reserveAsked && reserve === null) {
+    await Promise.race([reserveAsked, graceOver]);
+    reserveCut = reserve === null && grace.signal.aborted;
+  }
   clearTimeout(graceTimer);
 
-  if (legs.every((leg) => !leg.result)) {
+  const spare = reserve as ReserveList | null;
+  const parts = legs.map((leg, index) =>
+    leg.result ? undefined : spare?.[REGION_PROVIDER_ORDER[index] as EventProvider],
+  );
+  const noneAnswered = legs.every((leg) => !leg.result);
+  if (noneAnswered && parts.every((part) => part === undefined)) {
     // All-fail path (outcome 3): rethrow rather than fabricate an empty
     // feed — an empty list would render as "no earthquakes", a lie.
     throw (
@@ -455,8 +516,8 @@ export async function fetchRegionEventsMerged({
     );
   }
 
-  const partial = legs.some((leg) => leg.cutByGrace === true);
-  const lists = legs.map((leg) => leg.result?.events ?? []);
+  const partial = reserveCut || legs.some((leg) => leg.cutByGrace === true);
+  const lists = legs.map((leg, index) => leg.result?.events ?? parts[index]?.events ?? []);
   const events = mergeProviderEvents(lists);
   // Kept for `remergeWithout` (hidden earthquakes, migration 0085): the
   // merge returns the fetched objects themselves, so identity tells them apart.
@@ -466,7 +527,12 @@ export async function fetchRegionEventsMerged({
     events,
     ...(absorbed.length > 0 ? { absorbed } : {}),
     skippedCount: legs.reduce((sum, leg) => sum + (leg.result?.skippedCount ?? 0), 0),
-    fetchedAt: Math.max(...legs.map((leg) => leg.result?.fetchedAt ?? 0)),
+    fetchedAt: Math.max(
+      ...legs.map((leg, index) => leg.result?.fetchedAt ?? parts[index]?.checkedAt ?? 0),
+    ),
+    ...(noneAnswered
+      ? { reserveAsOf: Math.max(...parts.map((part) => part?.checkedAt ?? 0)) }
+      : {}),
     ...(partial ? { partial } : {}),
   };
 }

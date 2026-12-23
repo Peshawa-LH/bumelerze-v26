@@ -7,6 +7,9 @@ import { formatAbsoluteDual, isolateNumeric } from "../format";
 
 interface OfflineBannerProps {
   dataUpdatedAt: number;
+  /** "agencies": the phone is online but no agency answers, and the list is
+   * our server's reserve copy from `dataUpdatedAt`. */
+  reason?: "offline" | "agencies";
 }
 
 /**
@@ -19,7 +22,7 @@ interface OfflineBannerProps {
  * fill can't be guaranteed AA-contrast text in both themes the way the
  * theme's own surface/text tokens are.
  */
-export function OfflineBanner({ dataUpdatedAt }: OfflineBannerProps) {
+export function OfflineBanner({ dataUpdatedAt, reason = "offline" }: OfflineBannerProps) {
   const { t, i18n } = useTranslation();
   const { colors, typography, spacing } = useTheme();
 
@@ -58,7 +61,9 @@ export function OfflineBanner({ dataUpdatedAt }: OfflineBannerProps) {
           flexShrink: 1,
         }}
       >
-        {t("events.offlineBanner", { time: isolateNumeric(local) })}
+        {t(reason === "agencies" ? "events.reserveBanner" : "events.offlineBanner", {
+          time: isolateNumeric(local),
+        })}
       </Text>
     </View>
   );

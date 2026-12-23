@@ -32,6 +32,7 @@ import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2.1
 import { REGION_BBOX } from "./channels.ts";
 import type { DerivedFields } from "./derivation.ts";
 import { buildFeedHeartbeatRow, type FeedHeartbeat } from "./heartbeat.ts";
+import { RESERVE_BUCKET, RESERVE_PATH, type ReserveStore } from "./reserve-list.ts";
 import type { ChannelId, RawSourceRecord, StoredSourceRecord } from "./types.ts";
 
 export function createServiceRoleClient(): SupabaseClient {
@@ -301,4 +302,36 @@ export async function recordFeedHeartbeat(
   if (error) {
     throw new Error(`recordFeedHeartbeat(${provider}): ${error.message}`);
   }
+}
+
+/** The reserve list's database functions (migration 0097, service role only)
+ * and its file. Cached for a minute, so phones never hold an old copy long. */
+export function createReserveStore(client: SupabaseClient): ReserveStore {
+  return {
+    build: async () => {
+      const { data, error } = await client.rpc("reserve_list_build");
+      if (error) {
+        throw new Error(`reserve_list_build: ${error.message}`);
+      }
+      return data as { builtAt: number } | null;
+    },
+    upload: async (body) => {
+      const { error } = await client.storage
+        .from(RESERVE_BUCKET)
+        .upload(RESERVE_PATH, new Blob([body], { type: "application/json" }), {
+          contentType: "application/json",
+          cacheControl: "60",
+          upsert: true,
+        });
+      if (error) {
+        throw new Error(`reserve list upload: ${error.message}`);
+      }
+    },
+    markWritten: async (builtAt) => {
+      const { error } = await client.rpc("reserve_list_written", { p_built_at: builtAt });
+      if (error) {
+        throw new Error(`reserve_list_written: ${error.message}`);
+      }
+    },
+  };
 }

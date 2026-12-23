@@ -122,6 +122,7 @@
     "dateOnlyTemplate": "{{day}} {{month}} {{year}}",
     "offlineBanner": "أنت غير متصل. يتم عرض الأحداث منذ {{time}}",
     "offlineAnnouncement": "أنت غير متصل. يتم عرض آخر الأحداث المحفوظة.",
+    "reserveBanner": "وكالات الزلازل لا تستجيب. يتم عرض الأحداث منذ {{time}}",
     "newEventsAnnouncement": "عدد الزلازل الجديدة في القائمة: {{number}}",
     "newEventsAnnouncement_one": "زلزال جديد واحد في القائمة",
     "newEventsAnnouncement_other": "عدد الزلازل الجديدة في القائمة: {{number}}",
@@ -3256,6 +3257,7 @@
       "lastData": "آخر بيانات: {{ago}}",
       "late": "متأخر. آخر بيانات: {{ago}}",
       "alertOpened": "فُتح التنبيه: {{ago}}",
+      "reserveList": "النسخة الاحتياطية من القائمة",
       "lastError": "آخر خطأ: {{error}}",
       "worker": {
         "name": "مشغّل خريطة الاهتزاز",

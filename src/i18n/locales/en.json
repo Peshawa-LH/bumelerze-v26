@@ -122,6 +122,7 @@
     "dateOnlyTemplate": "{{month}} {{day}}, {{year}}",
     "offlineBanner": "You're offline. Showing events from {{time}}",
     "offlineAnnouncement": "You're offline. Showing the last saved events.",
+    "reserveBanner": "Earthquake agencies aren't answering. Showing events from {{time}}",
     "newEventsAnnouncement": "New earthquakes in the list: {{number}}",
     "newEventsAnnouncement_one": "1 new earthquake in the list",
     "newEventsAnnouncement_other": "{{number}} new earthquakes in the list",
@@ -3224,6 +3225,7 @@
       "lastData": "Last data: {{ago}}",
       "late": "Late. Last data: {{ago}}",
       "alertOpened": "Alert opened: {{ago}}",
+      "reserveList": "Reserve copy of the list",
       "lastError": "Last error: {{error}}",
       "worker": {
         "name": "SHAKEmap worker",

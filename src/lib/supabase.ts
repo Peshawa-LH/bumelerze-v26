@@ -62,6 +62,15 @@ export function isSupabaseConfigured(): boolean {
   return readSupabaseUrl() !== null && readSupabaseAnonKey() !== null;
 }
 
+/** Address of a file in a public storage bucket, or null when unconfigured.
+ * Needs no client and no session: such a file is read like a web page. */
+export function publicFileUrl(bucket: string, path: string): string | null {
+  const url = readSupabaseUrl();
+  return url === null
+    ? null
+    : `${url.replace(/\/+$/, "")}/storage/v1/object/public/${bucket}/${path}`;
+}
+
 let cachedClient: SupabaseClient | null = null;
 
 /**
