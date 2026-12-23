@@ -147,11 +147,13 @@ describe("fetchRegionEventsMerged with the reserve copy", () => {
     "first load: without a copy (%p) the agencies keep their full time",
     async (copy) => {
       mockReserve.mockResolvedValue(copy);
-      mockUsgs.mockImplementation(
-        () =>
+      mockUsgs.mockImplementation((signal?: AbortSignal) =>
+        Promise.race([
+          hang(signal),
           new Promise((resolve) =>
             setTimeout(() => resolve(ok(quake("usgs", "u"))), 200),
           ),
+        ]),
       );
       mockEmsc.mockImplementation(hang);
       mockGeofon.mockImplementation(hang);
