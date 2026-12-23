@@ -14,12 +14,14 @@ import { __resetHandoverForTests } from "../handover";
 
 const mockSignInAnonymously = jest.fn();
 const mockResetAnonymousSignIn = jest.fn();
+const mockForgetStoredSession = jest.fn();
 let mockClient: ReturnType<typeof makeClient> | null = null;
 
 jest.mock("@/lib/supabase", () => ({
   getSupabaseClient: () => mockClient,
   signInAnonymously: () => mockSignInAnonymously(),
   resetAnonymousSignIn: () => mockResetAnonymousSignIn(),
+  forgetStoredSession: async () => mockForgetStoredSession(),
 }));
 
 // A new avatar's kept copy on the phone is freed once the profile is saved.
@@ -423,6 +425,30 @@ describe("signOutAccount", () => {
     ]);
     expect(mockClearPersonalData).toHaveBeenCalledTimes(1);
     expect(mockSignInAnonymously).toHaveBeenCalledTimes(1);
+  });
+
+  it("[regression] deletes the stored session itself when even the sign-out on this device fails", async () => {
+    // An expired session that cannot be refreshed now (offline, or too many
+    // requests): supabase-js reports the error and keeps the session.
+    const refused = {
+      error: { name: "AuthRetryableFetchError", status: 503, message: "later" },
+    };
+    mockClient?.auth.signOut
+      .mockResolvedValueOnce(refused)
+      .mockResolvedValueOnce(refused);
+    await signOutAccount();
+    const [, local, again] = mockClient?.auth.signOut.mock.invocationCallOrder ?? [];
+    const [forget] = mockForgetStoredSession.mock.invocationCallOrder;
+    const [guest] = mockSignInAnonymously.mock.invocationCallOrder;
+    expect(mockClient?.auth.signOut).toHaveBeenLastCalledWith({ scope: "local" });
+    expect(local).toBeLessThan(forget as number);
+    expect(forget).toBeLessThan(again as number);
+    expect(again).toBeLessThan(guest as number);
+  });
+
+  it("does not touch the stored session when the normal sign-out works", async () => {
+    await signOutAccount();
+    expect(mockForgetStoredSession).not.toHaveBeenCalled();
   });
 
   it("falls back to this device when the global sign-out throws", async () => {

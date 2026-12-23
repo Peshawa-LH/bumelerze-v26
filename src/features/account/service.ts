@@ -22,6 +22,7 @@ import {
   toDurablePhotoUri,
 } from "@/lib/durable-photo-uri";
 import {
+  forgetStoredSession,
   getSupabaseClient,
   resetAnonymousSignIn,
   signInAnonymously,
@@ -760,10 +761,24 @@ async function becomeNewGuest(): Promise<void> {
   }
 }
 
+/**
+ * Ends the session on this device whatever the server says. 'local' does so
+ * when the server no longer knows the user or the network is down, except for
+ * an expired session that cannot be refreshed right now: supabase-js then
+ * reports the error and keeps it, so it is deleted here.
+ */
+async function endSessionHere(client: SupabaseClient): Promise<void> {
+  const { error } = await client.auth
+    .signOut({ scope: "local" })
+    .catch(() => ({ error: true }));
+  if (error) {
+    await forgetStoredSession(client).catch(() => undefined);
+    await client.auth.signOut({ scope: "local" }).catch(() => undefined);
+  }
+}
+
 async function returnToAnonymous(client: SupabaseClient): Promise<void> {
-  // 'local' clears this device's session even if the server no longer
-  // knows the user or the network is down.
-  await client.auth.signOut({ scope: "local" }).catch(() => undefined);
+  await endSessionHere(client);
   await becomeNewGuest();
 }
 
@@ -783,7 +798,7 @@ async function endSession(client: SupabaseClient): Promise<void> {
   } catch {
     // Unreachable: this device's session goes below.
   }
-  await client.auth.signOut({ scope: "local" }).catch(() => undefined);
+  await endSessionHere(client);
 }
 
 /** The clean sign-out shared by sign-out and account deletion: the session

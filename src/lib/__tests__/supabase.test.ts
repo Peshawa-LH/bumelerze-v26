@@ -148,7 +148,7 @@ describe("where the session is kept (audit APP-03)", () => {
 });
 
 describe("getSupabaseClient in a review-safe (read-only) build", () => {
-  it("passes no fetch of its own when the flag is off, so supabase-js uses the global fetch", () => {
+  it("lets writes and auth calls through to the global fetch when the flag is off", async () => {
     setEnv("https://example.supabase.co", "anon-key-value");
     delete process.env.EXPO_PUBLIC_REVIEW_READONLY;
     const lib = loadLib();
@@ -156,8 +156,21 @@ describe("getSupabaseClient in a review-safe (read-only) build", () => {
 
     lib.getSupabaseClient();
 
-    const options = sdk.createClient.mock.calls[0][2] as Record<string, unknown>;
-    expect(options).not.toHaveProperty("global");
+    const options = sdk.createClient.mock.calls[0][2] as {
+      global: { fetch: typeof fetch };
+    };
+    const answer = new Response("{}", { status: 200 });
+    const realFetch = jest.fn(async () => answer);
+    const originalFetch = global.fetch;
+    global.fetch = realFetch as unknown as typeof fetch;
+    try {
+      const init = { method: "POST" };
+      const url = "https://example.supabase.co/auth/v1/signup";
+      await expect(options.global.fetch(url, init)).resolves.toBe(answer);
+      expect(realFetch).toHaveBeenCalledWith(url, init);
+    } finally {
+      global.fetch = originalFetch;
+    }
   });
 
   it("hands supabase-js a fetch that refuses writes and auth calls when EXPO_PUBLIC_REVIEW_READONLY=1", async () => {

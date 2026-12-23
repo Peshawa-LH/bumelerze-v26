@@ -4,6 +4,7 @@ import { AppState, Platform, type NativeEventSubscription } from "react-native";
 import { signInAnonymouslyWithCaptcha } from "@/features/captcha/auth";
 
 import { createReviewReadonlyFetch, isReviewReadonlyBuild } from "./review-readonly";
+import { createSessionRefreshFetch } from "./session-refresh-fetch";
 import { authStorage } from "./session-storage";
 
 /**
@@ -79,6 +80,8 @@ export function getSupabaseClient(): SupabaseClient | null {
   if (!cachedClient) {
     const url = readSupabaseUrl();
     const anonKey = readSupabaseAnonKey();
+    // Looked up at each call, like supabase-js's own default.
+    const plainFetch: typeof fetch = (input, init) => fetch(input, init);
     // isSupabaseConfigured() above already proved both are non-null; the
     // casts here just satisfy the compiler without re-deriving that.
     cachedClient = createClient(url as string, anonKey as string, {
@@ -90,17 +93,16 @@ export function getSupabaseClient(): SupabaseClient | null {
         // URL. Turn this back on for web when Google / Apple sign-in ships.
         detectSessionInUrl: false,
       },
-      // Review-safe builds (EXPO_PUBLIC_REVIEW_READONLY=1, never the web
-      // build): reads only, every write and auth call fails as if offline
-      // (src/lib/review-readonly.ts). Without the flag the options are
-      // exactly as before and supabase-js uses the global fetch.
-      ...(isReviewReadonlyBuild()
-        ? {
-            global: {
-              fetch: createReviewReadonlyFetch((input, init) => fetch(input, init)),
-            },
-          }
-        : {}),
+      global: {
+        // Review-safe builds (EXPO_PUBLIC_REVIEW_READONLY=1, never the web
+        // build): reads only, every write and auth call fails as if offline
+        // (src/lib/review-readonly.ts). Every other build: the plain fetch,
+        // except that a session refresh refused only because of a limit does
+        // not sign the person out (src/lib/session-refresh-fetch.ts).
+        fetch: isReviewReadonlyBuild()
+          ? createReviewReadonlyFetch(plainFetch)
+          : createSessionRefreshFetch(plainFetch),
+      },
     });
     followAppStateForTokenRefresh(cachedClient);
   }
@@ -131,6 +133,27 @@ function followAppStateForTokenRefresh(client: SupabaseClient): void {
   });
 }
 
+/** supabase-js errors after which the stored session was left alone: the
+ * refresh could not be done now, or another tab is changing the session. */
+const SESSION_MAY_STILL_BE_STORED: ReadonlySet<string> = new Set([
+  "AuthRetryableFetchError",
+  "AuthRefreshDiscardedError",
+]);
+
+/**
+ * Deletes this device's stored session without asking the server. Only for a
+ * sign-out the person asked for: supabase-js refreshes an expired session
+ * before it signs out, and when that fails (offline, or a limit) it returns
+ * the error and leaves the session in place. Call `auth.signOut` once more
+ * afterwards, so that the app hears about it.
+ */
+export async function forgetStoredSession(client: SupabaseClient): Promise<void> {
+  // Not in the public types; session-refresh-limit.test.ts fails if a
+  // supabase-js update renames it.
+  const { storageKey } = client.auth as unknown as { storageKey: string };
+  await authStorage.removeItem(storageKey);
+}
+
 let anonymousSignInPromise: Promise<void> | null = null;
 
 async function performAnonymousSignIn(): Promise<void> {
@@ -141,9 +164,16 @@ async function performAnonymousSignIn(): Promise<void> {
 
   // A prior launch may already have a persisted anonymous session (restored
   // from `authStorage` above) — skip the network round-trip entirely when so.
-  const { data: sessionData } = await client.auth.getSession();
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
   if (sessionData.session) {
     return;
+  }
+  // No usable session is not the same as no session: when a refresh could not
+  // be done just now, the person's session is still stored and works again
+  // later. A guest sign-in would overwrite it, so fail like any failed
+  // sign-in instead (queued writes wait and retry).
+  if (sessionError && SESSION_MAY_STILL_BE_STORED.has(sessionError.name)) {
+    throw sessionError;
   }
 
   // With a Turnstile site key configured, a fresh token goes with the call
