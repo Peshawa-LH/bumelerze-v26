@@ -13,10 +13,11 @@ module.exports = {
     // The Deno edge functions import zod with Deno's `npm:` specifier
     // (`npm:zod@3.25.76`); the app depends on the same zod, so the channel
     // adapters in supabase/functions/ingest-events can be exercised under
-    // Jest with a fake `fetch` (their __tests__/adapters.test.ts). Only
-    // zod is mapped — supabase-js stays Deno-only, so db.ts and index.ts
-    // remain outside the Jest reach by design.
+    // Jest with a fake `fetch` (their __tests__/adapters.test.ts). supabase-js
+    // is mapped the same way for aggregate-felt-cells, whose tests need the
+    // real client (many-reports.test.ts). Every index.ts stays outside.
     "^npm:zod@.*$": "zod",
+    "^npm:@supabase/supabase-js@.*$": "@supabase/supabase-js",
   },
   // Reanimated's jest resolver (since 4.7; it wraps react-native-worklets'
   // own) skips `.native.ts` files for the worklets internals and for the

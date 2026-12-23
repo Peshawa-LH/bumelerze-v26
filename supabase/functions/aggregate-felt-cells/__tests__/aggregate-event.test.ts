@@ -269,12 +269,6 @@ describe("db.ts reads live reports only (migration 0064)", () => {
     expect(source).toContain('.is("withdrawn_at", null)');
   });
 
-  it("sweeps events whose reports were withdrawn, restored or marked not counted in the window", () => {
-    expect(source).toContain(
-      "`submitted_at.gte.${sinceIso},withdrawn_at.gte.${sinceIso},restored_at.gte.${sinceIso},excluded_at.gte.${sinceIso}`",
-    );
-  });
-
   it("leaves reports a reviewer chose not to count out of a cell (migration 0086)", () => {
     const fetch = source.slice(
       source.indexOf("export async function fetchReportsForEvent"),
@@ -290,11 +284,6 @@ describe("db.ts reads live reports only (migration 0064)", () => {
       source.indexOf("export async function resolveEventIdFromProvider"),
     );
     expect(fetch).toContain('.neq("location_quality", "default")');
-  });
-
-  it("the sweep does not skip not-counted reports (a fallback for the felt_cells_refresh queue)", () => {
-    const sweep = source.slice(source.indexOf("export async function fetchEventIdsWithRecentReports"));
-    expect(sweep.slice(0, sweep.indexOf("if (error)"))).not.toContain('.is("excluded_at", null)');
   });
 });
 

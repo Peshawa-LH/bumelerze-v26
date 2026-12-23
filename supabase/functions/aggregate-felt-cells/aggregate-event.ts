@@ -304,7 +304,7 @@ export function emptiedCellRows(
 
 /** Picks the latest (highest-version) stored row per geohash from a flat
  * list spanning every version of every cell for an event (`db.ts`'s
- * `fetchAllCellVersionsForEvent`, already ordered `version desc`). */
+ * `fetchLatestCells` returns one row per cell). */
 export function pickLatestPerGeohash(
   rows: readonly (FeltCellInsertRow & { version: number })[],
 ): Map<string, FeltCellInsertRow & { version: number }> {

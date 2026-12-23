@@ -158,7 +158,7 @@
           "key": "felt.done.title"
         },
         {
-          "file": "supabase/functions/aggregate-felt-cells/index.ts"
+          "file": "supabase/functions/aggregate-felt-cells/run.ts"
         }
       ]
     },

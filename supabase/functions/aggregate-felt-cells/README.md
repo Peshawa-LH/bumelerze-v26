@@ -89,6 +89,16 @@ Two independent mechanisms, so the function is idempotent per event:
    happened to — writes nothing, so `felt_cells`'s version history only
    grows when a recompute genuinely changed something.
 
+## Many reports (migration 0099)
+
+The REST server answers with at most 1,000 rows and refuses very long
+addresses, so reports and cells are read in pages, details 200 reports at a
+time, and new cells are inserted 500 at a time (`db.ts`). The sweep asks
+`felt_map_due()` for the earthquakes whose reports changed since their map was
+last worked out, and stores how it ended (`felt_map_ran()`);
+`ops_check_felt_map()` opens a warning when no run ended well for 20 minutes.
+After a change of the method itself, empty `public.felt_map_events`.
+
 ## What's NOT here
 
 Same boundary as `src/lib/felt-aggregation/README.md`'s "What is

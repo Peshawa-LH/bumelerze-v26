@@ -44,6 +44,11 @@
 // outright if it was JUST recomputed. See `README.md` in this folder for
 // the fuller design notes (grouping, p6 trigger, pg_cron alternative).
 //
+// Many reports (migration 0099): everything is read in pages, the sweep skips
+// earthquakes whose reports did not change, and stores how it ended, so a map
+// that stops being worked out opens a warning. After a change of the method
+// itself, empty public.felt_map_events so every recent map is redone.
+//
 // Trigger wiring: the `pg_cron` job `aggregate_felt_cells` (migration 0017)
 // calls the sweep mode every 5 minutes. The alternative, a Postgres webhook
 // (Database Webhooks) on `felt_reports`/`felt_report_details` INSERT POSTing
@@ -56,27 +61,9 @@ import {
   refusalResponse,
   rpcSecretLoader,
 } from "../_shared/function-secret.ts";
-import {
-  createServiceRoleClient,
-  fetchAllCellVersionsForEvent,
-  fetchDetailsForReports,
-  fetchEventIdsWithRecentReports,
-  fetchReportsForEvent,
-  insertCellVersion,
-  resolveEventIdFromProvider,
-} from "./db.ts";
-import {
-  cellRowUnchanged,
-  computeCellRow,
-  emptiedCellRows,
-  groupIntoCells,
-  isDebounced,
-  joinReportsAndDetails,
-  onePerReporter,
-  pickLatestPerGeohash,
-} from "./aggregate-event.ts";
+import { createServiceRoleClient, resolveEventIdFromProvider } from "./db.ts";
 import { classifyAggregateRequest } from "./event-key.ts";
-import type { FeltCellInsertRow } from "./types.ts";
+import { aggregateOneEvent, sweep, type EventResult } from "./run.ts";
 
 const MAX_SWEEP_LOOKBACK_HOURS = 24 * 30; // 30 days — generous but bounded
 
@@ -92,75 +79,6 @@ const RequestSchema = z
     sinceHours: z.number().positive().max(MAX_SWEEP_LOOKBACK_HOURS).optional(),
   })
   .strict();
-
-interface EventResult {
-  eventId: string;
-  debounced: boolean;
-  cellsComputed: number;
-  cellsWritten: number;
-  cellsUnchanged: number;
-}
-
-async function aggregateOneEvent(
-  // deno-lint-ignore no-explicit-any
-  client: any,
-  eventId: string,
-): Promise<EventResult> {
-  const existingRows = await fetchAllCellVersionsForEvent(client, eventId);
-
-  const latestComputedAt = existingRows.reduce<string | null>(
-    (max, row) => (max === null || row.computed_at > max ? row.computed_at : max),
-    null,
-  );
-  if (isDebounced(latestComputedAt)) {
-    return { eventId, debounced: true, cellsComputed: 0, cellsWritten: 0, cellsUnchanged: 0 };
-  }
-
-  const reports = await fetchReportsForEvent(client, eventId);
-  const latestByGeohash = pickLatestPerGeohash(existingRows);
-  if (reports.length === 0 && latestByGeohash.size === 0) {
-    return { eventId, debounced: false, cellsComputed: 0, cellsWritten: 0, cellsUnchanged: 0 };
-  }
-
-  const details = await fetchDetailsForReports(
-    client,
-    reports.map((r) => r.report_id),
-  );
-  // One report per reporter per event (migration 0073) before any cell.
-  const cellReports = onePerReporter(joinReportsAndDetails(reports, details));
-  const groups = groupIntoCells(cellReports);
-
-  let written = 0;
-  let unchanged = 0;
-  // Cells whose every report was withdrawn (migration 0064) or is not counted
-  // (migration 0086): a zero version replaces the old numbers.
-  for (const emptied of emptiedCellRows(eventId, groups, latestByGeohash)) {
-    await insertCellVersion(client, emptied);
-    written += 1;
-  }
-  for (const group of groups) {
-    const existing = latestByGeohash.get(group.geohash);
-    const nextVersion = existing ? existing.version + 1 : 1;
-    const computed: FeltCellInsertRow | null = computeCellRow(eventId, group, nextVersion);
-    if (!computed) {
-      continue;
-    }
-    if (cellRowUnchanged(computed, existing)) {
-      unchanged += 1;
-      continue;
-    }
-    await insertCellVersion(client, computed);
-    written += 1;
-  }
-
-  return {
-    eventId,
-    debounced: false,
-    cellsComputed: groups.length,
-    cellsWritten: written,
-    cellsUnchanged: unchanged,
-  };
-}
 
 function jsonError(
   status: number,
@@ -226,45 +144,38 @@ Deno.serve(async (req: Request) => {
   try {
     const client = createServiceRoleClient();
 
-    let eventIds: string[];
-    if (request.mode === "single-by-id") {
-      eventIds = [request.eventId];
-    } else if (request.mode === "single-by-provider") {
-      const resolvedEventId = await resolveEventIdFromProvider(
-        client,
-        request.provider,
-        request.providerEventId,
+    let results: EventResult[];
+    if (request.mode === "sweep") {
+      results = await sweep(client, request.sinceHours, (level, msg, extra) =>
+        log(level, requestId, msg, extra),
       );
-      if (!resolvedEventId) {
-        return jsonError(
-          404,
-          "event_not_found",
-          `No known event for provider="${request.provider}" providerEventId="${request.providerEventId}".`,
-          requestId,
-        );
-      }
-      eventIds = [resolvedEventId];
     } else {
-      eventIds = await fetchEventIdsWithRecentReports(client, request.sinceHours);
-    }
-
-    log("info", requestId, "starting", {
-      eventCount: eventIds.length,
-      mode: request.mode,
-    });
-
-    const results: EventResult[] = [];
-    for (const eventId of eventIds) {
+      let eventId: string;
+      if (request.mode === "single-by-id") {
+        eventId = request.eventId;
+      } else {
+        const resolvedEventId = await resolveEventIdFromProvider(
+          client,
+          request.provider,
+          request.providerEventId,
+        );
+        if (!resolvedEventId) {
+          return jsonError(
+            404,
+            "event_not_found",
+            `No known event for provider="${request.provider}" providerEventId="${request.providerEventId}".`,
+            requestId,
+          );
+        }
+        eventId = resolvedEventId;
+      }
+      log("info", requestId, "starting", { eventCount: 1, mode: request.mode });
+      results = [];
       try {
         const result = await aggregateOneEvent(client, eventId);
         results.push(result);
         log("info", requestId, "event done", result);
       } catch (err) {
-        // One bad event must not abort the whole sweep — same "tolerant of
-        // partial failure" spirit as the feed-ingestion function's own
-        // brief ("tolerant of feed downtime and duplicate events"):
-        // partial progress beats an all-or-nothing failure for a batch job
-        // like this.
         log("error", requestId, "event failed", {
           eventId,
           error: err instanceof Error ? err.message : String(err),

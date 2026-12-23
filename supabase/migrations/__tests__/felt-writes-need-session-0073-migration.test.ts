@@ -335,7 +335,7 @@ describe("aggregate-felt-cells counts one report per reporter per event", () => 
   });
 
   it("dedupes per event before the cells are built", () => {
-    expect(read("index.ts")).toContain(
+    expect(read("run.ts")).toContain(
       "const cellReports = onePerReporter(joinReportsAndDetails(reports, details));\n  const groups = groupIntoCells(cellReports);",
     );
     expect(read("aggregate-event.ts")).toContain(

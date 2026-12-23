@@ -33,6 +33,38 @@ export function createServiceRoleClient(): SupabaseClient {
   return createClient(url, serviceRoleKey, { auth: { persistSession: false } });
 }
 
+/** The server answers with at most 1,000 rows, whatever is asked. */
+const PAGE_ROWS = 1000;
+/** Report ids in one address: about 8,000 characters. The server refused an
+ * address with 800 ids (29,000 characters) on 2026-12-23. */
+const IDS_PER_REQUEST = 200;
+/** New cells in one insert. */
+const CELLS_PER_INSERT = 500;
+
+/** Reads every page. Each page starts after the last `key` of the one before
+ * it, so rows that arrive meanwhile neither repeat nor hide a row. */
+async function readAll<T>(
+  key: keyof T & string,
+  // deno-lint-ignore no-explicit-any
+  page: (after: string | null) => PromiseLike<{ data: any; error: { message: string } | null }>,
+  name: string,
+): Promise<T[]> {
+  const rows: T[] = [];
+  let after: string | null = null;
+  for (;;) {
+    const { data, error } = await page(after);
+    if (error) {
+      throw new Error(`${name}: ${error.message}`);
+    }
+    const got = (data ?? []) as T[];
+    rows.push(...got);
+    if (got.length < PAGE_ROWS) {
+      return rows;
+    }
+    after = String(got[got.length - 1]![key]);
+  }
+}
+
 /** All counted `felt_reports` rows associated with one event (`event_id is not
  * null` is the DB's own invariant for any row this query returns, since we
  * filter on it; withdrawn reports, migration 0064, reports sent without a
@@ -45,24 +77,29 @@ export async function fetchReportsForEvent(
   client: SupabaseClient,
   eventId: string,
 ): Promise<FeltReportRow[]> {
-  const { data, error } = await client
-    .from("felt_reports")
-    // user_id and created_at (migration 0073): one report per reporter per
-    // event, the latest, before the cells are built (aggregate-event.ts).
-    .select("report_id, device_id, user_id, event_id, created_at, cartoon_level, lat, lon, geohash_p5")
-    .eq("event_id", eventId)
-    // Migration 0064: a withdrawn report no longer counts anywhere public.
-    .is("withdrawn_at", null)
-    // Migration 0086: nor does a report a reviewer chose not to count.
-    .is("excluded_at", null)
-    // Migration 0093: a report sent without any location (the fallback town
-    // only) is counted in the hub but never placed on the map, until its
-    // own session names the town (it is then "manual").
-    .neq("location_quality", "default");
-  if (error) {
-    throw new Error(`fetchReportsForEvent(${eventId}): ${error.message}`);
-  }
-  return (data ?? []) as FeltReportRow[];
+  return readAll<FeltReportRow>(
+    "report_id",
+    (after) => {
+      const query = client
+        .from("felt_reports")
+        // user_id and created_at (migration 0073): one report per reporter per
+        // event, the latest, before the cells are built (aggregate-event.ts).
+        .select("report_id, device_id, user_id, event_id, created_at, cartoon_level, lat, lon, geohash_p5")
+        .eq("event_id", eventId)
+        // Migration 0064: a withdrawn report no longer counts anywhere public.
+        .is("withdrawn_at", null)
+        // Migration 0086: nor does a report a reviewer chose not to count.
+        .is("excluded_at", null)
+        // Migration 0093: a report sent without any location (the fallback town
+        // only) is counted in the hub but never placed on the map, until its
+        // own session names the town (it is then "manual").
+        .neq("location_quality", "default");
+      return (after === null ? query : query.gt("report_id", after))
+        .order("report_id")
+        .limit(PAGE_ROWS);
+    },
+    `fetchReportsForEvent(${eventId})`,
+  );
 }
 
 /** Resolves a (provider, provider_event_id) pair — the shape callers get
@@ -100,102 +137,106 @@ export async function fetchDetailsForReports(
   client: SupabaseClient,
   reportIds: readonly string[],
 ): Promise<FeltReportDetailRow[]> {
-  if (reportIds.length === 0) {
-    return [];
+  const rows: FeltReportDetailRow[] = [];
+  for (let i = 0; i < reportIds.length; i += IDS_PER_REQUEST) {
+    const { data, error } = await client
+      .from("felt_report_details")
+      .select(
+        "felt_report_id, situation, felt_answer, others_felt_answer, motion_answer, " +
+          "reaction_answer, stand_answer, shelf_answer, picture_answer, furniture_answer, " +
+          "building_damage_level, damage_typology, road_damage_level",
+      )
+      .in("felt_report_id", reportIds.slice(i, i + IDS_PER_REQUEST));
+    if (error) {
+      throw new Error(`fetchDetailsForReports: ${error.message}`);
+    }
+    rows.push(...((data ?? []) as unknown as FeltReportDetailRow[]));
   }
-  const { data, error } = await client
-    .from("felt_report_details")
-    .select(
-      "felt_report_id, situation, felt_answer, others_felt_answer, motion_answer, " +
-        "reaction_answer, stand_answer, shelf_answer, picture_answer, furniture_answer, " +
-        "building_damage_level, damage_typology, road_damage_level",
-    )
-    .in("felt_report_id", reportIds as string[]);
-  if (error) {
-    throw new Error(`fetchDetailsForReports: ${error.message}`);
-  }
-  return (data ?? []) as unknown as FeltReportDetailRow[];
+  return rows;
 }
 
-/** Distinct event ids that have at least one associated felt report whose
- * `submitted_at` (or, since migration 0064, `withdrawn_at` or `restored_at`;
- * since migration 0086, `excluded_at`, the time a reviewer chose not to count
- * it) falls within the lookback window — the sweep mode's
- * candidate list (`index.ts`'s "no `eventId` in the request body" branch).
- * Bounded by `sinceHours` specifically so a sweep stays cheap without a
- * dedicated "needs recompute" tracking table (the project's minimal-ops rule: no
- * extra infrastructure for something a time-bounded query already does
- * well enough at this app's report volume). */
-export async function fetchEventIdsWithRecentReports(
+/** One earthquake whose felt map is to be worked out, and the state of its
+ * reports at that moment. */
+export interface DueEvent {
+  event_id: string;
+  signature: string;
+}
+
+/** The earthquakes with a report sent, withdrawn, restored or not counted in
+ * the last hours whose reports changed since their map was last worked out
+ * (felt_map_due(), migration 0099). */
+export async function fetchDueEvents(
   client: SupabaseClient,
   sinceHours: number,
-): Promise<string[]> {
-  const sinceIso = new Date(Date.now() - sinceHours * 60 * 60 * 1000).toISOString();
-  const { data, error } = await client
-    .from("felt_reports")
-    .select("event_id")
-    .not("event_id", "is", null)
-    // New reports, and (migration 0064) reports withdrawn or restored in the
-    // window, so their cells are recomputed without (or with) them; and
-    // (migration 0086) reports marked not counted in the window, a fallback
-    // when the 2-minute felt_cells_refresh calls all failed.
-    .or(
-      `submitted_at.gte.${sinceIso},withdrawn_at.gte.${sinceIso},restored_at.gte.${sinceIso},excluded_at.gte.${sinceIso}`,
-    );
+): Promise<DueEvent[]> {
+  const { data, error } = await client.rpc("felt_map_due", { p_since_hours: sinceHours });
   if (error) {
-    throw new Error(`fetchEventIdsWithRecentReports: ${error.message}`);
+    throw new Error(`fetchDueEvents: ${error.message}`);
   }
-  const ids = new Set<string>();
-  for (const row of (data ?? []) as { event_id: string | null }[]) {
-    if (row.event_id) {
-      ids.add(row.event_id);
-    }
-  }
-  return Array.from(ids);
+  return (data ?? []) as DueEvent[];
 }
 
-/** Every stored `felt_cells` row for an event, across all versions — used
- * both for the >=60s debounce check (latest `computed_at` per event) and
- * the idempotent skip-if-unchanged compare (latest row per geohash,
- * `aggregate-event.ts`'s `pickLatestPerGeohash`). Small enough to fetch in
- * one shot at this app's report volume (supabase/README.md's existing
- * "old versions retained" tradeoff already accepts this is not
- * indefinitely scalable — revisit if it ever becomes one). */
-export async function fetchAllCellVersionsForEvent(
+/** Remembers which state of the reports the map now shows. A report that
+ * arrived during the work makes the next run do it again. */
+export async function markEventDone(client: SupabaseClient, due: DueEvent): Promise<void> {
+  const { error } = await client.rpc("felt_map_done", {
+    p_event_id: due.event_id,
+    p_signature: due.signature,
+  });
+  if (error) {
+    throw new Error(`markEventDone(${due.event_id}): ${error.message}`);
+  }
+}
+
+/** Stores how a run ended; ops_check_felt_map() (0099) warns when none has
+ * ended well for 20 minutes. */
+export async function recordRun(
+  client: SupabaseClient,
+  failed: number,
+  lastError: string | null,
+): Promise<void> {
+  const { error } = await client.rpc("felt_map_ran", { p_failed: failed, p_error: lastError });
+  if (error) {
+    throw new Error(`recordRun: ${error.message}`);
+  }
+}
+
+/** The latest stored version of every cell of an event (felt_cells_latest(),
+ * migration 0099): for the 60-second pause (latest `computed_at`) and the
+ * skip-if-unchanged compare. Older versions stay in the table. */
+export async function fetchLatestCells(
   client: SupabaseClient,
   eventId: string,
-): Promise<(FeltCellInsertRow & { version: number; computed_at: string })[]> {
-  const { data, error } = await client
-    .from("felt_cells")
-    .select(
-      "event_id, geohash, precision, n_reports, n_tier2, cdi, cws, index_means, " +
-        "damage_dist, ground_effects, version, computed_at",
-    )
-    .eq("event_id", eventId)
-    .order("version", { ascending: false });
-  if (error) {
-    throw new Error(`fetchAllCellVersionsForEvent(${eventId}): ${error.message}`);
-  }
-  return (data ?? []) as unknown as (FeltCellInsertRow & {
-    version: number;
-    computed_at: string;
-  })[];
+): Promise<(FeltCellInsertRow & { computed_at: string })[]> {
+  return readAll<FeltCellInsertRow & { computed_at: string }>(
+    "geohash",
+    (after) => {
+      const query = client
+        .rpc("felt_cells_latest", { p_event_id: eventId })
+        .select(
+          "event_id, geohash, precision, n_reports, n_tier2, cdi, cws, index_means, " +
+            "damage_dist, ground_effects, version, computed_at",
+        );
+      return (after === null ? query : query.gt("geohash", after))
+        .order("geohash")
+        .limit(PAGE_ROWS);
+    },
+    `fetchLatestCells(${eventId})`,
+  );
 }
 
-/** Inserts one new `felt_cells` row (a new version — this table's rows are
- * append-only per its own migration comment, "old versions retained").
- * Never an UPDATE: the caller (`aggregate-event.ts`) only calls this when
- * the recomputed cell content actually differs from the latest stored
- * version, which is what makes repeat invocations with unchanged input a
- * true no-op rather than a version-number treadmill. */
-export async function insertCellVersion(
+/** Inserts new `felt_cells` rows, each a new version: this table's rows are
+ * append-only ("old versions retained"), never updated. The caller only
+ * passes cells whose content differs from the latest stored version, so a
+ * repeat with unchanged reports writes nothing. */
+export async function insertCellVersions(
   client: SupabaseClient,
-  row: FeltCellInsertRow,
+  rows: readonly FeltCellInsertRow[],
 ): Promise<void> {
-  const { error } = await client.from("felt_cells").insert(row);
-  if (error) {
-    throw new Error(
-      `insertCellVersion(${row.event_id}, ${row.geohash}, v${row.version}): ${error.message}`,
-    );
+  for (let i = 0; i < rows.length; i += CELLS_PER_INSERT) {
+    const { error } = await client.from("felt_cells").insert(rows.slice(i, i + CELLS_PER_INSERT));
+    if (error) {
+      throw new Error(`insertCellVersions(${rows[i]!.event_id}): ${error.message}`);
+    }
   }
 }
