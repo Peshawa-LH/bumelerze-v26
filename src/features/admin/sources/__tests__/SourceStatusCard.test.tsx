@@ -364,6 +364,20 @@ describe("the worker's warnings (migration 0096)", () => {
     expect(screen.queryByText(/refused/)).toBeNull();
   });
 
+  it("gives the reserve list its own line only while its warning is open", async () => {
+    const quiet = await renderWithProviders(<SourceStatusCard transport={transport(answer())} />);
+    await waitFor(() => expect(screen.getByTestId("admin-source-usgs")).toBeTruthy());
+    expect(screen.queryByTestId("admin-source-reserve")).toBeNull();
+    await quiet.unmount();
+    const open_alerts = [
+      { kind: "reserve_list", provider: "reserve_list", message: "x", opened_at: iso(2 * 60 * MINUTE) },
+    ];
+    await renderWithProviders(<SourceStatusCard transport={transport(answer({ open_alerts }))} />);
+    const row = await screen.findByTestId("admin-source-reserve");
+    expect(row.props.accessibilityLabel).toBe("Reserve copy of the list: Alert opened: 2h ago");
+    expect(screen.getByText("Need attention: 1")).toBeTruthy();
+  });
+
   it("maps missing: how many, even while the starts work", async () => {
     const data = worker({ maps_overdue: 3 });
     data.open_alerts = [
