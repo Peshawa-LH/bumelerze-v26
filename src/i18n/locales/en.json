@@ -1116,7 +1116,7 @@
     "pill": {
       "label": "I felt it!",
       "hint": "Opens the felt-report form",
-      "change": "Change my report",
+      "change": "Change report",
       "changeHint": "Opens the form again. Your new answer replaces the old one."
     },
     "numberedLabel": "{{number}} - {{label}}",

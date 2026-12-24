@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react-native";
-import { StyleSheet } from "react-native";
+import { Dimensions, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { HUB_PILL_MIN_WIDTH } from "@/features/eventhub/components/EventHubPill";
 import { useTabBarStore } from "@/features/tab-bar/store";
 
 import { FELT_PILL_MIN_WIDTH, FeltReportPill } from "../components/FeltReportPill";
@@ -24,6 +25,21 @@ describe("FeltReportPill", () => {
     expect(style.minWidth).toBe(FELT_PILL_MIN_WIDTH);
     expect(style.alignItems).toBe("center");
     expect(style.minHeight).toBe(48);
+  });
+
+  it("wraps instead of reaching the 'Who felt it?' pill at the other corner", async () => {
+    await render(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <FeltReportPill alreadyReported />
+      </SafeAreaProvider>,
+    );
+    const pill = screen.getByRole("button", { name: "Change report" });
+    const style = StyleSheet.flatten(pill.props.style);
+    // Both margins (16), the other pill, and a gap of 8 between the two.
+    expect(style.maxWidth).toBe(Dimensions.get("window").width - 32 - HUB_PILL_MIN_WIDTH - 8);
+    expect(StyleSheet.flatten(screen.getByText("Change report").props.style).textAlign).toBe(
+      "center",
+    );
   });
 
   describe("height above the bottom edge", () => {

@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { Event } from "@/features/events";
@@ -55,6 +55,7 @@ export function FeltReportPill({
   const { t } = useTranslation();
   const { colors, typography, spacing } = useTheme();
   const router = useRouter();
+  const { width: windowWidth } = useWindowDimensions();
   const label = t(alreadyReported ? "felt.pill.change" : "felt.pill.label");
   // Floats over a tab screen, on the same line as "Who felt it?" (the
   // home-indicator inset counts only while the tab bar has slid away).
@@ -102,6 +103,13 @@ export function FeltReportPill({
           // English "I felt it!" made a noticeably smaller target (owner,
           // 2026-10-08, from phone screenshots). Longer labels still grow.
           minWidth: FELT_PILL_MIN_WIDTH,
+          // "Change report" is longer than "I felt it!": on a narrow phone it
+          // wraps instead of reaching "Who felt it?" at the other corner.
+          ...(alreadyReported
+            ? {
+                maxWidth: windowWidth - 2 * spacing[4] - HUB_PILL_WIDTH - PILL_GAP,
+              }
+            : null),
           alignItems: "center",
           justifyContent: "center",
           opacity: pressed ? 0.9 : 1,
@@ -115,6 +123,7 @@ export function FeltReportPill({
           fontSize: typography.labelButton.fontSize,
           fontFamily: nativeFontFamily(typography.labelButton),
           ...READING_START,
+          ...(alreadyReported ? { textAlign: "center" as const } : null),
           fontWeight: typography.labelButton.fontWeight,
         }}
       >
@@ -125,6 +134,10 @@ export function FeltReportPill({
 }
 
 export const FELT_PILL_MIN_WIDTH = 128;
+/** `HUB_PILL_MIN_WIDTH` of the Event hub's pill (a test keeps them equal; the
+ * hub imports from this feature, so this one does not import from the hub). */
+const HUB_PILL_WIDTH = 152;
+const PILL_GAP = 8;
 
 const styles = StyleSheet.create({
   pill: {

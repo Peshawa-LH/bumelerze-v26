@@ -168,7 +168,7 @@ describe("Event page: Who felt it? pill", () => {
     try {
       await renderScreen(<EventDetailScreen />);
       expect(screen.queryByRole("button", { name: "I felt it!" })).toBeNull();
-      const change = screen.getByRole("button", { name: "Change my report" });
+      const change = screen.getByRole("button", { name: "Change report" });
       expect(change.props.accessibilityHint).toBe(
         "Opens the form again. Your new answer replaces the old one.",
       );
