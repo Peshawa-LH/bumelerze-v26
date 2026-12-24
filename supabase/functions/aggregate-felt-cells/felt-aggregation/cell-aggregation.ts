@@ -15,6 +15,7 @@ import type {
   AggregationInputReport,
   IndexMeans,
   Tier1InputReport,
+  Tier2Answers,
   Tier2InputReport,
 } from "./types.ts";
 
@@ -34,6 +35,28 @@ export const CDI_WEIGHTS: Record<keyof IndexMeans, number> = {
 };
 
 const INDEX_KEYS = Object.keys(CDI_WEIGHTS) as readonly (keyof IndexMeans)[];
+
+/** The seven answers that describe the shaking itself (every index of the
+ * formula except the building damage of window 2). */
+const SHAKING_KEYS = INDEX_KEYS.filter((key) => key !== "damage");
+
+/** Answered shaking questions from which a report counts by the formula. */
+export const MIN_SHAKING_ANSWERS = 5;
+
+/**
+ * Does this report count through the questionnaire (§3.2) or through its
+ * chosen level (§3.3)? At least five of the seven shaking questions must be
+ * answered, the shelf question (weight 5) among them. The formula adds up
+ * answers, so a skipped question lowers the result like an answer "no": a
+ * level VII report with "no damage" and no questionnaire came out as 1.0.
+ * Counted are the questions the formula really scores: from a moving car
+ * motion and standing never are, which leaves exactly five.
+ */
+export function countsByQuestionnaire(answers: Tier2Answers): boolean {
+  const scores = scoreTier2Report(answers);
+  const answered = SHAKING_KEYS.filter((key) => scores[key] !== null).length;
+  return scores.shelf !== null && answered >= MIN_SHAKING_ANSWERS;
+}
 
 /** Arithmetic mean over non-null values; `null` (not 0) when the list is
  * empty — §3.2 step 1: "Indices with no value are not counted. They DO NOT
@@ -178,13 +201,6 @@ export function applyCorroborationGate(
   };
 }
 
-function isTier1(r: AggregationInputReport): r is Tier1InputReport {
-  return r.tier === "tier1";
-}
-function isTier2(r: AggregationInputReport): r is Tier2InputReport {
-  return r.tier === "tier2";
-}
-
 /**
  * §3.2 step 1: "one report per device ID per event; a tier-2 submission
  * supersedes — not adds to — that device's tier-1 record." Deterministic:
@@ -216,8 +232,28 @@ export function aggregateCell(reports: readonly AggregationInputReport[]): Aggre
     return { ok: false, reason: "no_reports" };
   }
 
-  const tier2Reports = deduped.filter(isTier2);
-  const tier1Reports = deduped.filter(isTier1);
+  // A report with details counts by the formula only when the questionnaire
+  // was really answered (`countsByQuestionnaire`); otherwise by the level the
+  // person chose. Its damage answer then stays out of the index means (the
+  // caller's damage statistics keep it).
+  const tier2Reports: Tier2InputReport[] = [];
+  const tier1Reports: Tier1InputReport[] = [];
+  for (const report of deduped) {
+    if (report.tier === "tier1") {
+      tier1Reports.push(report);
+    } else if (
+      report.cartoonLevel === undefined ||
+      countsByQuestionnaire(report.answers)
+    ) {
+      tier2Reports.push(report);
+    } else {
+      tier1Reports.push({
+        tier: "tier1",
+        deviceId: report.deviceId,
+        cartoonLevel: report.cartoonLevel,
+      });
+    }
+  }
   const n2 = tier2Reports.length;
   const n1 = tier1Reports.length;
 

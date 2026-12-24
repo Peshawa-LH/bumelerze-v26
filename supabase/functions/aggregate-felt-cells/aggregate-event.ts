@@ -78,13 +78,10 @@ function reportTime(createdAt: string): number {
 }
 
 /** True when `candidate` should replace `current` as the reporter's one
- * report: a tier-2 report (it has details) beats a tier-1 one; within the
- * same tier the later `created_at` wins, then the larger report id (only so
- * the choice never depends on row order). */
+ * report: the later `created_at`, with or without details, because a
+ * correction replaces what the person said before (the Event hub counts the
+ * same way); an exact tie by report id, so the row order never decides. */
 function replacesReport(candidate: CellReport, current: CellReport): boolean {
-  if (candidate.tier !== current.tier) {
-    return candidate.tier === "tier2";
-  }
   const a = reportTime(candidate.createdAt);
   const b = reportTime(current.createdAt);
   if (a !== b) {

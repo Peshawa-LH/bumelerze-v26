@@ -360,3 +360,23 @@ describe("computeDamageDist / computeGroundEffectsDist", () => {
     expect(dist.byLevel).toEqual({ "1": 2, "3": 1 });
   });
 });
+
+describe("a report with details but without the questionnaire", () => {
+  it("counts with its level, and its damage stays in the damage statistics", () => {
+    const ids = ["r1", "r2", "r3"];
+    const reports = ids.map((id) =>
+      feltReportRow({ report_id: id, device_id: `dev-${id}`, cartoon_level: 7 }),
+    );
+    const details = ids.map((id) =>
+      detailRow({ felt_report_id: id, building_damage_level: 3, damage_typology: "lowrise" }),
+    );
+    const [group] = groupIntoCells(joinReportsAndDetails(reports, details)).filter(
+      (g) => g.precision === 5,
+    );
+    const cell = computeCellRow("evt-1", group!, 1);
+    expect(cell?.cdi).toBe(7);
+    expect(cell?.n_reports).toBe(3);
+    expect(cell?.n_tier2).toBe(0);
+    expect(cell?.damage_dist).toEqual({ byGrade: { "3": 3 }, byTypology: { lowrise: { "3": 3 } } });
+  });
+});

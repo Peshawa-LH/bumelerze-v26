@@ -30,6 +30,14 @@ own `felt-aggregation/` folder. Concretely that means:
 | `cdi-scoring.ts` | PART 2 (Q1-Q11 answer→index tables), §3.3 cartoon table | Per-report index extraction: `scoreTier2Report` (the 8 CWS indices, with the Q3 `getFeltFromOther` modifier chain and the R17 vehicle exclusion), `CARTOON_TO_INTENSITY` (tier-1 cartoon → CDI-path intensity, identity + 9.0 cap). |
 | `cell-aggregation.ts` | §3.2 (CDI algorithm), §3.3 (tier-1-only path + combination), §1.2/R14 (corroboration gate) | `computeIndexMeans`/`computeCWS`/`cdiFromCWS` (the §3.2 pipeline), `trimmedMeanIntensity` (§3.3), `applyCorroborationGate` (R14), `aggregateCell` (the end-to-end entry point: dedup → means → CWS → CDI → tier combination → floor/cap/round → display thresholds). |
 | `types.ts` | §3.5 storage shape | Input report shapes (`AggregationInputReport`, composed from `@/features/felt/types` answer enums) and `FeltCellAggregate` (mirrors `felt_cells` columns this module is responsible for: `cdi`, `cws`, `index_means`/`IndexMeans`, `n_reports`, `n_tier2`). |
+
+**When the questionnaire counts (2026-12-24).** A report goes through the CDI
+formula only when at least 5 of its 7 shaking questions are answered, the shelf
+question among them (`countsByQuestionnaire`). Otherwise it counts with the
+level the person chose, and its damage answer only enters the damage
+statistics. The formula adds up answers, so skipped questions pulled the result
+down: level VII with "no damage" and no questionnaire came out as 1.0.
+`nTier2` is the number of reports that went through the formula.
 | `index.ts` | — | Public barrel. |
 
 ## What is deliberately NOT here

@@ -16,6 +16,7 @@ export {
   cdiFromCWS,
   computeCWS,
   computeIndexMeans,
+  countsByQuestionnaire,
   trimmedMeanIntensity,
   CDI_WEIGHTS,
 } from "./cell-aggregation";

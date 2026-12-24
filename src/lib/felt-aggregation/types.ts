@@ -48,13 +48,9 @@ export interface Tier2InputReport extends AggregationInputReportBase {
   /**
    * The tier-1 cartoon pick this tier-2 submission superseded, if the
    * caller has it (§3.3: "every tier-2 user also made a tier-1 pick").
-   * Optional and NOT used by the §3.2/§3.3 CDI math (tier-2 supersedes,
-   * never adds to, its own tier-1 record) — the only consumer is the R14
-   * corroboration-gate evidence count in `cell-aggregation.ts`, which is
-   * described in terms of raw per-report levels ≥8 and would otherwise be
-   * blind to tier-2 respondents entirely. See that file's doc comment for
-   * the full reasoning; this is a documented interpretation, not a value
-   * pulled verbatim from the science pack.
+   * The §3.2 formula does not use it, but it is what the report counts
+   * with when the questionnaire was not really answered
+   * (`countsByQuestionnaire`). Also evidence for the R14 corroboration gate.
    */
   cartoonLevel?: CartoonLevel;
 }
@@ -127,5 +123,4 @@ export interface FeltCellAggregate {
  * real possibility for a caller (e.g. a cell whose only reports were all
  * later retracted), so it is modelled, not thrown. */
 export type AggregateCellOutcome =
-  | { ok: true; cell: FeltCellAggregate }
-  | { ok: false; reason: "no_reports" };
+  { ok: true; cell: FeltCellAggregate } | { ok: false; reason: "no_reports" };

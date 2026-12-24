@@ -1,7 +1,8 @@
 /**
  * One report per reporter per event (migration 0073): the reporter is the
- * report's account (`user_id`), else its legacy device id; a tier-2 report
- * beats a tier-1 one; within a tier the latest `created_at` wins. Applied
+ * report's account (`user_id`), else its legacy device id; the latest
+ * `created_at` wins, with or without details (a correction replaces what the
+ * person said before, as in the Event hub's counts). Applied
  * before `groupIntoCells`, so one person with many device ids, or with
  * reports in many cells, counts once for the whole event.
  */
@@ -126,18 +127,15 @@ describe("onePerReporter", () => {
     expect(p5Totals(rows).reports).toBe(4);
   });
 
-  it("a tier-2 report beats a tier-1 one, even an older one", () => {
+  it("the newest report wins, also over an older one with details", () => {
     const rows = [
       row({ report_id: "old-t2", device_id: "dev-1", user_id: USER, created_at: "2026-11-20T10:00:00+00:00" }),
       row({ report_id: "new-t1", device_id: "dev-2", user_id: USER, created_at: "2026-11-20T11:00:00+00:00" }),
     ];
-    const kept = onePerReporter(joinReportsAndDetails(rows, [details("old-t2")]));
-    expect(kept).toHaveLength(1);
-    expect(kept[0]?.reportId).toBe("old-t2");
-    expect(kept[0]?.tier).toBe("tier2");
-    // order of the rows does not matter
-    const reversed = onePerReporter(joinReportsAndDetails([...rows].reverse(), [details("old-t2")]));
-    expect(reversed[0]?.reportId).toBe("old-t2");
+    for (const order of [rows, [...rows].reverse()]) {
+      const kept = onePerReporter(joinReportsAndDetails(order, [details("old-t2")]));
+      expect(kept.map((r) => r.reportId)).toEqual(["new-t1"]);
+    }
   });
 
   it("within tier 1 the latest created_at wins, whatever the row order", () => {

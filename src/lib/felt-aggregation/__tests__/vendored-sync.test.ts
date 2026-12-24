@@ -92,6 +92,12 @@ describe("aggregateCell: vendored copy matches the source lib", () => {
     { name: "single not-felt tier2", reports: [tier2("d1", { felt: "no" })] },
     { name: "single not-felt tier1", reports: [tier1("d1", 1)] },
     {
+      name: "level VII with a damage answer only (the level counts)",
+      reports: [
+        { ...tier2("d1", { felt: "yes", buildingDamageLevel: 1 }), cartoonLevel: 7 },
+      ],
+    },
+    {
       name: "max CWS single report",
       reports: [
         tier2("d1", {
