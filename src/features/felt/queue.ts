@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { releaseDurablePhoto } from "@/lib/durable-photo-uri";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { restoreQueue } from "@/lib/resume-interrupted";
 
 import { getDeviceId } from "./device-id";
 // A real (value) import, not `import type` — this IS the transport we want
@@ -268,6 +269,8 @@ export const useFeltQueueStore = create<FeltQueueState>()(
       name: QUEUE_STORAGE_KEY,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ items: state.items }),
+      // A send cut off by the app closing goes again (it stayed unsent).
+      merge: restoreQueue,
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },
@@ -316,6 +319,18 @@ export async function enqueueTier1Report(
     createdAt: now,
     submittedAt: null,
   };
+
+  // A second answer for the same earthquake replaces the first: hidden here
+  // and never sent if it still waits; the server withdraws its own copy when
+  // the new one arrives (migration 0101).
+  if (tier1.eventId !== null) {
+    const store = useFeltQueueStore.getState();
+    for (const older of store.items) {
+      if (older.tier1.eventId === tier1.eventId && !older.withdrawnAt) {
+        store._patchItem(older.tier1.reportId, { withdrawnAt: now });
+      }
+    }
+  }
 
   useFeltQueueStore.getState()._addItem({
     tier1,
@@ -957,13 +972,24 @@ export function useQueueItemState(reportId: string | null): QueueItemState | nul
  * ever finds LOCAL queue items (this device's own submissions), never a
  * server-side felt-map lookup — there is no backend to query yet. */
 export function useOwnQueueItemForEvent(eventId: string | null): QueueItem | null {
-  return useFeltQueueStore((state) =>
-    eventId
-      ? (state.items.find(
-          (item) => item.tier1.eventId === eventId && !item.withdrawnAt,
-        ) ?? null)
-      : null,
-  );
+  return useFeltQueueStore((state) => {
+    if (!eventId) {
+      return null;
+    }
+    // The newest: a phone may still hold two from before a second answer
+    // replaced the first (26.5.21).
+    let own: QueueItem | null = null;
+    for (const item of state.items) {
+      if (
+        item.tier1.eventId === eventId &&
+        !item.withdrawnAt &&
+        (!own || item.tier1.createdAt >= own.tier1.createdAt)
+      ) {
+        own = item;
+      }
+    }
+    return own;
+  });
 }
 
 /**

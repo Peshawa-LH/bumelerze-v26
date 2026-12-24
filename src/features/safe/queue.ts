@@ -5,6 +5,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import type { EventRegistration } from "@/features/felt";
+import { restoreQueue } from "@/lib/resume-interrupted";
 
 import { LOCAL_RETENTION_MS } from "./constants";
 import type { PromptMemory } from "./relevance";
@@ -122,6 +123,8 @@ export const useCheckInStore = create<CheckInStoreState>()(
         handled: s.handled,
         lastAction: s.lastAction,
       }),
+      // A send cut off by the app closing goes again (it stayed unsent).
+      merge: restoreQueue,
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },

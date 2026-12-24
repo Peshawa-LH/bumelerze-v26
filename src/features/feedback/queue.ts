@@ -6,6 +6,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { getDeviceId } from "@/features/felt";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import { restoreQueue } from "@/lib/resume-interrupted";
 
 import { buildFeedbackContext } from "./context";
 // A real (value) import, not `import type` — this IS the transport selected
@@ -194,6 +195,8 @@ export const useFeedbackQueueStore = create<FeedbackQueueState>()(
       name: FEEDBACK_QUEUE_STORAGE_KEY,
       storage: createJSONStorage(() => AsyncStorage),
       partialize: (state) => ({ items: state.items }),
+      // A send cut off by the app closing goes again (it stayed unsent).
+      merge: restoreQueue,
       onRehydrateStorage: () => (state) => {
         state?.setHasHydrated(true);
       },
