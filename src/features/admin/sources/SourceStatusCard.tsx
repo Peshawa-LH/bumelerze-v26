@@ -33,6 +33,7 @@ const ROW_ALERT_KINDS = new Set([
   "github_token",
   "maps_missing",
   "reserve_list",
+  "felt_map",
 ]);
 
 /** GitHub's answer to a start when the token has ended or was withdrawn. */
@@ -194,6 +195,20 @@ export function sourceStatusRows(
       lines: [
         t("admin.sources.alertOpened", {
           ago: agoText(t, locale, reserve.openedAt, now),
+        }),
+      ],
+    });
+  }
+  const feltMap = status.openAlerts.find((alert) => alert.kind === "felt_map");
+  if (feltMap) {
+    rows.push({
+      key: "felt-map",
+      name: t("eventDetail.feltMap.sectionTitle"),
+      tone: "attention",
+      lines: [
+        t("admin.sources.feltMapLate"),
+        t("admin.sources.alertOpened", {
+          ago: agoText(t, locale, feltMap.openedAt, now),
         }),
       ],
     });

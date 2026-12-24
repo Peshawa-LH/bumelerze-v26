@@ -3226,6 +3226,7 @@
       "late": "Late. Last data: {{ago}}",
       "alertOpened": "Alert opened: {{ago}}",
       "reserveList": "Reserve copy of the list",
+      "feltMapLate": "Not updated properly for more than 20 minutes",
       "lastError": "Last error: {{error}}",
       "worker": {
         "name": "SHAKEmap worker",

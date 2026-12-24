@@ -365,16 +365,52 @@ describe("the worker's warnings (migration 0096)", () => {
   });
 
   it("gives the reserve list its own line only while its warning is open", async () => {
-    const quiet = await renderWithProviders(<SourceStatusCard transport={transport(answer())} />);
+    const quiet = await renderWithProviders(
+      <SourceStatusCard transport={transport(answer())} />,
+    );
     await waitFor(() => expect(screen.getByTestId("admin-source-usgs")).toBeTruthy());
     expect(screen.queryByTestId("admin-source-reserve")).toBeNull();
     await quiet.unmount();
     const open_alerts = [
-      { kind: "reserve_list", provider: "reserve_list", message: "x", opened_at: iso(2 * 60 * MINUTE) },
+      {
+        kind: "reserve_list",
+        provider: "reserve_list",
+        message: "x",
+        opened_at: iso(2 * 60 * MINUTE),
+      },
     ];
-    await renderWithProviders(<SourceStatusCard transport={transport(answer({ open_alerts }))} />);
+    await renderWithProviders(
+      <SourceStatusCard transport={transport(answer({ open_alerts }))} />,
+    );
     const row = await screen.findByTestId("admin-source-reserve");
-    expect(row.props.accessibilityLabel).toBe("Reserve copy of the list: Alert opened: 2h ago");
+    expect(row.props.accessibilityLabel).toBe(
+      "Reserve copy of the list: Alert opened: 2h ago",
+    );
+    expect(screen.getByText("Need attention: 1")).toBeTruthy();
+  });
+
+  it("the felt map has a line only while its warning is open (0099)", async () => {
+    const quiet = await renderWithProviders(
+      <SourceStatusCard transport={transport(answer())} />,
+    );
+    await screen.findByText("All sources are working");
+    expect(screen.queryByTestId("admin-source-felt-map")).toBeNull();
+    await quiet.unmount();
+    const open_alerts = [
+      {
+        kind: "felt_map",
+        provider: "felt_map",
+        message: "x",
+        opened_at: iso(2 * 60 * MINUTE),
+      },
+    ];
+    await renderWithProviders(
+      <SourceStatusCard transport={transport(answer({ open_alerts }))} />,
+    );
+    const row = await screen.findByTestId("admin-source-felt-map");
+    expect(row.props.accessibilityLabel).toBe(
+      "Felt map: Not updated properly for more than 20 minutes. Alert opened: 2h ago",
+    );
     expect(screen.getByText("Need attention: 1")).toBeTruthy();
   });
 
@@ -398,6 +434,33 @@ describe("the worker's warnings (migration 0096)", () => {
     expect(label).not.toMatch(/admin\.sources|Waiting|ends on|\{\{/);
     expect(label).toContain(locale === "kmr" ? "2027" : "٢٠٢٧");
   });
+});
+
+it.each([
+  ["ckb", "نەخشەی هەستکراو"],
+  ["kmr", "Nexşeya hîskirinê"],
+  ["ar", "خريطة الشعور بالزلزال"],
+])("%s: the felt map's warning is translated", async (locale, name) => {
+  await i18n.changeLanguage(locale);
+  const open_alerts = [
+    {
+      kind: "felt_map",
+      provider: "felt_map",
+      message: "x",
+      opened_at: iso(2 * 60 * MINUTE),
+    },
+  ];
+  await renderWithProviders(
+    <SourceStatusCard transport={transport(answer({ open_alerts }))} />,
+  );
+  const label = String(
+    (await screen.findByTestId("admin-source-felt-map")).props.accessibilityLabel,
+  );
+  expect(label.startsWith(`${name}: `)).toBe(true);
+  expect(label).toContain(locale === "kmr" ? "20" : "٢٠");
+  expect(label).not.toMatch(/admin\.sources|Not updated|\{\{/);
+  await cleanup();
+  await i18n.changeLanguage("en");
 });
 
 describe("parseSourceStatus", () => {

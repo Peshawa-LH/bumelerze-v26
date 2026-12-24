@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { selectFeltMapCells } from "./cell-selection";
@@ -73,6 +74,9 @@ export function useFeltMap(
     refetchIntervalInBackground: false,
   });
 
+  const data = query.data;
+  const cells = useMemo(() => selectFeltMapCells(data ?? []), [data]);
+
   if (!configured) {
     return {
       status: "hidden",
@@ -93,7 +97,6 @@ export function useFeltMap(
     };
   }
 
-  const cells = selectFeltMapCells(query.data ?? []);
   const totalReports = cells.reduce((sum, cell) => sum + cell.n_reports, 0);
 
   return {

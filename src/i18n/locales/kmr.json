@@ -3226,6 +3226,7 @@
       "late": "Dereng. Daneya dawî: {{ago}}",
       "alertOpened": "Hişyarî vebû: {{ago}}",
       "reserveList": "Kopiya yedek a lîsteyê",
+      "feltMapLate": "Zêdetirî 20 deqeyan e ku bi awayekî rast nehatiye rojanekirin",
       "lastError": "Xeletiya dawî: {{error}}",
       "worker": {
         "name": "Xebatkarê SHAKEmap",

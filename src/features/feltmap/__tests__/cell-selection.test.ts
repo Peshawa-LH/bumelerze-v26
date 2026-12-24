@@ -74,4 +74,37 @@ describe("selectFeltMapCells", () => {
   it("returns an empty array for an empty input", () => {
     expect(selectFeltMapCells([])).toEqual([]);
   });
+
+  it("drops a p4 rollup that only has p6 descendants", () => {
+    const cells = selectFeltMapCells([
+      row({ geohash: "tn26", precision: 4 }),
+      row({ geohash: "tn263c", precision: 6 }),
+    ]);
+    expect(cells.map((c) => c.geohash)).toEqual(["tn263c"]);
+  });
+
+  it("a finer square without a colour does not hide its parent", () => {
+    const cells = selectFeltMapCells([
+      row({ geohash: "tn263", precision: 5 }),
+      row({ geohash: "tn263c", precision: 6, cdi: null }),
+    ]);
+    expect(cells.map((c) => c.geohash)).toEqual(["tn263"]);
+  });
+
+  it("does not compare every square with every other one", () => {
+    let looks = 0;
+    const digits = "0123456789bcdefghjkmnpqrstuvwxyz";
+    const rows = Array.from({ length: 3000 }, (_, i) => {
+      const geohash = `t${digits[i >> 10]}${digits[(i >> 5) & 31]}${digits[i & 31]}0`;
+      return Object.defineProperty(row({ geohash, precision: 5 }), "geohash", {
+        enumerable: true,
+        get: () => {
+          looks += 1;
+          return geohash;
+        },
+      });
+    });
+    expect(selectFeltMapCells(rows)).toHaveLength(3000);
+    expect(looks).toBeLessThan(300_000); // pairwise: about 9 million
+  });
 });

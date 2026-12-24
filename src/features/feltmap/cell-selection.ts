@@ -30,14 +30,15 @@ export function selectFeltMapCells(rows: readonly FeltCellRow[]): FeltCellRow[] 
     (row): row is FeltCellRow & { cdi: number } => row.cdi !== null,
   );
 
-  const leaves = withCdi.filter(
-    (row) =>
-      !withCdi.some(
-        (other) =>
-          other.geohash.length > row.geohash.length &&
-          other.geohash.startsWith(row.geohash),
-      ),
-  );
+  // Every coarser area that has a finer square inside it. Looked up instead
+  // of compared pair by pair: there can be thousands of squares.
+  const refined = new Set<string>();
+  for (const { geohash } of withCdi) {
+    for (let length = 1; length < geohash.length; length += 1) {
+      refined.add(geohash.slice(0, length));
+    }
+  }
+  const leaves = withCdi.filter((row) => !refined.has(row.geohash));
 
   return [...leaves].sort((a, b) => a.geohash.localeCompare(b.geohash));
 }
