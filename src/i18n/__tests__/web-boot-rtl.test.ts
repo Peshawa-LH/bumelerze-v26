@@ -186,6 +186,29 @@ describe("web boot: RTL persistence without an infinite reload loop", () => {
     expect(dirAttribute()).toBe("ltr");
   });
 
+  it("names the letters of text without a font of its own (city names on our maps)", () => {
+    jest.resetModules();
+    globalWithDom.localStorage = makeFakeLocalStorage();
+    installFakeDocument();
+    const styles: { id: string; textContent: string }[] = [];
+    Object.assign((globalThis as unknown as { document: object }).document, {
+      getElementById: (id: string) => styles.find((style) => style.id === id) ?? null,
+      createElement: () => ({ id: "", textContent: "" }),
+      head: {
+        appendChild: (style: { id: string; textContent: string }) => styles.push(style),
+      },
+    });
+
+    loadI18nModule();
+
+    const css = styles.map((style) => style.textContent).join(" ");
+    // On the body only: it is inherited, so a drawing or an icon that names
+    // its own font keeps it, and the right-to-left rule still wins.
+    expect(css).toMatch(/(^|[ }])body \{ font-family: -apple-system,[^}]*sans-serif; \}/);
+    expect(css).toMatch(/html\[dir="rtl"\] body \* \{ font-family: "Vazirmatn-Regular"/);
+    expect(css).not.toContain("!important");
+  });
+
   it("seeds <html lang> from the persisted locale at boot (B-9)", () => {
     jest.resetModules();
     const storage = makeFakeLocalStorage();

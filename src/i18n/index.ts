@@ -280,6 +280,10 @@ function applyDocumentFontWeb(): void {
   const style = document.createElement("style");
   style.id = WEB_FONT_STYLE_ID;
   style.textContent =
+    // The browser's own default is a serif face, which showed in text drawn
+    // inside an SVG under English and Kurmanji (city names on the shakemap
+    // and the felt map, chart labels). Same faces as react-native-web's.
+    'body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; } ' +
     'html[dir="rtl"] body, html[dir="rtl"] body * { ' +
     // NO `!important`. It was added as a net for React Navigation's inline
     // system font, and it also overrode `@expo/vector-icons`' inline
