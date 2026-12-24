@@ -41,6 +41,13 @@ class FakeDb implements Db {
     return id ? (this.sourceRecords.get(id) ?? null) : null;
   }
 
+  async findSourceRecords(provider: string, providerEventIds: string[]) {
+    const found = await Promise.all(
+      providerEventIds.map((id) => this.findSourceRecord(provider, id)),
+    );
+    return found.filter((stored) => stored !== null);
+  }
+
   async updateSourceRecord(sourceRecordId: string, record: RawSourceRecord) {
     const existing = this.sourceRecords.get(sourceRecordId);
     if (!existing) throw new Error(`updateSourceRecord: unknown id ${sourceRecordId}`);
@@ -321,6 +328,8 @@ describe("ingestChannel — per-record error tolerance", () => {
         }
         return db.findSourceRecord(provider, providerEventId);
       },
+      findSourceRecords: (provider, providerEventIds) =>
+        db.findSourceRecords(provider, providerEventIds),
       updateSourceRecord: (sourceRecordId, record) => db.updateSourceRecord(sourceRecordId, record),
       createSourceRecordViaEventRegistry: (record) => db.createSourceRecordViaEventRegistry(record),
       fetchSourceRecordsForEvent: (eventId) => db.fetchSourceRecordsForEvent(eventId),

@@ -181,4 +181,6 @@ export interface ChannelIngestSummary {
   unchanged: number;
   errors: number;
   results: RecordResult[];
+  /** The one read of the known records failed; each was looked up alone. */
+  lookupError?: string;
 }

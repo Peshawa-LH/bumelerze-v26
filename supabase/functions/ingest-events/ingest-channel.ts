@@ -26,6 +26,8 @@ import type {
 
 export interface Db {
   findSourceRecord(provider: string, providerEventId: string): Promise<StoredSourceRecord | null>;
+  /** The known ones among these ids of one provider, in as few reads as possible. */
+  findSourceRecords(provider: string, providerEventIds: string[]): Promise<StoredSourceRecord[]>;
   updateSourceRecord(sourceRecordId: string, record: RawSourceRecord): Promise<void>;
   /** First-sight path: resolves/creates the canonical event (via the
    * existing `upsert_event_from_client` RPC in the real implementation) and
@@ -42,8 +44,38 @@ async function recomputeDerivation(db: Db, eventId: string): Promise<void> {
   await db.applyDerivedFields(eventId, derived);
 }
 
-async function ingestOneRecord(db: Db, record: RawSourceRecord): Promise<RecordResult> {
-  const existing = await db.findSourceRecord(record.provider, record.providerEventId);
+const keyOf = (record: { provider: string; providerEventId: string }) =>
+  `${record.provider} ${record.providerEventId}`;
+
+/** What is already stored for these records, read together. Nearly every run
+ * finds only known, unchanged records, and one request per record was nearly half of
+ * all the server's log. Only a shortcut: a record missing here is looked up
+ * on its own before it counts as new. */
+async function readKnown(
+  db: Db,
+  records: RawSourceRecord[],
+): Promise<Map<string, StoredSourceRecord>> {
+  const ids = new Map<string, Set<string>>();
+  for (const { provider, providerEventId } of records) {
+    ids.set(provider, (ids.get(provider) ?? new Set()).add(providerEventId));
+  }
+  const known = new Map<string, StoredSourceRecord>();
+  for (const [provider, wanted] of ids) {
+    for (const stored of await db.findSourceRecords(provider, [...wanted])) {
+      known.set(keyOf(stored), stored);
+    }
+  }
+  return known;
+}
+
+async function ingestOneRecord(
+  db: Db,
+  record: RawSourceRecord,
+  known: Map<string, StoredSourceRecord>,
+): Promise<RecordResult> {
+  const key = keyOf(record);
+  const existing =
+    known.get(key) ?? (await db.findSourceRecord(record.provider, record.providerEventId));
 
   if (existing) {
     if (!sourceRecordChanged(existing, record)) {
@@ -54,6 +86,9 @@ async function ingestOneRecord(db: Db, record: RawSourceRecord): Promise<RecordR
         eventId: existing.eventId,
       };
     }
+    // From here on the copy read at the start is old: an agency that lists
+    // the same earthquake twice gets a fresh look the second time.
+    known.delete(key);
     await db.updateSourceRecord(existing.sourceRecordId, record);
     await recomputeDerivation(db, existing.eventId);
     return {
@@ -84,9 +119,18 @@ export async function ingestChannel(
   let unchanged = 0;
   let errors = 0;
 
+  let known = new Map<string, StoredSourceRecord>();
+  let lookupError: string | undefined;
+  try {
+    known = await readKnown(db, fetchResult.records);
+  } catch (error) {
+    // The run goes on with one look per record, as it did before.
+    lookupError = error instanceof Error ? error.message : String(error);
+  }
+
   for (const record of fetchResult.records) {
     try {
-      const result = await ingestOneRecord(db, record);
+      const result = await ingestOneRecord(db, record, known);
       results.push(result);
       if (result.outcome === "created") created += 1;
       else if (result.outcome === "updated") updated += 1;
@@ -111,5 +155,6 @@ export async function ingestChannel(
     unchanged,
     errors,
     results,
+    ...(lookupError === undefined ? {} : { lookupError }),
   };
 }

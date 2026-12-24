@@ -125,6 +125,32 @@ export async function findSourceRecord(
   return data ? mapSourceRecordRow(data as unknown as SourceRecordRow) : null;
 }
 
+/** Ids in one read: about 2,000 characters of address, far under the
+ * server's limit, and far under its 1,000 rows an answer. */
+const IDS_PER_READ = 100;
+
+/** The already-known rows among these ids of one provider, 100 ids a read.
+ * An id that is not known is left out of the answer. */
+export async function findSourceRecords(
+  client: SupabaseClient,
+  provider: string,
+  providerEventIds: string[],
+): Promise<StoredSourceRecord[]> {
+  const found: StoredSourceRecord[] = [];
+  for (let i = 0; i < providerEventIds.length; i += IDS_PER_READ) {
+    const { data, error } = await client
+      .from("event_source_records")
+      .select(SOURCE_RECORD_COLUMNS)
+      .eq("provider", provider)
+      .in("provider_event_id", providerEventIds.slice(i, i + IDS_PER_READ));
+    if (error) {
+      throw new Error(`findSourceRecords(${provider}): ${error.message}`);
+    }
+    found.push(...((data ?? []) as unknown as SourceRecordRow[]).map(mapSourceRecordRow));
+  }
+  return found;
+}
+
 /** Updates an already-known source record in place with a freshly-fetched
  * revision — the "record changed since last poll" path
  * (`matching.ts`'s `sourceRecordChanged`). Never touches `event_id`: which

@@ -48,6 +48,7 @@ import {
   createSourceRecordViaEventRegistry,
   fetchSourceRecordsForEvent,
   findSourceRecord,
+  findSourceRecords,
   recordFeedHeartbeat,
   updateSourceRecord,
 } from "./db.ts";
@@ -191,6 +192,8 @@ Deno.serve(async (req: Request) => {
     const db: Db = {
       findSourceRecord: (provider, providerEventId) =>
         findSourceRecord(client, provider, providerEventId),
+      findSourceRecords: (provider, providerEventIds) =>
+        findSourceRecords(client, provider, providerEventIds),
       updateSourceRecord: (sourceRecordId, record) =>
         updateSourceRecord(client, sourceRecordId, record),
       createSourceRecordViaEventRegistry: (record) =>
@@ -202,6 +205,12 @@ Deno.serve(async (req: Request) => {
     };
 
     const summary = await ingestChannel(fetchResult, db);
+    if (summary.lookupError) {
+      log("error", requestId, "reading the known records together failed", {
+        channel: summary.channel,
+        error: summary.lookupError,
+      });
+    }
     log("info", requestId, "done", {
       channel: summary.channel,
       created: summary.created,

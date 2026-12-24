@@ -140,6 +140,11 @@ Three independent layers:
    short-circuit** (migrations 0011/0012) — already proven by that
    function's own tests/usage in the felt-report flow.
 
+The records a run already knows are read together, 100 ids a request
+(`findSourceRecords`); a record that read does not return is looked up alone
+before it counts as new. Until 2026-12-24 every record had its own request,
+about 14,700 a day.
+
 Replaying the exact same channel fetch twice produces the exact same
 database state: no duplicate event, no duplicate source record.
 `__tests__/ingest-channel.test.ts` proves this directly against an in-memory
