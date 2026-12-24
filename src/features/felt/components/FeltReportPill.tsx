@@ -26,6 +26,9 @@ interface FeltReportPillProps {
    * network call), so it doesn't affect the one-tap panic-time promise.
    */
   event?: Event | null;
+  /** The person already reported this earthquake: the pill then changes that
+   * report (the new answer replaces it) instead of offering a second one. */
+  alreadyReported?: boolean;
 }
 
 /**
@@ -44,10 +47,15 @@ export const FELT_PILL_CLEARANCE = 16 + 56 + 12;
  * Event Detail (`app/(tabs)/(home)/index.tsx`,
  * `app/(tabs)/(home,map,sensor,profile,settings)/event/[id].tsx`).
  */
-export function FeltReportPill({ eventId = null, event = null }: FeltReportPillProps) {
+export function FeltReportPill({
+  eventId = null,
+  event = null,
+  alreadyReported = false,
+}: FeltReportPillProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing } = useTheme();
   const router = useRouter();
+  const label = t(alreadyReported ? "felt.pill.change" : "felt.pill.label");
   // Floats over a tab screen, on the same line as "Who felt it?" (the
   // home-indicator inset counts only while the tab bar has slid away).
   const bottom = useFloatingBottomOffset(spacing[4]);
@@ -55,8 +63,8 @@ export function FeltReportPill({ eventId = null, event = null }: FeltReportPillP
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t("felt.pill.label")}
-      accessibilityHint={t("felt.pill.hint")}
+      accessibilityLabel={label}
+      accessibilityHint={t(alreadyReported ? "felt.pill.changeHint" : "felt.pill.hint")}
       onPress={() =>
         router.push(
           eventId
@@ -110,7 +118,7 @@ export function FeltReportPill({ eventId = null, event = null }: FeltReportPillP
           fontWeight: typography.labelButton.fontWeight,
         }}
       >
-        {t("felt.pill.label")}
+        {label}
       </Text>
     </Pressable>
   );

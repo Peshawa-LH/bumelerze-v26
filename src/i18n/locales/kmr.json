@@ -1116,7 +1116,9 @@
     "numberedLabel": "{{number}} - {{label}}",
     "pill": {
       "label": "Min hîs kir!",
-      "hint": "Forma ragihandina hîskirinê vedike"
+      "hint": "Forma ragihandina hîskirinê vedike",
+      "change": "Rapora min biguherîne",
+      "changeHint": "Formê ji nû ve vedike. Bersiva te ya nû şûna ya kevin digire."
     },
     "tier1": {
       "title": "Te çawa hîs kir?",

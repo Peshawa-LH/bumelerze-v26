@@ -5,6 +5,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
 import type { Event } from "@/features/events";
+import { useFeltQueueStore } from "@/features/felt/queue";
 
 /**
  * The "Who felt it?" pill on the real event page: present next to (not instead
@@ -137,5 +138,49 @@ describe("Event page: Who felt it? pill", () => {
     });
     await renderScreen(<EventDetailScreen />);
     expect(screen.queryByRole("button", { name: "Who felt it?" })).toBeNull();
+  });
+
+  it("offers to change the report instead of a second one after the person reported", async () => {
+    mockEvent = buildEvent();
+    useFeltQueueStore.setState({
+      items: [
+        {
+          tier1: {
+            reportId: "mine",
+            deviceId: "phone",
+            eventId: mockEvent.id,
+            eventRegistration: null,
+            cartoonLevel: 4,
+            location: { quality: "gps", lat: 35.5, lon: 45.4 },
+            feltAt: 1,
+            createdAt: 1,
+            submittedAt: 2,
+          },
+          tier2: null,
+          state: "submitted",
+          attempts: 0,
+          lastAttemptAt: null,
+          nextRetryAt: null,
+          photoState: null,
+        },
+      ],
+    });
+    try {
+      await renderScreen(<EventDetailScreen />);
+      expect(screen.queryByRole("button", { name: "I felt it!" })).toBeNull();
+      const change = screen.getByRole("button", { name: "Change my report" });
+      expect(change.props.accessibilityHint).toBe(
+        "Opens the form again. Your new answer replaces the old one.",
+      );
+      await fireEvent.press(change);
+      expect(mockPush).toHaveBeenCalledWith(
+        expect.objectContaining({
+          pathname: "/felt-report",
+          params: expect.objectContaining({ eventId: mockEvent.id }),
+        }),
+      );
+    } finally {
+      useFeltQueueStore.setState({ items: [] });
+    }
   });
 });

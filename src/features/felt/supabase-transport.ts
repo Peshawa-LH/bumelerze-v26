@@ -39,6 +39,8 @@ const FELT_PHOTOS_BUCKET = "felt-photos";
  * felt_report_id unique constraint) — used below to make retries of an
  * already-succeeded insert idempotent instead of a user-visible failure. */
 const POSTGRES_UNIQUE_VIOLATION = "23505";
+/** One live report per phone and earthquake (migration 0064). */
+const ONE_LIVE_REPORT_INDEX = "felt_reports_device_event_live_uq";
 /** `invalid_parameter_value`: the felt functions' not_found / invalid. */
 const POSTGRES_INVALID_PARAMETER = "22023";
 /** `insufficient_privilege`: a row-level security refusal. */
@@ -570,6 +572,16 @@ export const SupabaseTransport: FeltTransport = {
 
     if (!error) {
       return { outcome: "submitted", serverReportId: report.reportId };
+    }
+    if (
+      error.code === POSTGRES_UNIQUE_VIOLATION &&
+      error.message?.includes(ONE_LIVE_REPORT_INDEX)
+    ) {
+      // Not this report: another live one of this phone for the earthquake.
+      // The server replaces the older one by itself (migration 0101), so
+      // this is two sends at the same moment, or a report another account
+      // sent from this phone. Never "sent"; the next try decides.
+      return { outcome: "failed", retryable: true };
     }
     if (error.code === POSTGRES_UNIQUE_VIOLATION) {
       // report_id is the client-generated UUID reused as the row's PK

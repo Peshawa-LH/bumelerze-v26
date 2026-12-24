@@ -365,7 +365,11 @@ export default function EventDetailScreen() {
          * stays available regardless, since it's associated to a regional
          * event by `resolveHomeFeltAssociation` in the first place). */}
         {event && event.isRegional ? (
-          <FeltReportPill eventId={event.id} event={event} />
+          <FeltReportPill
+            eventId={event.id}
+            event={event}
+            alreadyReported={ownReport !== null}
+          />
         ) : null}
         {/* "Who felt it?" (Event hub), the mirror pill at the opposite
          * corner; applies its own regional + activity/recency rule. */}

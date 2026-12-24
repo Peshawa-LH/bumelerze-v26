@@ -363,6 +363,21 @@ describe("SupabaseTransport.submitTier1", () => {
     });
   });
 
+  it("another live report of this phone for the earthquake is not 'sent': it tries again", async () => {
+    const { SupabaseTransport } = loadTransport();
+    const supabaseLib = loadMockedSupabaseLib();
+    const client = mockClientWithInsertResult({
+      code: "23505",
+      message:
+        'duplicate key value violates unique constraint "felt_reports_device_event_live_uq"',
+    });
+    supabaseLib.getSupabaseClient.mockReturnValue(client);
+
+    const result = await SupabaseTransport.submitTier1(SAMPLE_TIER1);
+
+    expect(result).toEqual({ outcome: "failed", retryable: true });
+  });
+
   it("returns a retryable failure for any other insert error", async () => {
     const { SupabaseTransport } = loadTransport();
     const supabaseLib = loadMockedSupabaseLib();
