@@ -86,7 +86,16 @@ export function selectHomeFeedEvents(
 ): HomeFeedPolicyResult {
   const dedupedById = new Map<string, Event>();
   for (const event of pool) {
-    if (event.isRegional) {
+    if (!event.isRegional) {
+      continue;
+    }
+    // Both lists can carry it, and the M6+ one is kept for hours: the
+    // agency's latest version counts, else a corrected magnitude stays old.
+    const other = dedupedById.get(event.id);
+    if (
+      !other ||
+      event.provenance.providerUpdatedAt > other.provenance.providerUpdatedAt
+    ) {
       dedupedById.set(event.id, event);
     }
   }

@@ -37,6 +37,27 @@ function makeEvent(
 }
 
 describe("selectHomeFeedEvents", () => {
+  it("shows the newest version of an earthquake that both lists carry", () => {
+    // The M6+ list is kept for 12 hours, so its copy can be the older one;
+    // on a phone that was offline it can also be the newer one.
+    const at = (mag: number, updated: number) => {
+      const event = makeEvent("us7000strong", { mag });
+      return {
+        ...event,
+        provenance: { ...event.provenance, providerUpdatedAt: updated },
+      };
+    };
+    const older = at(6.1, NOW - 60_000);
+    const newer = at(6.9, NOW);
+    for (const pool of [
+      [newer, older],
+      [older, newer],
+    ]) {
+      const { events } = selectHomeFeedEvents(pool, NOW);
+      expect(events.map((e) => e.magnitude.value)).toEqual([6.9]);
+    }
+  });
+
   it("keeps the baseline window and baseline floor when the baseline already meets the minimum card count", () => {
     // 5 events inside the baseline (30d) window at/above the baseline
     // floor — exactly HOME_FEED_MIN_CARDS, so the sparse ladder stops
