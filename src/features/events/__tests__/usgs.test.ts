@@ -73,14 +73,34 @@ describe("fetchUsgsEventById", () => {
     await expect(fetchUsgsEventById("does-not-exist")).resolves.toBeNull();
   });
 
-  it("returns null (not a throw) when the HTTP request itself fails", async () => {
-    global.fetch = jest.fn().mockResolvedValue({
-      ok: false,
-      status: 500,
-      json: () => Promise.reject(new Error("should not be called")),
-    }) as unknown as typeof fetch;
+  it.each([400, 404, 409, 410])(
+    "HTTP %i: USGS does not have it, so null",
+    async (status) => {
+      mockFetchOnce(null, false, status);
+
+      await expect(fetchUsgsEventById("gfz2026xtre")).resolves.toBeNull();
+    },
+  );
+
+  it("HTTP 204: null", async () => {
+    mockFetchOnce(null, true, 204);
 
     await expect(fetchUsgsEventById("us2000bmcg")).resolves.toBeNull();
+  });
+
+  it.each([429, 500, 503])(
+    "HTTP %i is no answer about the id: it throws",
+    async (status) => {
+      mockFetchOnce(null, false, status);
+
+      await expect(fetchUsgsEventById("us2000bmcg")).rejects.toThrow(String(status));
+    },
+  );
+
+  it("a lost connection throws", async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+
+    await expect(fetchUsgsEventById("us2000bmcg")).rejects.toThrow("Failed to fetch");
   });
 
   it("returns null (not a throw) for a structurally unrecognizable payload", async () => {

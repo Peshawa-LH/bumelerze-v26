@@ -78,6 +78,7 @@ const mockEmptyFeed = {
 let mockRegionEvents: Event[] = [];
 let mockResolvedBumelerzeId: string | null = null;
 const mockUseBumelerzeId = jest.fn();
+const mockKeepEvent = jest.fn();
 
 jest.mock("@/features/events", () => {
   const actual = jest.requireActual("@/features/events");
@@ -87,6 +88,9 @@ jest.mock("@/features/events", () => {
     useWorldEvents: () => ({ ...mockEmptyFeed, events: [] }),
     useEventById: () => ({ event: null, isLoading: false, isError: false }),
     useEventByBumelerzeId: () => ({ event: null, isLoading: false, isError: false }),
+    keepEventForBumelerzeId: (_client: unknown, event: Event, id: string) => {
+      mockKeepEvent(event.id, id, mockReplace.mock.calls.length);
+    },
     useBumelerzeId: (...args: unknown[]) => {
       mockUseBumelerzeId(...args);
       return { bumelerzeId: mockResolvedBumelerzeId };
@@ -163,6 +167,8 @@ describe("Event Detail: provider-id -> bml-id redirect", () => {
     await waitFor(() => {
       expect(mockReplace).toHaveBeenCalledWith("/event/bml20260456");
     });
+    // Handed over before the switch, so the page keeps showing it.
+    expect(mockKeepEvent).toHaveBeenCalledWith("us7000zzzz", "bml20260456", 0);
   });
 
   it("never redirects when the route is already a bml id", async () => {

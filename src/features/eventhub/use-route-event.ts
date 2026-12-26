@@ -21,7 +21,11 @@ import {
 export interface RouteEvent {
   event: Event | null;
   isLoading: boolean;
+  /** Nobody knows this earthquake. */
   isNotFound: boolean;
+  /** Nobody could say: the server or the connection failed. */
+  isUnavailable: boolean;
+  retry: () => void;
   /** The route param is a `bml` id (not a provider id). */
   routeIsBumelerzeId: boolean;
   /** The bml id of a curated Historical event reached by its provider id. */
@@ -120,16 +124,26 @@ export function useRouteEvent(id: string | undefined): RouteEvent {
     [hiddenIndex, routeId, staticProviderIdAlias, staticBumelerzeIdAlias, event],
   );
 
-  const isLoading =
+  const lookup = routeIsBumelerzeId ? byBumelerzeId : byId;
+  // USGS only knows its own ids: an EMSC or GEOFON one it does not know may
+  // be in the list that could not be loaded.
+  const isUnavailable =
     !event &&
-    (region.isInitialLoading ||
-      world.isInitialLoading ||
-      (routeIsBumelerzeId ? byBumelerzeId.isLoading : byId.isLoading));
+    (lookup.isError ||
+      (!routeIsBumelerzeId && !lookup.isLoading && region.isHardError === true));
+  const isLoading =
+    !event && !isUnavailable && (region.isInitialLoading || lookup.isLoading);
+  const retry = () => {
+    lookup.retry();
+    void region.refetch();
+  };
 
   return {
     event,
     isLoading,
-    isNotFound: !event && !isLoading,
+    isNotFound: !event && !isLoading && !isUnavailable,
+    isUnavailable,
+    retry,
     routeIsBumelerzeId,
     staticBumelerzeIdAlias,
     hidden,

@@ -7,6 +7,7 @@ import { HeaderBackButton } from "@/components/HeaderBackButton";
 import { isBumelerzeId } from "@/features/events";
 import { EventHubContent, useRouteEvent } from "@/features/eventhub";
 import { EarthquakeRemoved } from "@/features/eventhub/components/EarthquakeRemoved";
+import { EventUnavailable } from "@/features/eventhub/components/EventUnavailable";
 import { HiddenEventBanner } from "@/features/eventhub/components/HiddenEventBanner";
 import { useHiddenRouteGate } from "@/features/eventhub/hidden-route";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
@@ -82,6 +83,11 @@ export default function EventHubScreen() {
           <Text style={[bodyStyle, { padding: spacing[5] }]}>
             {t("eventDetail.loading")}
           </Text>
+        ) : null}
+        {gate.mode === "show" && route.isUnavailable ? (
+          <View style={{ padding: spacing[5] }}>
+            <EventUnavailable onRetry={route.retry} />
+          </View>
         ) : null}
         {isNotFound ? (
           <Text style={[bodyStyle, { padding: spacing[5] }]}>

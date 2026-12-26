@@ -111,6 +111,73 @@ describe("useRouteEvent", () => {
     expect(mockById).not.toHaveBeenCalledWith(expect.anything(), true);
   });
 
+  describe("when the earthquake cannot be shown", () => {
+    const retryLookup = jest.fn();
+    const refetchRegion = jest.fn();
+    const NOTHING = { event: null, isLoading: false, isError: false, retry: retryLookup };
+    const FAILED = { ...NOTHING, isError: true };
+    const EMPTY_FEED = {
+      events: [],
+      isInitialLoading: false,
+      isHardError: false,
+      refetch: refetchRegion,
+    };
+    const FAILED_FEED = { ...EMPTY_FEED, isHardError: true };
+
+    async function open(id: string, feed: object, lookup: object) {
+      mockFeed.mockReturnValue(feed);
+      mockByBumelerzeId.mockReturnValue(lookup);
+      mockById.mockReturnValue(lookup);
+      return (await renderHook(() => useRouteEvent(id))).result.current;
+    }
+
+    it.each([BML_ID, PROVIDER_ID])(
+      "%s: a failed lookup is not 'not found'",
+      async (id) => {
+        const route = await open(id, EMPTY_FEED, FAILED);
+        expect(route).toMatchObject({
+          isUnavailable: true,
+          isNotFound: false,
+          isLoading: false,
+        });
+        route.retry();
+        expect(retryLookup).toHaveBeenCalled();
+        expect(refetchRegion).toHaveBeenCalled();
+      },
+    );
+
+    it("says so without waiting for lists that are still loading", async () => {
+      expect(await open(BML_ID, LOADING_FEED, FAILED)).toMatchObject({
+        isUnavailable: true,
+        isLoading: false,
+      });
+    });
+
+    it("keeps loading while its own lookup is still running", async () => {
+      expect(
+        await open(PROVIDER_ID, FAILED_FEED, { ...NOTHING, isLoading: true }),
+      ).toMatchObject({ isUnavailable: false, isLoading: true });
+    });
+
+    it("an id the server does not know is not found", async () => {
+      expect(await open(BML_ID, FAILED_FEED, NOTHING)).toMatchObject({
+        isUnavailable: false,
+        isNotFound: true,
+      });
+    });
+
+    it("an agency id USGS does not know may be in the list that failed", async () => {
+      expect(await open("gfz2026xtre", FAILED_FEED, NOTHING)).toMatchObject({
+        isUnavailable: true,
+        isNotFound: false,
+      });
+      expect(await open("gfz2026xtre", EMPTY_FEED, NOTHING)).toMatchObject({
+        isUnavailable: false,
+        isNotFound: true,
+      });
+    });
+  });
+
   describe("hidden earthquakes (migration 0085)", () => {
     const secondCard = {
       bumelerzeId: "bml2026x02",

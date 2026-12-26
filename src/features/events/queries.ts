@@ -35,6 +35,12 @@ import {
 import { fetchEmscRegionEvents } from "./emsc";
 import { fetchGeofonRegionEvents } from "./geofon";
 import { mergeProviderEvents, remergeWithout } from "./merge";
+import {
+  lookupState,
+  retryLookup,
+  withLookupTimeout,
+  type EventLookupState,
+} from "./event-lookup";
 import { fetchReserveList, type ReserveList } from "./reserve";
 import {
   fetchUsgsEventById,
@@ -517,7 +523,9 @@ export async function fetchRegionEventsMerged({
   }
 
   const partial = reserveCut || legs.some((leg) => leg.cutByGrace === true);
-  const lists = legs.map((leg, index) => leg.result?.events ?? parts[index]?.events ?? []);
+  const lists = legs.map(
+    (leg, index) => leg.result?.events ?? parts[index]?.events ?? [],
+  );
   const events = mergeProviderEvents(lists);
   // Kept for `remergeWithout` (hidden earthquakes, migration 0085): the
   // merge returns the fetched objects themselves, so identity tells them apart.
@@ -591,10 +599,8 @@ export function useNotableTailEvents(): UseNotableTailEventsResult {
   return { events: query.data?.events ?? [] };
 }
 
-export interface UseEventByIdResult {
+export interface UseEventByIdResult extends EventLookupState {
   event: Event | null;
-  isLoading: boolean;
-  isError: boolean;
 }
 
 /**
@@ -611,13 +617,14 @@ export function useEventById(
   const query = useQuery({
     queryKey: ["events", "byId", id ?? ""],
     // `enabled` guarantees `id` is defined whenever this actually runs.
-    queryFn: () => fetchUsgsEventById(id as string),
+    queryFn: () =>
+      withLookupTimeout((signal) => fetchUsgsEventById(id as string, signal)),
     enabled: enabled && Boolean(id),
+    retry: retryLookup,
   });
 
   return {
     event: query.data ?? null,
-    isLoading: query.isPending && enabled,
-    isError: query.isError,
+    ...lookupState(query, enabled && Boolean(id)),
   };
 }

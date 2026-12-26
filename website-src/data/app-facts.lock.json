@@ -1,16 +1,16 @@
 {
   "feed-networks": {
-    "file:src/features/events/config.ts": "a573d58128bb737c",
+    "file:src/features/events/config.ts": "965cdc5947444489",
     "file:src/features/events/merge.ts": "359d5bc6e332b094"
   },
   "live-card-region-rule": {
-    "file:src/features/events/config.ts": "a573d58128bb737c",
-    "file:src/features/events/home-feed-policy.ts": "baa4ed157827a15c"
+    "file:src/features/events/config.ts": "965cdc5947444489",
+    "file:src/features/events/home-feed-policy.ts": "05601f0323654933"
   },
   "live-card-significant-rule": {
     "file:src/features/events/normalize.ts": "544af332172a92ba",
     "file:app/(tabs)/(home,map,sensor,profile,settings)/significant.tsx": "216bd79d54664d2a",
-    "file:src/features/events/usgs.ts": "b6fe64ef58dfd5d6"
+    "file:src/features/events/usgs.ts": "9dbe532e7b3a208a"
   },
   "live-card-wording": {
     "key:events.magnitudeDisplay": "e3c49490d4140d9d",
@@ -25,7 +25,7 @@
     "file:src/features/geo/data/fe-region-translations.ts": "5563fb896d6aa9bf"
   },
   "event-route": {
-    "file:app/(tabs)/(home,map,sensor,profile,settings)/event/[id].tsx": "cf12079f09dc7f72",
+    "file:app/(tabs)/(home,map,sensor,profile,settings)/event/[id].tsx": "30036642fd7df6bb",
     "file:app/account/sign-in.tsx": "ba108542fdd02bd3",
     "file:app/(tabs)/(home,map,sensor,profile,settings)/notification-settings.tsx": "81ac8231333e9ff7"
   },

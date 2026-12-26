@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, type ReactNode } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -6,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderBackButton } from "@/components/HeaderBackButton";
 import {
+  keepEventForBumelerzeId,
   distanceFromUserKm,
   formatAbsoluteDual,
   formatCoordinates,
@@ -28,6 +30,7 @@ import {
 } from "@/features/felt";
 // Deep imports: the eventhub index would also bring the whole hub screen.
 import { EarthquakeRemoved } from "@/features/eventhub/components/EarthquakeRemoved";
+import { EventUnavailable } from "@/features/eventhub/components/EventUnavailable";
 import { EventHubPill } from "@/features/eventhub/components/EventHubPill";
 import { HiddenEventBanner } from "@/features/eventhub/components/HiddenEventBanner";
 import { useHiddenRouteGate } from "@/features/eventhub/hidden-route";
@@ -80,6 +83,7 @@ export default function EventDetailScreen() {
   const { colors, typography, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // Event lookup (feed caches, then a direct fetch) is shared with the Event
   // hub screen — see `useRouteEvent`.
@@ -87,6 +91,8 @@ export default function EventDetailScreen() {
     event: routeEvent,
     isLoading: isEventLoading,
     isNotFound: isEventNotFound,
+    isUnavailable,
+    retry,
     routeIsBumelerzeId,
     staticBumelerzeIdAlias,
     hidden,
@@ -96,7 +102,9 @@ export default function EventDetailScreen() {
   const gate = useHiddenRouteGate(hidden);
   const event = gate.mode === "show" ? routeEvent : null;
   const isLoading =
-    gate.mode === "wait" || gate.mode === "redirect" || (gate.mode === "show" && isEventLoading);
+    gate.mode === "wait" ||
+    gate.mode === "redirect" ||
+    (gate.mode === "show" && isEventLoading);
   const isNotFound = gate.mode === "show" && isEventNotFound;
   const keptRouteId = gate.keptRouteId;
 
@@ -156,9 +164,12 @@ export default function EventDetailScreen() {
   // the OLD (provider-id) url the instant `displayBumelerzeId` is known.
   useEffect(() => {
     if (!routeIsBumelerzeId && displayBumelerzeId && gate.mode === "show") {
+      if (event) {
+        keepEventForBumelerzeId(queryClient, event, displayBumelerzeId);
+      }
       router.replace(`/event/${displayBumelerzeId}`);
     }
-  }, [routeIsBumelerzeId, displayBumelerzeId, gate.mode, router]);
+  }, [routeIsBumelerzeId, displayBumelerzeId, gate.mode, router, event, queryClient]);
 
   // Local-only lookup (D8, brief point 4): this device's own queued
   // report for this event, if any — there is no backend to ask for a
@@ -238,7 +249,13 @@ export default function EventDetailScreen() {
 
           {gate.mode === "removed" ? <EarthquakeRemoved /> : null}
 
-          {event && gate.adminView && hidden ? <HiddenEventBanner hidden={hidden} /> : null}
+          {event && gate.adminView && hidden ? (
+            <HiddenEventBanner hidden={hidden} />
+          ) : null}
+
+          {gate.mode === "show" && isUnavailable ? (
+            <EventUnavailable onRetry={retry} />
+          ) : null}
 
           {isNotFound ? (
             <View style={{ gap: spacing[2] }}>
@@ -671,7 +688,9 @@ function EventDetailHeader({
             lineHeight: typography.bodyMeta.lineHeight,
           }}
         >
-          {t("eventDetail.sourceUpdated", { time: isolateLocalizedTime(sourceUpdatedLocal) })}
+          {t("eventDetail.sourceUpdated", {
+            time: isolateLocalizedTime(sourceUpdatedLocal),
+          })}
         </Text>
         {/* Citation only — deliberately NO outbound link to the provider
          * (owner call 2026-08-06): we cite the source network per the

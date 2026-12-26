@@ -224,6 +224,10 @@ export const USGS_REGION_TIMEOUT_MS = 8_000;
 export const EMSC_REGION_TIMEOUT_MS = 8_000;
 export const GEOFON_REGION_TIMEOUT_MS = 8_000;
 
+/** A link opened without a saved copy: how long one lookup may take before
+ * the page says it could not load. */
+export const EVENT_LOOKUP_TIMEOUT_MS = 8_000;
+
 /** First load only (no list on screen yet): once one source has answered,
  * the others get this much longer before Home shows what it has — then the
  * feed asks again at once with the full budgets above. Keeps a hanging

@@ -56,10 +56,23 @@ function parseFeatureCollection(payload: unknown, fetchedAt: number): UsgsFetchR
   return { events, skippedCount, fetchedAt };
 }
 
+/** USGS answered, with an HTTP error. */
+class UsgsHttpError extends Error {
+  constructor(
+    readonly status: number,
+    url: string,
+  ) {
+    super(`USGS request failed: ${status} ${url}`);
+  }
+}
+
 async function fetchJson(url: string, signal?: AbortSignal): Promise<unknown> {
   const response = await fetch(url, signal ? { signal } : {});
+  if (response.status === 204) {
+    return null;
+  }
   if (!response.ok) {
-    throw new Error(`USGS request failed: ${response.status} ${url}`);
+    throw new UsgsHttpError(response.status, url);
   }
   return response.json();
 }
@@ -151,8 +164,9 @@ export async function fetchUsgsWorldEvents(): Promise<UsgsFetchResult> {
 
 /** Single-event lookup by USGS event id, for the cold-start deep-link case
  * (the v1 spec §4.5: "handle direct deep-link cold start by fetching eventid
- * from fdsnws if not in cache"). Returns `null` if USGS has no such event
- * rather than throwing, so the caller can show a clean not-found state.
+ * from fdsnws if not in cache"). Returns `null` if USGS has no such event,
+ * so the caller can show a clean not-found state, and throws when USGS could
+ * not answer: that says nothing about the id (review finding HE-3).
  *
  * IMPORTANT: unlike the region/world queries, `fdsnws/event/1/query` with an
  * `eventid` param returns a single bare GeoJSON `Feature` (`type:
@@ -163,27 +177,32 @@ export async function fetchUsgsWorldEvents(): Promise<UsgsFetchResult> {
  * try/catch and becomes an uncaught query error, so React Query retries a
  * couple of times and then permanently reports "not found" even though the
  * event was fetched successfully. Parse it as a single `Feature` instead. */
-export async function fetchUsgsEventById(id: string): Promise<Event | null> {
+export async function fetchUsgsEventById(
+  id: string,
+  signal?: AbortSignal,
+): Promise<Event | null> {
   const params = new URLSearchParams({ format: "geojson", eventid: id });
   const url = `${USGS_FEEDS.fdsnEvent}?${params.toString()}`;
 
+  let payload: unknown;
   try {
-    const payload = await fetchJson(url);
-    const parsed = usgsFeatureSchema.safeParse(payload);
-    if (!parsed.success) {
-      if (__DEV__) {
-        console.warn(
-          "[events/usgs] byId lookup response failed schema validation",
-          parsed.error.issues[0],
-        );
-      }
+    payload = await fetchJson(url, signal);
+  } catch (error) {
+    // 404 unknown, 409 deleted, 400/410 no such id. Not 429: too busy.
+    if (error instanceof UsgsHttpError && [400, 404, 409, 410].includes(error.status)) {
       return null;
     }
-    return normalizeUsgsFeature(parsed.data, Date.now());
-  } catch (error) {
+    throw error;
+  }
+  const parsed = usgsFeatureSchema.safeParse(payload);
+  if (!parsed.success) {
     if (__DEV__) {
-      console.warn("[events/usgs] byId lookup failed", error);
+      console.warn(
+        "[events/usgs] byId lookup response failed schema validation",
+        parsed.error.issues[0],
+      );
     }
     return null;
   }
+  return normalizeUsgsFeature(parsed.data, Date.now());
 }

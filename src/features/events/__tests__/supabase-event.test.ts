@@ -109,6 +109,7 @@ describe("fetchSupabaseEventByBumelerzeId", () => {
         return {
           select: jest.fn(() => ({
             eq: jest.fn((_col: string, bumelerzeId: string) => ({
+              retry: jest.fn().mockReturnThis(),
               maybeSingle: jest.fn(async () => ({
                 data: bumelerzeId === row.bumelerze_id ? row : null,
                 error: null as { message: string } | null,
@@ -123,6 +124,7 @@ describe("fetchSupabaseEventByBumelerzeId", () => {
             eq: jest.fn((_col: string, eventId: string) => ({
               order: jest.fn(() => ({
                 limit: jest.fn(() => ({
+                  retry: jest.fn().mockReturnThis(),
                   maybeSingle: jest.fn(async () => ({
                     data: eventId === row.event_id ? PRIMARY_SOURCE : null,
                     error: null as { message: string } | null,
@@ -148,6 +150,7 @@ describe("fetchSupabaseEventByBumelerzeId", () => {
     const from = jest.fn(() => ({
       select: jest.fn(() => ({
         eq: jest.fn(() => ({
+          retry: jest.fn().mockReturnThis(),
           maybeSingle: jest.fn(async () => ({ data: null, error: null })),
         })),
       })),
@@ -157,5 +160,45 @@ describe("fetchSupabaseEventByBumelerzeId", () => {
     const result = await fetchSupabaseEventByBumelerzeId("bml19000099");
 
     expect(result).toBeNull();
+  });
+
+  function clientAnswering(answer: () => Promise<unknown>) {
+    const from = jest.fn(() => ({
+      select: jest.fn(() => ({
+        eq: jest.fn(() => ({
+          retry: jest.fn().mockReturnThis(),
+          maybeSingle: jest.fn(answer),
+        })),
+      })),
+    }));
+    mockedGetSupabaseClient.mockReturnValue({ from } as never);
+  }
+
+  it("throws when the server fails: that says nothing about the id", async () => {
+    clientAnswering(async () => ({ data: null, error: { message: "server down" } }));
+    await expect(fetchSupabaseEventByBumelerzeId("bml20230002")).rejects.toThrow(
+      "server down",
+    );
+  });
+
+  it("throws when the connection is lost", async () => {
+    clientAnswering(() => Promise.reject(new TypeError("Failed to fetch")));
+    await expect(fetchSupabaseEventByBumelerzeId("bml20230002")).rejects.toThrow(
+      "Failed to fetch",
+    );
+  });
+
+  it("throws when the row cannot be read, since the earthquake does exist", async () => {
+    clientAnswering(async () => ({ data: { event_id: 7 }, error: null }));
+    await expect(fetchSupabaseEventByBumelerzeId("bml20230002")).rejects.toThrow();
+  });
+
+  it("asks a busy server once: the hook decides about another try, not the library", async () => {
+    const retry = jest.fn().mockReturnThis();
+    const maybeSingle = jest.fn(async () => ({ data: null, error: null }));
+    const from = () => ({ select: () => ({ eq: () => ({ retry, maybeSingle }) }) });
+    mockedGetSupabaseClient.mockReturnValue({ from } as never);
+    await fetchSupabaseEventByBumelerzeId("bml20230002");
+    expect(retry).toHaveBeenCalledWith(false);
   });
 });

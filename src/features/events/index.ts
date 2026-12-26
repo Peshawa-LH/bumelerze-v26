@@ -100,6 +100,7 @@ export {
 } from "./bumelerze-id";
 export {
   fetchSupabaseEventByBumelerzeId,
+  keepEventForBumelerzeId,
   normalizeSupabaseEventRow,
   supabaseEventByBumelerzeIdQueryKey,
   useEventByBumelerzeId,

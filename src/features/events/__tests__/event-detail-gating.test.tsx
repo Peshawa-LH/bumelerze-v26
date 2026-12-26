@@ -83,7 +83,7 @@ describe("event detail cold-start deep-link gating", () => {
     );
 
     await waitFor(() => expect(result.current.shouldFetchById).toBe(true));
-    expect(mockedById).toHaveBeenCalledWith(DEEP_LINK_ID);
+    expect(mockedById).toHaveBeenCalledWith(DEEP_LINK_ID, expect.anything());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     unmount();
@@ -117,7 +117,7 @@ describe("event detail cold-start deep-link gating", () => {
     );
 
     await waitFor(() => expect(result.current.shouldFetchById).toBe(true));
-    expect(mockedById).toHaveBeenCalledWith(DEEP_LINK_ID);
+    expect(mockedById).toHaveBeenCalledWith(DEEP_LINK_ID, expect.anything());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     unmount();
@@ -177,7 +177,7 @@ describe("event detail cold-start deep-link gating", () => {
     );
 
     await waitFor(() => expect(result.current.shouldFetchById).toBe(true));
-    expect(mockedById).toHaveBeenCalledWith(DEEP_LINK_ID);
+    expect(mockedById).toHaveBeenCalledWith(DEEP_LINK_ID, expect.anything());
     await waitFor(() => expect(result.current.isLoading).toBe(false));
 
     unmount();
