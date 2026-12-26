@@ -155,6 +155,9 @@ export interface ChannelFetchResult {
   /** The second, wider request of USGS and EMSC (border.ts): how many of
    * its earthquakes were kept, or why it failed. Absent when none was sent. */
   border?: BorderOutcome;
+  /** The daily request for late USGS records (late-usgs.ts), same shape.
+   * Absent on every other run. */
+  late?: BorderOutcome;
 }
 
 export interface BorderOutcome {

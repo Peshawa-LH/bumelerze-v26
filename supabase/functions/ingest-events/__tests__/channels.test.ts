@@ -72,3 +72,91 @@ describe("the channels' requests", () => {
     expect(Date.parse(url().searchParams.get("starttime") ?? "")).toBe(now - 3 * DAY);
   });
 });
+
+/**
+ * USGS adds or corrects some earthquakes weeks later (M4.4 of 2 December:
+ * listed 21 days after). Once a day the USGS run also asks for the last 60
+ * days, so they reach us too.
+ */
+describe("late USGS records", () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+  const DAILY = Date.parse("2026-12-27T03:40:12Z");
+
+  function feature(id: string, lat: number, lon: number, mag: number) {
+    return {
+      type: "Feature",
+      id,
+      properties: {
+        mag,
+        place: null,
+        time: DAILY - 25 * DAY,
+        updated: DAILY,
+        magType: "mb",
+        net: "us",
+        status: "reviewed",
+      },
+      geometry: { type: "Point", coordinates: [lon, lat, 10] },
+    };
+  }
+  function answer(late: () => unknown) {
+    const urls: URL[] = [];
+    global.fetch = jest.fn(async (input: unknown) => {
+      const url = new URL(String(input));
+      urls.push(url);
+      const start = Date.parse(url.searchParams.get("starttime") ?? "");
+      const body =
+        start < DAILY - 30 * DAY
+          ? late()
+          : { type: "FeatureCollection", features: [feature("us-new", 36.2, 44, 4.1)] };
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+    }) as unknown as typeof fetch;
+    return urls;
+  }
+  const lateList = () => ({
+    type: "FeatureCollection",
+    features: [
+      feature("us6000uf1b", 33.3753, 46.6928, 4.4),
+      feature("us-new", 36.2, 44, 4.1),
+      feature("us-near-van", 38.7936, 44.7738, 4.4),
+      feature("us-far", 40.5772, 48.8419, 4.2),
+    ],
+  });
+
+  it("are asked for once a day, home region and border together", async () => {
+    const urls = answer(lateList);
+    const result = await CHANNELS.usgs.fetch(DAILY);
+    expect(urls).toHaveLength(3);
+    const late = urls.find(
+      (u) => Date.parse(u.searchParams.get("starttime") ?? "") === DAILY - 60 * DAY,
+    );
+    expect(late?.searchParams.get("minlatitude")).toBe("29");
+    expect(result.records.map((r) => r.providerEventId)).toEqual([
+      "us-new",
+      "us6000uf1b",
+      "us-near-van",
+    ]);
+    expect(result.late).toEqual({ kept: 2, error: null });
+  });
+
+  it.each(["2026-12-27T03:39:59Z", "2026-12-27T03:41:00Z", "2026-12-27T15:40:00Z"])(
+    "not at %s",
+    async (at) => {
+      const urls = answer(lateList);
+      const result = await CHANNELS.usgs.fetch(Date.parse(at));
+      expect(urls).toHaveLength(2);
+      expect(result.late).toBeUndefined();
+    },
+  );
+
+  it("never fail the run", async () => {
+    answer(() => {
+      throw new Error("slow");
+    });
+    const result = await CHANNELS.usgs.fetch(DAILY);
+    expect(result.records.map((r) => r.providerEventId)).toEqual(["us-new"]);
+    expect(result.late).toEqual({ kept: 0, error: expect.stringContaining("slow") });
+  });
+});

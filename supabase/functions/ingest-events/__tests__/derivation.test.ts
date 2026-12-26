@@ -1,11 +1,7 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 
-import {
-  deriveCanonicalFields,
-  locationAuthorityRank,
-  magnitudeAuthorityRank,
-} from "../derivation";
+import { deriveCanonicalFields } from "../derivation";
 import type { StoredSourceRecord } from "../types";
 
 function sourceRecord(overrides: Partial<StoredSourceRecord> = {}): StoredSourceRecord {
@@ -30,54 +26,142 @@ function sourceRecord(overrides: Partial<StoredSourceRecord> = {}): StoredSource
   };
 }
 
-describe("locationAuthorityRank", () => {
-  it("ranks the nearest-network tier (ISN/ISK/TEH/THR/AFAD) above ISC", () => {
-    expect(locationAuthorityRank("ISN")).toBeLessThan(locationAuthorityRank("ISC"));
-    expect(locationAuthorityRank("AFAD")).toBe(locationAuthorityRank("ISN"));
-  });
-
-  it("ranks ISC above IDC, and IDC above NEIC", () => {
-    expect(locationAuthorityRank("ISC")).toBeLessThan(locationAuthorityRank("IDC"));
-    expect(locationAuthorityRank("IDC")).toBeLessThan(locationAuthorityRank("NEIC"));
-  });
-
-  it("treats USGS's own 'US' network code as NEIC", () => {
-    expect(locationAuthorityRank("US")).toBe(locationAuthorityRank("NEIC"));
-  });
-
-  it("is case-insensitive", () => {
-    expect(locationAuthorityRank("isn")).toBe(locationAuthorityRank("ISN"));
-  });
-
-  it("falls back unranked agencies (and null) to the lowest priority, not a rejection", () => {
-    expect(locationAuthorityRank("EMSC")).toBeGreaterThan(locationAuthorityRank("NEIC"));
-    expect(locationAuthorityRank(null)).toBeGreaterThan(locationAuthorityRank("NEIC"));
-  });
+/** The four records of one real earthquake (bml202603gc, 1 December 2026). */
+const GEOFON = sourceRecord({
+  sourceRecordId: "geofon",
+  provider: "geofon",
+  authorAgency: "GFZ",
+  magnitudeAuthor: "GFZ",
+  parsedMagnitude: 4.89,
+  parsedMagType: "mb",
+  fetchedAtMs: 1,
+});
+const USGS = sourceRecord({
+  sourceRecordId: "usgs",
+  provider: "usgs",
+  authorAgency: "US",
+  magnitudeAuthor: "US",
+  parsedMagnitude: 4.9,
+  parsedMagType: "mb",
+  reviewStatus: "reviewed",
+  fetchedAtMs: 2,
+});
+const EMSC = sourceRecord({
+  sourceRecordId: "emsc",
+  provider: "emsc",
+  parsedMagnitude: 4.9,
+  parsedMagType: "mb",
+  fetchedAtMs: 3,
+});
+const ISC_FROM_IDC = sourceRecord({
+  sourceRecordId: "isc-idc",
+  provider: "isc",
+  authorAgency: "IDC",
+  magnitudeAuthor: "IDC",
+  parsedMagnitude: 4.1,
+  parsedMagType: "MS",
+  parsedDepthKm: 0,
+  reviewStatus: "reviewed",
+  fetchedAtMs: 4,
+});
+const ISC_BULLETIN = sourceRecord({
+  sourceRecordId: "isc-own",
+  provider: "isc",
+  authorAgency: "ISC",
+  magnitudeAuthor: "ISC",
+  parsedMagnitude: 4.8,
+  parsedMagType: "mb",
+  parsedDepthKm: 12,
+  reviewStatus: "reviewed",
+  fetchedAtMs: 5,
 });
 
-describe("magnitudeAuthorityRank", () => {
-  it("prefers a reviewed Mw over a local ML (the plan's literal rule)", () => {
-    const reviewedMw = magnitudeAuthorityRank("NEIC", "Mww", "reviewed");
-    const localMl = magnitudeAuthorityRank("ISN", "ML", "automatic");
-    expect(reviewedMw).toBeLessThan(localMl);
+function chosen(...records: StoredSourceRecord[]) {
+  const both = [records, [...records].reverse()].map((list) => {
+    const result = deriveCanonicalFields(list);
+    return [result?.magnitudeSourceId, result?.locationSourceId];
+  });
+  expect(both[0]).toEqual(both[1]);
+  return both[0];
+}
+
+describe("which agency gives the values (order agreed with the owner, 2026-12-26)", () => {
+  it("USGS, then EMSC, then GEOFON, as on Home", () => {
+    expect(chosen(GEOFON, USGS, EMSC)).toEqual(["usgs", "usgs"]);
+    expect(chosen(GEOFON, EMSC)).toEqual(["emsc", "emsc"]);
+    expect(chosen(GEOFON)).toEqual(["geofon", "geofon"]);
   });
 
-  it("prefers a local nearest-network ML over any other reviewed magnitude", () => {
-    const localMl = magnitudeAuthorityRank("ISN", "ML", "automatic");
-    const otherReviewed = magnitudeAuthorityRank("IDC", "mb", "reviewed");
-    expect(localMl).toBeLessThan(otherReviewed);
+  it("a record ISC passes on from IDC never replaces a value, nor its depth 0", () => {
+    const result = deriveCanonicalFields([GEOFON, USGS, EMSC, ISC_FROM_IDC]);
+    expect(result).toMatchObject({ magnitude: 4.9, magType: "mb", depthKm: 10 });
+    expect(chosen(GEOFON, ISC_FROM_IDC)).toEqual(["geofon", "geofon"]);
   });
 
-  it("prefers any Mw (even unreviewed) over an unranked, unreviewed non-Mw magnitude", () => {
-    const unreviewedMw = magnitudeAuthorityRank("GFZ", "Mw", "automatic");
-    const unreviewedMb = magnitudeAuthorityRank("GFZ", "mb", "automatic");
-    expect(unreviewedMw).toBeLessThan(unreviewedMb);
+  it("nor one it passes on from a local network, even as a reviewed Mw", () => {
+    const passedOn = {
+      ...ISC_FROM_IDC,
+      authorAgency: "AFAD",
+      magnitudeAuthor: "AFAD",
+      parsedMagType: "Mw",
+    };
+    expect(chosen(USGS, passedOn)).toEqual(["usgs", "usgs"]);
   });
 
-  it("is a prefix test on the magnitude type, matching every Mw-family suffix (Mww, Mwr, Mwc, Mwp)", () => {
-    for (const magType of ["Mw", "Mww", "Mwr", "Mwc", "Mwp"]) {
-      expect(magnitudeAuthorityRank("NEIC", magType, "reviewed")).toBe(1);
+  it("nor one whose author ISC does not name", () => {
+    const unnamed = { ...ISC_FROM_IDC, authorAgency: null, magnitudeAuthor: null };
+    expect(chosen(EMSC, unnamed)).toEqual(["emsc", "emsc"]);
+  });
+
+  it("is still used when no other agency lists the earthquake", () => {
+    expect(chosen(ISC_FROM_IDC)).toEqual(["isc-idc", "isc-idc"]);
+  });
+
+  it("ISC's own reviewed bulletin counts", () => {
+    expect(chosen(USGS, EMSC, ISC_BULLETIN)).toEqual(["isc-own", "isc-own"]);
+  });
+
+  it("place and magnitude are judged separately in one ISC row", () => {
+    expect(chosen(USGS, { ...ISC_BULLETIN, magnitudeAuthor: "IDC" })).toEqual([
+      "usgs",
+      "isc-own",
+    ]);
+  });
+
+  it("a reviewed Mw leads for the magnitude, whatever its suffix; an automatic one does not", () => {
+    for (const parsedMagType of ["Mw", "Mww", "mwr", "Mwc"]) {
+      const mw = { ...USGS, parsedMagType, magnitude: 5 };
+      expect(chosen(mw, ISC_BULLETIN)).toEqual(["usgs", "isc-own"]);
     }
+    const automaticMw = { ...GEOFON, parsedMagType: "Mw" };
+    expect(chosen(EMSC, automaticMw)).toEqual(["emsc", "emsc"]);
+  });
+
+  it("a local network leads for a small earthquake only", () => {
+    const local = sourceRecord({
+      sourceRecordId: "afad",
+      authorAgency: "afad",
+      magnitudeAuthor: "AFAD",
+      parsedMagnitude: 3.6,
+      parsedMagType: "ML",
+    });
+    const small = { ...USGS, parsedMagnitude: 3.9 };
+    expect(chosen(small, local)).toEqual(["afad", "afad"]);
+    expect(chosen({ ...USGS, parsedMagnitude: 4.0 }, local)).toEqual(["usgs", "usgs"]);
+    // A size only ISC's passed-on record gives does not make it a large one.
+    expect(chosen(small, local, ISC_FROM_IDC)).toEqual(["afad", "afad"]);
+  });
+
+  it("two records of one agency: the reviewed one, then the newest", () => {
+    const later = { ...EMSC, sourceRecordId: "emsc-later", fetchedAtMs: 9 };
+    expect(chosen(EMSC, later)).toEqual(["emsc-later", "emsc-later"]);
+    const automatic = {
+      ...USGS,
+      sourceRecordId: "usgs-auto",
+      reviewStatus: "automatic" as const,
+      fetchedAtMs: 9,
+    };
+    expect(chosen(USGS, automatic)).toEqual(["usgs", "usgs"]);
   });
 });
 
@@ -93,86 +177,6 @@ describe("deriveCanonicalFields", () => {
     expect(result?.locationSourceId).toBe(only.sourceRecordId);
     expect(result?.place).toBe("5 km SSE of Darreh Shahr");
     expect(result?.magnitudeSourceId).toBe(only.sourceRecordId);
-  });
-
-  it("prefers the nearest-network agency's location over EMSC's, per the ingestion plan §5.1", () => {
-    const emscRecord = sourceRecord({
-      sourceRecordId: "src-emsc",
-      provider: "emsc",
-      authorAgency: "EMSC",
-      parsedLat: 36.2,
-    });
-    const isnRecord = sourceRecord({
-      sourceRecordId: "src-isc-isn",
-      provider: "isc",
-      authorAgency: "ISN",
-      parsedLat: 36.19,
-    });
-    const result = deriveCanonicalFields([emscRecord, isnRecord]);
-    expect(result?.locationSourceId).toBe("src-isc-isn");
-    expect(result?.lat).toBe(36.19);
-  });
-
-  it(
-    "reads magnitude_author (not author_agency) when ranking magnitude — verified live ISC " +
-      "bulletin row 643726562: Author=AFAD (location), MagAuthor=ISK (magnitude)",
-    () => {
-      // A single ISC row exactly as ingested: one author for the origin,
-      // a DIFFERENT one for the magnitude — the concrete evidence behind
-      // `event_source_records.magnitude_author` being its own column
-      // (migration 0023), not a re-use of `author_agency`.
-      const iscRow = sourceRecord({
-        sourceRecordId: "src-afad-isk",
-        provider: "isc",
-        authorAgency: "AFAD",
-        magnitudeAuthor: "ISK",
-        parsedMagType: "ML",
-        parsedMagnitude: 2.1,
-        reviewStatus: "reviewed",
-      });
-
-      // Ranking the SAME row's magnitude by its magnitude_author (ISK, also
-      // a nearest-network agency) must match calling the rank function with
-      // "ISK" directly — proving the row's own author_agency (AFAD) plays
-      // no part in the magnitude decision.
-      expect(magnitudeAuthorityRank(iscRow.magnitudeAuthor, "ML", "reviewed")).toBe(
-        magnitudeAuthorityRank("ISK", "ML", "reviewed"),
-      );
-
-      const result = deriveCanonicalFields([iscRow]);
-      expect(result?.locationSourceId).toBe("src-afad-isk");
-      expect(result?.magnitudeSourceId).toBe("src-afad-isk");
-      expect(result?.magnitude).toBe(2.1);
-      expect(result?.magType).toBe("ML");
-    },
-  );
-
-  it("chooses the reviewed-Mw record for magnitude even when a different record has the preferred location", () => {
-    const localOrigin = sourceRecord({
-      sourceRecordId: "src-local",
-      authorAgency: "ISN",
-      magnitudeAuthor: "ISN",
-      parsedMagType: "ML",
-      parsedMagnitude: 4.1,
-      reviewStatus: "automatic",
-    });
-    const reviewedMw = sourceRecord({
-      sourceRecordId: "src-gcmt",
-      authorAgency: "NEIC",
-      magnitudeAuthor: "NEIC",
-      parsedMagType: "Mww",
-      parsedMagnitude: 4.3,
-      reviewStatus: "reviewed",
-      parsedLat: 36.5, // deliberately worse location, must NOT be picked for location
-    });
-
-    const result = deriveCanonicalFields([localOrigin, reviewedMw]);
-
-    expect(result?.locationSourceId).toBe("src-local");
-    expect(result?.lat).toBe(localOrigin.parsedLat);
-    expect(result?.magnitudeSourceId).toBe("src-gcmt");
-    expect(result?.magnitude).toBe(4.3);
-    expect(result?.magType).toBe("Mww");
   });
 
   it("never mixes a magnitude value from one record with a magType from another", () => {
@@ -219,7 +223,7 @@ describe("deriveCanonicalFields", () => {
 
   it("leaves a record sent from an app out of every pick until an agency stands behind it", () => {
     // Status check 2026-12-15, S-02: a made-up "Mw 5.9" must not outrank
-    // the agency's automatic ML 4.4 (rank 4 against rank 100).
+    // the agency's automatic ML 4.4 (a USGS record would lead).
     const agency = sourceRecord({
       sourceRecordId: "agency",
       authorAgency: "EMSC",
@@ -240,9 +244,6 @@ describe("deriveCanonicalFields", () => {
       verified: false,
       fetchedAtMs: 1_700_000_100_000,
     });
-    expect(magnitudeAuthorityRank(null, "Mw", "automatic")).toBeLessThan(
-      magnitudeAuthorityRank("EMSC", "ML", "automatic"),
-    );
     const result = deriveCanonicalFields([agency, fromApp]);
     expect(result?.magnitude).toBe(4.4);
     expect(result?.magType).toBe("ML");

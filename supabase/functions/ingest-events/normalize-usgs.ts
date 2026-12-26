@@ -28,8 +28,7 @@ export interface UsgsRawFeature {
     magType?: string | null;
     /** Network code that contributed the preferred origin, e.g. "us", "ak" —
      * USGS's own attribution field. Uppercased into `authorAgency`/
-     * `magnitudeAuthor` below ("us" -> "US", aliased to NEIC by
-     * `derivation.ts`'s `locationAuthorityRank`). */
+     * `magnitudeAuthor` below ("us" -> "US"). */
     net?: string | null;
     /** "automatic" | "reviewed" (USGS's own lifecycle status field) — maps
      * directly onto `event_source_records.review_status`'s allow-list. Any

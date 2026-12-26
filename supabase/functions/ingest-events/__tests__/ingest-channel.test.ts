@@ -104,7 +104,10 @@ class FakeDb implements Db {
       fetchedAtMs: this.clockMs,
     };
     this.sourceRecords.set(sourceRecordId, stored);
-    this.byProviderKey.set(this.key(record.provider, record.providerEventId), sourceRecordId);
+    this.byProviderKey.set(
+      this.key(record.provider, record.providerEventId),
+      sourceRecordId,
+    );
     return eventId;
   }
 
@@ -223,7 +226,9 @@ describe("ingestChannel — dedup across three sources produces one event with t
 
     const sources = await db.fetchSourceRecordsForEvent(eventId);
     expect(sources).toHaveLength(3);
-    expect(new Set(sources.map((s) => s.provider))).toEqual(new Set(["emsc", "usgs", "geofon"]));
+    expect(new Set(sources.map((s) => s.provider))).toEqual(
+      new Set(["emsc", "usgs", "geofon"]),
+    );
 
     // "located by EMSC, US and GFZ" — 3 independent corroborating agencies.
     expect(corroborationCount(sources)).toBe(3);
@@ -232,7 +237,11 @@ describe("ingestChannel — dedup across three sources produces one event with t
   it("does NOT merge a record outside the dedup thresholds — two separate events", async () => {
     const db = new FakeDb();
     const first = baseRecord({ provider: "emsc", providerEventId: "emsc-1" });
-    const farAway = baseRecord({ provider: "usgs", providerEventId: "us-2", lon: first.lon + 5 });
+    const farAway = baseRecord({
+      provider: "usgs",
+      providerEventId: "us-2",
+      lon: first.lon + 5,
+    });
 
     await ingestChannel(fetchResult("emsc", [first]), db);
     await ingestChannel(fetchResult("usgs", [farAway]), db);
@@ -279,7 +288,7 @@ describe("ingestChannel — idempotency", () => {
 });
 
 describe("ingestChannel — per-field derivation choosing the expected source", () => {
-  it("re-derives the event's canonical location to the nearest-network agency once it arrives", async () => {
+  it("takes the values of a better agency once it arrives, and keeps them when ISC passes one on", async () => {
     const db = new FakeDb();
 
     const emscFirst = baseRecord({
@@ -289,24 +298,36 @@ describe("ingestChannel — per-field derivation choosing the expected source", 
       magnitudeAuthor: "EMSC",
       lat: 36.2,
     });
-    const isnLater = baseRecord({
+    const usgsLater = baseRecord({
+      provider: "usgs",
+      providerEventId: "us-1",
+      authorAgency: "US",
+      magnitudeAuthor: "US",
+      lat: 36.19,
+      originTimeMs: emscFirst.originTimeMs + 1_000,
+    });
+    const iscLast = baseRecord({
       provider: "isc",
       providerEventId: "isc-1",
-      authorAgency: "ISN",
-      magnitudeAuthor: "ISN",
-      lat: 36.19, // slightly different — the ISN-authored location should win
-      originTimeMs: emscFirst.originTimeMs + 1_000,
+      authorAgency: "IDC",
+      magnitudeAuthor: "IDC",
+      reviewStatus: "reviewed",
+      depthKm: 0,
+      lat: 36.1,
+      originTimeMs: emscFirst.originTimeMs - 1_000,
     });
 
     const emscSummary = await ingestChannel(fetchResult("emsc", [emscFirst]), db);
-    await ingestChannel(fetchResult("isc", [isnLater]), db);
+    await ingestChannel(fetchResult("usgs", [usgsLater]), db);
+    await ingestChannel(fetchResult("isc", [iscLast]), db);
 
     const eventId = emscSummary.results[0]?.eventId as string;
     const finalEvent = db.getEvent(eventId);
-    expect(finalEvent?.lat).toBe(36.19); // ISN's location, not EMSC's
+    expect(finalEvent?.lat).toBe(36.19); // USGS
 
     // Cross-check directly against the derivation module used to produce it.
     const sources = await db.fetchSourceRecordsForEvent(eventId);
+    expect(sources).toHaveLength(3);
     const derived = deriveCanonicalFields(sources);
     expect(derived?.lat).toBe(36.19);
   });
@@ -330,20 +351,31 @@ describe("ingestChannel — per-record error tolerance", () => {
       },
       findSourceRecords: (provider, providerEventIds) =>
         db.findSourceRecords(provider, providerEventIds),
-      updateSourceRecord: (sourceRecordId, record) => db.updateSourceRecord(sourceRecordId, record),
-      createSourceRecordViaEventRegistry: (record) => db.createSourceRecordViaEventRegistry(record),
+      updateSourceRecord: (sourceRecordId, record) =>
+        db.updateSourceRecord(sourceRecordId, record),
+      createSourceRecordViaEventRegistry: (record) =>
+        db.createSourceRecordViaEventRegistry(record),
       fetchSourceRecordsForEvent: (eventId) => db.fetchSourceRecordsForEvent(eventId),
       applyDerivedFields: (eventId, derived) => db.applyDerivedFields(eventId, derived),
     };
     const ok = baseRecord({ provider: "usgs", providerEventId: "us-ok" });
     const bad = baseRecord({ provider: "emsc", providerEventId: failingProviderEventId });
 
-    const summary = await ingestChannel(fetchResult("usgs", [bad, ok]), partiallyFailingDb);
+    const summary = await ingestChannel(
+      fetchResult("usgs", [bad, ok]),
+      partiallyFailingDb,
+    );
 
     expect(summary.errors).toBe(1);
     expect(summary.created).toBe(1);
     expect(summary.results).toHaveLength(2);
-    expect(summary.results[0]).toMatchObject({ outcome: "error", providerEventId: "emsc-bad" });
-    expect(summary.results[1]).toMatchObject({ outcome: "created", providerEventId: "us-ok" });
+    expect(summary.results[0]).toMatchObject({
+      outcome: "error",
+      providerEventId: "emsc-bad",
+    });
+    expect(summary.results[1]).toMatchObject({
+      outcome: "created",
+      providerEventId: "us-ok",
+    });
   });
 });

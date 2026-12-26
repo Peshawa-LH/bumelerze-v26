@@ -27,6 +27,7 @@ import { BORDER_BBOX, BORDER_MIN_MAGNITUDE, fetchWithBorder } from "./border.ts"
 import { fetchEmscChannel } from "./emsc-adapter.ts";
 import { fetchGeofonChannel } from "./geofon-adapter.ts";
 import { fetchIscChannel } from "./isc-adapter.ts";
+import { isLateUsgsMinute, LATE_LOOKBACK_MS, withLateRecords } from "./late-usgs.ts";
 import { fetchUsgsChannel } from "./usgs-adapter.ts";
 import type {
   ChannelCadence,
@@ -138,6 +139,16 @@ function fetchHomeAndBorder(
   );
 }
 
+function fetchUsgs(nowMs: number): Promise<ChannelFetchResult> {
+  const current = fetchHomeAndBorder(fetchUsgsChannel, nowMs);
+  if (!isLateUsgsMinute(nowMs)) {
+    return current;
+  }
+  return withLateRecords(REGION_BBOX, current, () =>
+    fetchUsgsChannel(BORDER_BBOX, nowMs - LATE_LOOKBACK_MS, { retries: 0 }),
+  );
+}
+
 export const CHANNELS: Record<ChannelId, ChannelDefinition> = {
   emsc: {
     id: "emsc",
@@ -151,7 +162,7 @@ export const CHANNELS: Record<ChannelId, ChannelDefinition> = {
     provider: "usgs",
     cadence: { kind: "live", intervalSeconds: 60 },
     label: "USGS / NEIC",
-    fetch: (nowMs) => fetchHomeAndBorder(fetchUsgsChannel, nowMs),
+    fetch: fetchUsgs,
   },
   geofon: {
     id: "geofon",
@@ -159,7 +170,10 @@ export const CHANNELS: Record<ChannelId, ChannelDefinition> = {
     cadence: { kind: "live", intervalSeconds: 300 },
     label: "GEOFON / GFZ",
     fetch: (nowMs) =>
-      fetchGeofonChannel(REGION_BBOX, nowMs - LIVE_CHANNEL_LOOKBACK_HOURS * 60 * 60 * 1000),
+      fetchGeofonChannel(
+        REGION_BBOX,
+        nowMs - LIVE_CHANNEL_LOOKBACK_HOURS * 60 * 60 * 1000,
+      ),
   },
   isc: {
     id: "isc",

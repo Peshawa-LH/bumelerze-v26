@@ -14,8 +14,9 @@
 // identical column header), so this channel reuses `fdsn-text-adapter.ts`
 // unchanged, exactly as the provider-architecture notes §3 anticipated for "a
 // second FDSN-text-speaking source". Every row from this channel is
-// stamped `review_status = 'reviewed'` — the ISC bulletin's whole nature is
-// a reviewed catalog (the ingestion plan §1), not a per-row flag.
+// stamped `review_status = 'reviewed'`: the format carries no per-row flag.
+// That holds for ISC's own solutions only. Early rows are passed on from
+// other agencies unreviewed, so `derivation.ts` goes by the row's author.
 
 import { fetchFdsnTextChannel } from "./fdsn-text-adapter.ts";
 import type { ChannelFetchResult } from "./types.ts";
@@ -48,7 +49,10 @@ export function buildIscUrl(bbox: RegionBbox, sinceMs: number): string {
   return `${ISC_URL}?${params.toString()}`;
 }
 
-export function fetchIscChannel(bbox: RegionBbox, sinceMs: number): Promise<ChannelFetchResult> {
+export function fetchIscChannel(
+  bbox: RegionBbox,
+  sinceMs: number,
+): Promise<ChannelFetchResult> {
   return fetchFdsnTextChannel({
     channel: "isc",
     provider: "isc",

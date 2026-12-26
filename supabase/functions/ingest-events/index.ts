@@ -157,7 +157,9 @@ Deno.serve(async (req: Request) => {
   if (!parsed.success) {
     // The validation detail stays in the log, not the reply (security
     // audit CI-08: it describes the request schema).
-    log("error", requestId, "request failed validation", { issues: parsed.error.flatten() });
+    log("error", requestId, "request failed validation", {
+      issues: parsed.error.flatten(),
+    });
     return jsonError(400, "invalid_request", "Request failed validation.", requestId);
   }
 
@@ -180,7 +182,14 @@ Deno.serve(async (req: Request) => {
       // "no events" said with an empty body (204) vs. with an empty list.
       emptyBody: fetchResult.emptyBody === true,
       border: fetchResult.border,
+      late: fetchResult.late,
     });
+    if (fetchResult.late?.error) {
+      log("error", requestId, "late records request failed", {
+        channel: fetchResult.channel,
+        error: fetchResult.late.error,
+      });
+    }
     if (fetchResult.border?.error) {
       log("error", requestId, "border request failed", {
         channel: fetchResult.channel,

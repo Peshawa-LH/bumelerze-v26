@@ -28,14 +28,14 @@ reading the body (`../_shared/function-secret.ts`).
   physical event and throws the rest away. This function writes one row per
   agency instead, so the app can show which agencies saw an event ("ISN,
   EMSC, USGS") from `public.events_with_sources`.
-- **Field-level derivation, not per-source.** D4/D23's USGS > EMSC > GEOFON
-  order is backwards for this region (USGS authors ~3% of regional events,
-  measured). `derivation.ts` is the ONE place the new preference order lives
-  (PROVISIONAL, pending owner sign-off): location/depth/time prefer the
-  nearest authoritative network
-  (ISN/ISK/TEH/THR/AFAD), then ISC, then IDC, then NEIC; magnitude prefers a
-  reviewed Mw where one exists, else the local ML, never silently converting
-  between types.
+- **Place and magnitude are chosen separately.** `derivation.ts` is the ONE
+  place the agency order lives (agreed with the owner, 2026-12-26): a reviewed
+  Mw first for the magnitude, the nearest national network for earthquakes
+  below M4.0, ISC's own reviewed bulletin, then USGS, EMSC, GEOFON. A record
+  ISC only passes on from another agency is used when nobody else lists the
+  earthquake. Magnitude types are never converted.
+- **Late USGS records.** Once a day, at 03:40 UTC, the USGS run also asks for
+  the last 60 days (`late-usgs.ts`).
 - **Business logic in TypeScript, reuse in Postgres.** Matching
   (`matching.ts`) and derivation (`derivation.ts`) are plain, dependency-free
   pure functions — directly `require`-able by this repo's Jest suite despite
@@ -57,12 +57,12 @@ needs a new adapter file regardless of where the cadence config lives, so a
 DB table would save no real effort while adding an RLS decision for zero
 client benefit.
 
-| Channel | Provider tag | Cadence | Adapter |
-| ------- | ------------ | ------- | ------- |
-| EMSC | `emsc` | 60s | `emsc-adapter.ts` |
-| USGS / NEIC | `usgs` | 60s | `usgs-adapter.ts` |
-| GEOFON / GFZ | `geofon` | 5 min | `geofon-adapter.ts` (shares `fdsn-text-adapter.ts`) |
-| ISC bulletin | `isc` | daily | `isc-adapter.ts` (shares `fdsn-text-adapter.ts`) |
+| Channel      | Provider tag | Cadence | Adapter                                             |
+| ------------ | ------------ | ------- | --------------------------------------------------- |
+| EMSC         | `emsc`       | 60s     | `emsc-adapter.ts`                                   |
+| USGS / NEIC  | `usgs`       | 60s     | `usgs-adapter.ts`                                   |
+| GEOFON / GFZ | `geofon`     | 5 min   | `geofon-adapter.ts` (shares `fdsn-text-adapter.ts`) |
+| ISC bulletin | `isc`        | daily   | `isc-adapter.ts` (shares `fdsn-text-adapter.ts`)    |
 
 ISC runs from 2026-11-21 on only (owner decision 2026-11-20: no backfill).
 Its window starts at `max(ISC_START, now - 450 days)` (`channels.ts`,
@@ -107,7 +107,7 @@ for the identical thresholds, each re-declared as literal SQL constants with
 a "keep in sync" comment — this module is a third copy of the same rule, not
 new debt. The actual PRODUCTION dedup decision is made by `PostgreSQL`
 (`upsert_event_from_client`); `matching.ts`'s copy
-exists to (a) build the in-memory test fixtures that prove the *intended*
+exists to (a) build the in-memory test fixtures that prove the _intended_
 dedup behavior (`__tests__/ingest-channel.test.ts`'s three-source test), and
 (b) drive the "did this record's fields actually change since last poll"
 check (`sourceRecordChanged`) used on every re-fetch, which the SQL RPC has
@@ -129,7 +129,7 @@ exists.
 Three independent layers:
 
 1. **`event_source_records`'s own unique index** on `(provider,
-   provider_event_id)` — a true duplicate INSERT for the same provider
+provider_event_id)` — a true duplicate INSERT for the same provider
    sighting is structurally impossible.
 2. **`sourceRecordChanged` skip-if-unchanged** (`matching.ts`) — a re-fetch
    of an unrevised record writes nothing. Deliberately compares parsed
