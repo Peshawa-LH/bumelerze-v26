@@ -26,18 +26,17 @@ import {
   buildMergedOwnLabelFeatureCollection,
   buildOwnLabelsLayer,
   buildOwnLabelsSource,
+  buildPlainMapStyle,
   buildRegionMarkers,
   buildTerrainDemSource,
   buildTerrainHillshadeLayer,
   computeDateBoundsMs,
   computeMagnitudeBounds,
-  decideMapErrorAction,
   DEFAULT_MAP_SCOPE,
   EventPreviewSheet,
   filterEventsByMagnitudeAndDate,
   findHillshadeBeforeLayerId,
   findNameLabelLayerIds,
-  getConfiguredMapTilerKey,
   hexToRgba,
   isCompactMapControlsWidth,
   KURDISH_PLACES_CORE,
@@ -51,7 +50,8 @@ import {
   applyMapOverlay,
   applyMapOverlays,
   describeOverlayFeature,
-  isOverlayOn,
+  isPlainMapStyle,
+  MapBackgroundNote,
   MapOverlayInfoCard,
   MapOverlayLegend,
   OVERLAY_TAP_LAYER_IDS,
@@ -60,36 +60,36 @@ import {
   type OverlayInfo,
   type OverlayLayerId,
   MapTilerAttributionLogo,
+  openDateSelection,
+  openMagnitudeSelection,
   OWN_LABELS_DEFAULT_FONT,
   OWN_LABELS_SOURCE_ID,
   regionBboxToLngLatBounds,
-  resolveCatalogMapStyle,
+  resolveDateSelection,
+  resolveMagnitudeSelection,
   ScopeToggle,
+  selectedPinOffsetPx,
+  SHEET_PEEK_HEIGHT_FRACTION,
   shouldLocalizeToArabicScript,
   shouldRequestRTLTextPlugin,
   styleHasRasterDemSource,
   TERRAIN_DEM_SOURCE_ID,
   useEventSheetController,
+  useMapBackground,
   useMapPreferencesStore,
   useReducedMotionPreference,
   WORLD_VIEW_BBOX,
-  type DateRangeMs,
+  type DateSelection,
   type EventPreviewSheetHandle,
-  type MagnitudeRange,
+  type MagnitudeSelection,
   type MapScope,
   type MapStyleCatalogId,
-  type MapStyleProviderId,
 } from "@/features/map";
 import { useUserDistanceAnchor } from "@/features/location/use-user-distance-anchor";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
-/** Fixed, deliberately modest pixel nudge applied to the map's viewport
- * center when a marker is selected (`easeTo`'s `offset`, in the marker
- * activation handler below) so the newly-opened preview sheet doesn't sit
- * directly on top of it — see that call site's own doc comment for why this
- * is a small fixed constant rather than something computed from the sheet's
- * exact peek height. */
-const MAP_SHEET_SELECT_OFFSET_PX = 90;
+/** The map's own row of controls: 44 px buttons. */
+const MAP_CONTROLS_ROW_PX = 44;
 
 /** Max on-screen movement (px) between `pointerdown` and `pointerup` on a
  * marker's hit element that still counts as a TAP rather than the start of
@@ -176,7 +176,8 @@ function resolveOwnLabelsFont(
 
 /**
  * Populates `hillshade`/label localization/own-labels for a freshly-loaded
- * map — called once from the `"load"` handler below.
+ * map — called for every style that finishes loading, the plain ground the
+ * map starts on included (which gets our labels and layers, no hillshade).
  *
  * Terrain: skipped when the active style already ships its own
  * `raster-dem` source (MapTiler's outdoor styles do —
@@ -221,7 +222,7 @@ function primeTerrainAndLabelCache(
   // like everything else we add, so they are re-applied here with the rest.
   applyMapOverlays(map, overlays, scheme);
 
-  if (!styleHasRasterDemSource(style.sources)) {
+  if (!isPlainMapStyle(style) && !styleHasRasterDemSource(style.sources)) {
     map.addSource(TERRAIN_DEM_SOURCE_ID, buildTerrainDemSource());
     const beforeId = findHillshadeBeforeLayerId(style.layers ?? []);
     map.addLayer(buildTerrainHillshadeLayer(scheme), beforeId);
@@ -397,11 +398,6 @@ export default function MapScreenWeb() {
   const setStyleId = useMapPreferencesStore((state) => state.setStyleId);
   const overlays = useMapPreferencesStore((state) => state.overlays);
   const setOverlay = useMapPreferencesStore((state) => state.setOverlay);
-  // Read inside map callbacks without re-registering them on every toggle.
-  const overlaysRef = useRef(overlays);
-  useEffect(() => {
-    overlaysRef.current = overlays;
-  }, [overlays]);
   const hasStyleHydrated = useMapPreferencesStore((state) => state.hasHydrated);
 
   // Kurdistan/World scope (§4.1) — Kurdistan default (region-first
@@ -426,7 +422,8 @@ export default function MapScreenWeb() {
   );
   // Earthquakes Bumelerze hid for everyone (migration 0085) get no marker.
   const scopedEvents = useMemo(
-    () => withoutHidden(scope === "world" ? worldEvents : regionEvents, hiddenEarthquakes),
+    () =>
+      withoutHidden(scope === "world" ? worldEvents : regionEvents, hiddenEarthquakes),
     [scope, worldEvents, regionEvents, hiddenEarthquakes],
   );
   // React Query's own fetch-success timestamp for whichever feed is active
@@ -438,9 +435,10 @@ export default function MapScreenWeb() {
 
   // Magnitude/date filters (§4.4) — `null` means "no custom selection yet,
   // use the scope's current full bounds" (computed below), so the filter
-  // never hides anything until the user actually drags a handle.
-  const [magnitudeRange, setMagnitudeRange] = useState<MagnitudeRange | null>(null);
-  const [dateRange, setDateRange] = useState<DateRangeMs | null>(null);
+  // never hides anything until the user actually drags a handle. An end that
+  // was not moved stays open and keeps following the feed (`filters.ts`).
+  const [magnitudeRange, setMagnitudeRange] = useState<MagnitudeSelection | null>(null);
+  const [dateRange, setDateRange] = useState<DateSelection | null>(null);
 
   // Which of the filter/style floating controls is currently open — a
   // single piece of state (not two independent booleans) is what makes
@@ -518,8 +516,14 @@ export default function MapScreenWeb() {
     () => computeDateBoundsMs(scopedEvents, scopedDataUpdatedAt),
     [scopedEvents, scopedDataUpdatedAt],
   );
-  const effectiveMagnitudeRange = magnitudeRange ?? magnitudeBounds;
-  const effectiveDateRange = dateRange ?? dateBounds;
+  const effectiveMagnitudeRange = useMemo(
+    () => resolveMagnitudeSelection(magnitudeRange, magnitudeBounds),
+    [magnitudeRange, magnitudeBounds],
+  );
+  const effectiveDateRange = useMemo(
+    () => resolveDateSelection(dateRange, dateBounds),
+    [dateRange, dateBounds],
+  );
 
   const filteredEvents = useMemo(
     () =>
@@ -533,304 +537,229 @@ export default function MapScreenWeb() {
 
   // Same "closure captured a value at effect-setup time, but needs the
   // LATEST one when an async callback actually resolves" concern as
-  // `routerRef` above — `loadKurdishVillagePlaces()`'s `.then` (the "load"
-  // handler below) fires whenever the network resolves, which may be well
-  // after a locale switch, so it reads `i18nRef.current.language` rather
-  // than closing over `i18n.language` from when the map was created.
+  // everywhere in this file: the map's own handlers are registered once and run
+  // whenever a style or the village names arrive.
   const i18nRef = useRef(i18n);
+  const schemeRef = useRef(scheme);
   useEffect(() => {
     i18nRef.current = i18n;
-  }, [i18n]);
+    schemeRef.current = scheme;
+  }, [i18n, scheme]);
 
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
-  const maplibreModuleRef = useRef<typeof import("maplibre-gl") | null>(null);
   const markersRef = useRef<MapLibreMarker[]>([]);
-  // Re-entrancy gate for the creation effect below — deliberately a ref,
-  // not state: the effect itself calls `setLoadState("loading")`, and if
-  // `loadState` were also in that effect's dependency array, that very
-  // state update would immediately re-run (and tear down/cancel) the same
-  // effect before its async `import()` ever resolved. `retryTick` is what
-  // legitimately reruns it (`handleRetry` clears this flag first).
-  const creationStartedRef = useRef(false);
-  // Which provider the map instance CURRENTLY being built is using —
-  // written every time the creation effect resolves a style, read by the
-  // "error" handler below to decide whether this is a MapTiler failure
-  // worth falling back from, or an OpenFreeMap failure that's just the
-  // genuine offline/error state (`decideMapErrorAction`).
-  const activeProviderRef = useRef<MapStyleProviderId>("openfreemap");
-  // Render-visible twin of `activeProviderRef` — the ref is what closures
-  // (the "error" handler, `decideMapErrorAction`) read synchronously;
-  // this state is what JSX reads to decide whether the MapTiler
-  // attribution logo (Part 4) should show. Always written alongside the
-  // ref, never instead of it.
-  const [activeProvider, setActiveProvider] = useState<MapStyleProviderId>("openfreemap");
-  // One-shot MapTiler→OpenFreeMap runtime fallback latch (style-provider.ts
-  // doc comment: "never loops"). Reset on a user-initiated retry
-  // (`handleRetry`) so a manual retry gets a fresh shot at MapTiler rather
-  // than being stuck on the fallback forever after one bad network blip.
-  const fallbackAttemptedRef = useRef(false);
+  // The map library, once its chunk has arrived, and the live map as state
+  // (`mapRef` is its twin for handlers).
+  const [library, setLibrary] = useState<typeof import("maplibre-gl") | null>(null);
+  const [liveMap, setLiveMap] = useState<MapLibreMap | null>(null);
+  const background = useMapBackground(liveMap, styleId, scheme);
+  // Set once the reader has moved the map or opened an earthquake: from then
+  // on a location that arrives late no longer moves the view.
+  const readerMovedMapRef = useRef(false);
+  // The tapped pin, while the map should keep it clear of the sheet, and how
+  // tall that sheet was last measured to be.
+  const selectedPinRef = useRef<[number, number] | null>(null);
+  const sheetRestHeightRef = useRef<number | null>(null);
   // Layer id → ORIGINAL `text-field` expression, cached once per map
-  // instance right after "load" (`primeTerrainAndLabelCache`) so later
+  // style right after it loads (`primeTerrainAndLabelCache`) so later
   // locale switches (`applyLocaleLabels`) can restore the non-Arabic-script
   // default exactly instead of reconstructing it.
   const originalTextFieldsRef = useRef<Map<string, unknown>>(new Map());
   // Kurdish-places dataset currently available to the own-labels layer —
   // starts at `KURDISH_PLACES_CORE` (small, always bundled, tier 1-2 only)
   // and grows to include the lazily-`import()`ed tier-3 village dataset
-  // once `loadKurdishVillagePlaces` resolves (the "load" handler below).
+  // once `loadKurdishVillagePlaces` resolves (the style handler below).
   // Read by every own-labels (re)build (initial load, locale switch, style
   // swap) so villages show up in whichever of those happens to run first
   // AFTER the lazy load resolves, without a separate dedicated effect.
   const kurdishPlacesRef = useRef<readonly KurdishPlace[]>(KURDISH_PLACES_CORE);
 
   const [isFocused, setIsFocused] = useState(false);
-  const [loadState, setLoadState] = useState<"idle" | "loading" | "ready" | "error">(
-    "idle",
-  );
+  const [hasBeenFocused, setHasBeenFocused] = useState(false);
+  // "ready" = the map exists and takes pins; its background is a separate
+  // matter (`background.status`).
+  const [hasFailed, setHasFailed] = useState(false);
+  const loadState = liveMap ? "ready" : hasFailed ? "error" : "loading";
   const [retryTick, setRetryTick] = useState(0);
 
-  // "Map loads lazily when the tab is focused" (brief) — the mount
-  // effect below only starts loading `maplibre-gl` once this becomes true.
+  // "Map loads lazily when the tab is focused" (brief).
   useFocusEffect(
     useCallback(() => {
       setIsFocused(true);
+      setHasBeenFocused(true);
       return () => setIsFocused(false);
     }, []),
   );
 
-  // Creates the map exactly once, the first time the tab is focused (and
-  // once the persisted style preference has hydrated — see
-  // `useMapPreferencesStore`'s doc comment: without this gate, a returning
-  // user with a non-default style saved would briefly build the map with
-  // the `outdoor` default before their real pick loads). Not re-run on
-  // scheme change — the style URL is only read at creation time
-  // (flipping OS theme mid-session won't hot-swap the basemap; a small,
-  // deliberate scope cut, not a bug). Later user-driven style PICKS (the
-  // `MapStylePicker` control) go through `handleStyleChange` below, which
-  // live-swaps the existing map instance's style rather than recreating it.
+  // Fetches the map library the first time the tab is opened. Leaving the
+  // tab does not cancel it: that used to leave "Loading map…" there for good
+  // (map review, 2026-12-26).
   useEffect(() => {
-    if (!isFocused || !hasStyleHydrated || creationStartedRef.current) {
+    if (!hasBeenFocused || !hasStyleHydrated) {
       return;
     }
-    if (!containerRef.current) {
-      return;
-    }
-
-    creationStartedRef.current = true;
     let cancelled = false;
-    // Whether THIS map instance ever reached "load" — a plain local (not a
-    // ref/state) since both handlers below close over it directly; feeds
-    // `decideMapErrorAction`'s `hasReachedReady`.
-    let hasLoaded = false;
-    setLoadState("loading");
-
-    // A prior instance's runtime fallback (see the "error" handler below)
-    // forces OpenFreeMap for every subsequent (re)creation until
-    // `handleRetry` resets the latch — `resolveCatalogMapStyle` is handed
-    // the MapTiler key explicitly (unlike the old single-family
-    // `resolveMapStyle`, since this catalog-aware resolver has no built-in
-    // env read of its own — see `style-catalog.ts`).
-    const { provider, url: styleUrl } = resolveCatalogMapStyle(
-      styleId,
-      scheme,
-      getConfiguredMapTilerKey(),
-      fallbackAttemptedRef.current ? "openfreemap" : undefined,
-    );
-    activeProviderRef.current = provider;
-    setActiveProvider(provider);
-
     import("maplibre-gl")
       .then((module) => {
-        if (cancelled || !containerRef.current) {
-          return;
-        }
-        const maplibre = module;
-        maplibreModuleRef.current = maplibre;
-
-        // Must run before `new maplibre.Map(...)` below — the map reads
-        // the worker URL once, at construction, when it spins up its
-        // worker pool. See MAP_WORKER_URL's doc comment (config.ts) for
-        // why this is required at all (maplibre-gl 6.x + Metro's web
-        // bundler).
-        maplibre.setWorkerUrl(MAP_WORKER_URL);
-        // Also before map construction — see `ensureRTLTextPluginLoaded`'s
-        // doc comment.
-        ensureRTLTextPluginLoaded(maplibre);
-
-        // 44 pt MapLibre controls on this map (review A-9/B-12) — the rules
-        // are scoped to the container's class, see MAP_TOUCH_CONTROLS_CSS.
-        ensureMapTouchControlStyles();
-
-        const map = new maplibre.Map({
-          container: containerRef.current,
-          style: styleUrl,
-          bounds: regionBboxToLngLatBounds(REGION_BBOX),
-          fitBoundsOptions: { padding: MAP_FIT_BOUNDS_PADDING_PX },
-          attributionControl: false,
-        });
-        // Assigned before `.on(...)` registration below (not after) so
-        // `mapRef.current` is already populated for any handler that fires
-        // synchronously — a real MapLibre map never fires "load"
-        // synchronously, but nothing should depend on that.
-        mapRef.current = map;
-        // No `customAttribution` — every active source's own attribution
-        // (the vector source's TileJSON credit line, and now the terrain
-        // DEM source's `TERRAIN_ATTRIBUTION`) is collected by MapLibre
-        // automatically; adding a hand-typed copy on top duplicated it on
-        // screen (config.ts's doc comment above `MAP_WORKER_URL` has the
-        // full story). `compact: true` (owner, 2026-09-27: "too many text
-        // references") collapses it to MapLibre's own (i) button that
-        // expands on tap — the form OpenStreetMap's attribution guidelines
-        // accept on small screens, and the credit text is never removed.
-        // MapTiler's logo requirement is separate (`MapTilerAttributionLogo`).
-        map.addControl(new maplibre.AttributionControl({ compact: true }));
-        // MapLibre's compact control OPENS itself on first load and only
-        // collapses on a press (its own `<details open>`); the owner wants
-        // it collapsed by default and opened on demand (2026-09-27). The
-        // credit is one press away, which OpenStreetMap's guidelines
-        // accept on small screens.
-        map.once("load", () => {
-          const details = map
-            .getContainer?.()
-            ?.querySelector?.("details.maplibregl-ctrl-attrib");
-          details?.removeAttribute?.("open");
-        });
-        // "clicking the map background should dismiss it" (event-preview
-        // sheet wave) — a map-WIDE "click" listener, registered once per map
-        // INSTANCE (not re-registered on a later `setStyle`, unlike the
-        // terrain/own-labels SOURCES and LAYERS a style swap wipes: this is
-        // a property of the Map object's own event system, not of the style
-        // document, so it keeps working across a basemap swap with no
-        // re-priming needed).
-        //
-        // Real mechanism, confirmed by reading the installed maplibre-gl
-        // source directly (not assumed): maplibre-gl appends every DOM
-        // `Marker` element INSIDE `map.getCanvasContainer()` — the SAME
-        // element its own `MapEventHandler` listens on for the native
-        // browser "click" event that THIS handler is built from
-        // (`MapEventHandler.click` does no target filtering at all: any
-        // click that bubbles up through the container becomes a map "click"
-        // event, marker or not). Left alone, a marker's own click would
-        // bubble straight into this exact handler in the same synchronous
-        // dispatch and immediately re-close the sheet it just opened,
-        // whenever the sheet was already mounted (e.g. tapping a second
-        // marker while one is showing) — the marker-build effect's own
-        // activation handler below deliberately calls
-        // `event.stopPropagation()` so a marker tap never reaches here at
-        // all, which is what actually keeps the two from fighting, not
-        // marker elements being on some separate, un-bubbled event path (an
-        // earlier, incorrect assumption in this file). `sheetRef.current`
-        // is only non-null while the sheet is actually mounted (open), so
-        // this is a safe no-op the rest of the time — see
-        // `EventPreviewSheetHandle`'s doc comment for why this goes through
-        // the animated `requestClose()` path rather than clearing the
-        // selection directly.
-        map.on("click", (event?: { point?: { x: number; y: number } }) => {
-          sheetRef.current?.requestClose();
-          // A tap on a context layer (fault, past earthquake) opens its
-          // card; a tap anywhere else closes it. Marker taps never get here.
-          const point = event?.point;
-          if (!point || typeof map.queryRenderedFeatures !== "function") {
-            setOverlayInfo(null);
-            return;
-          }
-          const layers = OVERLAY_TAP_LAYER_IDS.filter(
-            (id) => map.getLayer(id) !== undefined,
-          );
-          const hit =
-            layers.length > 0
-              ? map.queryRenderedFeatures([point.x, point.y], { layers })
-              : [];
-          const first = hit[0];
-          setOverlayInfo(
-            first ? describeOverlayFeature(first.layer.id, first.properties) : null,
-          );
-        });
-        map.on("load", () => {
-          if (cancelled) {
-            return;
-          }
-          hasLoaded = true;
-
-          primeTerrainAndLabelCache(
-            map,
-            scheme,
-            i18n.language,
-            originalTextFieldsRef.current,
-            kurdishPlacesRef.current,
-            overlaysRef.current,
-          );
-          applyLocaleLabels(map, i18n.language, originalTextFieldsRef.current);
-          setLoadState("ready");
-
-          // Kick off the lazy tier-3 (village) load now that the map has
-          // something to show already (`KURDISH_PLACES_CORE`, primed just
-          // above) — once it resolves, merge it in and refresh the
-          // already-live source via `setData` rather than waiting for a
-          // locale/style change to pick it up.
-          loadKurdishVillagePlaces()
-            .then((villages) => {
-              if (cancelled) {
-                return;
-              }
-              kurdishPlacesRef.current = [...KURDISH_PLACES_CORE, ...villages];
-              refreshOwnLabelsSource(
-                mapRef.current,
-                i18nRef.current.language,
-                kurdishPlacesRef.current,
-              );
-            })
-            .catch(() => {
-              // Villages are a progressive enhancement over the always-
-              // present core dataset — a failed/offline lazy load leaves
-              // the map exactly as usable as without villages, never an
-              // error state of its own.
-            });
-        });
-        // Style/tile load failures (offline, DNS down, etc.) surface here —
-        // "if tiles fail/offline show the standard offline state pattern"
-        // (brief) — UNLESS this is a MapTiler style that failed before
-        // ever loading, in which case we get one automatic, silent retry on
-        // OpenFreeMap instead (`decideMapErrorAction`) so the map never
-        // just goes blank over a bad/quota'd key.
-        map.on("error", () => {
-          if (cancelled) {
-            return;
-          }
-          const action = decideMapErrorAction({
-            provider: activeProviderRef.current,
-            hasReachedReady: hasLoaded,
-            alreadyFellBack: fallbackAttemptedRef.current,
-          });
-          if (action === "fallback-to-openfreemap") {
-            fallbackAttemptedRef.current = true;
-            // Same teardown as `handleRetry`/unmount below (inlined, not
-            // shared, matching this file's existing belt-and-braces
-            // duplication rather than introducing a new shared helper with
-            // its own dependency-array bookkeeping).
-            markersRef.current.forEach((marker) => marker.remove());
-            markersRef.current = [];
-            mapRef.current?.remove();
-            mapRef.current = null;
-            creationStartedRef.current = false;
-            setRetryTick((tick) => tick + 1);
-            return;
-          }
-          setLoadState("error");
-        });
+        if (!cancelled) setLibrary(module);
       })
       .catch(() => {
-        if (!cancelled) {
-          setLoadState("error");
-        }
+        if (!cancelled) setHasFailed(true);
       });
-
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `scheme`, `i18n.language`, `styleId`, and `colors` are only read once at creation/hydration time here (the dedicated locale-reactive effect below handles later locale changes; `handleStyleChange` handles later user style picks by live-swapping the existing map, not by recreating it, and re-reads `colors` fresh itself); `retryTick` is the deliberate re-run trigger for handleRetry/the fallback path
-  }, [isFocused, hasStyleHydrated, retryTick]);
+  }, [hasBeenFocused, hasStyleHydrated, retryTick]);
+
+  // Creates the map once, on its plain ground, as soon as the library is
+  // there and the tab is on screen (a hidden container has no size to frame
+  // the region in). The background follows on its own (`useMapBackground`).
+  useEffect(() => {
+    if (!library || !isFocused || mapRef.current || !containerRef.current) {
+      return;
+    }
+    const maplibre = library;
+    try {
+      // Must run before `new maplibre.Map(...)` below — the map reads the
+      // worker URL once, at construction, when it spins up its worker pool.
+      // See MAP_WORKER_URL's doc comment (config.ts) for why this is required
+      // at all (maplibre-gl 6.x + Metro's web bundler).
+      maplibre.setWorkerUrl(MAP_WORKER_URL);
+      // Also before map construction — see `ensureRTLTextPluginLoaded`'s doc
+      // comment.
+      ensureRTLTextPluginLoaded(maplibre);
+
+      // 44 pt MapLibre controls on this map (review A-9/B-12) — the rules are
+      // scoped to the container's class, see MAP_TOUCH_CONTROLS_CSS.
+      ensureMapTouchControlStyles();
+
+      const map = new maplibre.Map({
+        container: containerRef.current,
+        style: buildPlainMapStyle(schemeRef.current),
+        bounds: regionBboxToLngLatBounds(REGION_BBOX),
+        fitBoundsOptions: { padding: MAP_FIT_BOUNDS_PADDING_PX },
+        attributionControl: false,
+      });
+      mapRef.current = map;
+      // No `customAttribution` — every active source's own attribution is
+      // collected by MapLibre automatically; adding a hand-typed copy on top
+      // duplicated it on screen (config.ts's doc comment above
+      // `MAP_WORKER_URL`). `compact: true` (owner, 2026-09-27: "too many text
+      // references") makes it MapLibre's own (i) button that expands on tap,
+      // the form OpenStreetMap's guidelines accept on small screens; the
+      // credit text is never removed. MapTiler's logo requirement is separate
+      // (`MapTilerAttributionLogo`).
+      map.addControl(new maplibre.AttributionControl({ compact: true }));
+      // MapLibre opens that control by itself when the first credit arrives,
+      // unless it is already in its compact form: so it starts in it.
+      map
+        .getContainer?.()
+        ?.querySelector?.("details.maplibregl-ctrl-attrib")
+        ?.classList.add("maplibregl-compact");
+      // "clicking the map background should dismiss it" (event-preview sheet
+      // wave) — a map-WIDE "click" listener, a property of the Map object's
+      // own event system, so it keeps working across background changes.
+      //
+      // maplibre-gl appends every DOM `Marker` element INSIDE
+      // `map.getCanvasContainer()` — the SAME element its own
+      // `MapEventHandler` listens on for the native "click" THIS handler is
+      // built from, with no target filtering. Left alone, a marker's own
+      // click would bubble straight into this handler and immediately
+      // re-close the sheet it just opened — the marker-build effect's
+      // activation handler below calls `event.stopPropagation()` so a marker
+      // tap never reaches here. `sheetRef.current` is only non-null while the
+      // sheet is mounted (open), so this is a safe no-op the rest of the
+      // time; it goes through the animated `requestClose()` path rather than
+      // clearing the selection directly (`EventPreviewSheetHandle`).
+      map.on("click", (event?: { point?: { x: number; y: number } }) => {
+        sheetRef.current?.requestClose();
+        // A tap on a context layer (fault, past earthquake) opens its card;
+        // a tap anywhere else closes it. Marker taps never get here.
+        const point = event?.point;
+        if (!point || typeof map.queryRenderedFeatures !== "function") {
+          setOverlayInfo(null);
+          return;
+        }
+        const layers = OVERLAY_TAP_LAYER_IDS.filter(
+          (id) => map.getLayer(id) !== undefined,
+        );
+        const hit =
+          layers.length > 0
+            ? map.queryRenderedFeatures([point.x, point.y], { layers })
+            : [];
+        const first = hit[0];
+        setOverlayInfo(
+          first ? describeOverlayFeature(first.layer.id, first.properties) : null,
+        );
+      });
+      // Only the reader's own movements carry an original event.
+      map.on("movestart", (event?: { originalEvent?: unknown }) => {
+        if (!event?.originalEvent) return;
+        readerMovedMapRef.current = true;
+        selectedPinRef.current = null;
+      });
+      // Every style that finishes loading (the plain ground, then each
+      // background) starts without our own labels and layers: put them back.
+      map.on("style.load", () => {
+        const locale = i18nRef.current.language;
+        primeTerrainAndLabelCache(
+          map,
+          schemeRef.current,
+          locale,
+          originalTextFieldsRef.current,
+          kurdishPlacesRef.current,
+          useMapPreferencesStore.getState().overlays,
+        );
+        applyLocaleLabels(map, locale, originalTextFieldsRef.current);
+
+        // The village names (tier 3) come last: only under a real background,
+        // so they never compete with it for a weak connection. A failed load
+        // leaves the map exactly as usable as without villages.
+        const style = map.getStyle();
+        if (
+          !style ||
+          isPlainMapStyle(style) ||
+          kurdishPlacesRef.current !== KURDISH_PLACES_CORE
+        ) {
+          return;
+        }
+        loadKurdishVillagePlaces()
+          .then((villages) => {
+            if (mapRef.current !== map) return;
+            kurdishPlacesRef.current = [...KURDISH_PLACES_CORE, ...villages];
+            refreshOwnLabelsSource(
+              map,
+              i18nRef.current.language,
+              kurdishPlacesRef.current,
+            );
+          })
+          .catch(() => {});
+      });
+      setLiveMap(map);
+    } catch {
+      // No WebGL on this device, for example: nothing can be drawn at all.
+      setHasFailed(true);
+    }
+  }, [library, isFocused]);
+
+  const tearDownMap = useCallback(() => {
+    markersRef.current.forEach((marker) => marker.remove());
+    markersRef.current = [];
+    mapRef.current?.remove();
+    mapRef.current = null;
+  }, []);
+  useEffect(() => tearDownMap, [tearDownMap]);
+
+  // Only for a map that could not start at all; a missing background has its
+  // own, smaller retry (`background.retry`).
+  const handleRetry = useCallback(() => {
+    tearDownMap();
+    setLiveMap(null);
+    setLibrary(null);
+    setHasFailed(false);
+    setRetryTick((tick) => tick + 1);
+  }, [tearDownMap]);
 
   // Re-applies label localization whenever the active locale changes, using
   // the ORIGINAL text-field cache `primeTerrainAndLabelCache` populated at
@@ -847,40 +776,14 @@ export default function MapScreenWeb() {
   // is currently loaded, same as every other own-labels rebuild.
   useEffect(() => {
     const map = mapRef.current;
-    if (loadState !== "ready" || !map) {
+    // Between two styles there is nothing to relabel: the one arriving is
+    // labelled in the current language by its own "style.load".
+    if (loadState !== "ready" || !map?.getStyle()) {
       return;
     }
     applyLocaleLabels(map, i18n.language, originalTextFieldsRef.current);
     refreshOwnLabelsSource(map, i18n.language, kurdishPlacesRef.current);
   }, [loadState, i18n.language]);
-
-  // Tears down a broken map instance on unmount too — belt-and-braces
-  // alongside the per-effect `cancelled` flag above.
-  useEffect(() => {
-    return () => {
-      markersRef.current.forEach((marker) => marker.remove());
-      markersRef.current = [];
-      mapRef.current?.remove();
-      mapRef.current = null;
-    };
-  }, []);
-
-  const handleRetry = useCallback(() => {
-    markersRef.current.forEach((marker) => marker.remove());
-    markersRef.current = [];
-    mapRef.current?.remove();
-    mapRef.current = null;
-    maplibreModuleRef.current = null;
-    creationStartedRef.current = false;
-    // A user-initiated retry gets a fresh shot at MapTiler (if configured)
-    // rather than staying pinned to whatever the automatic runtime fallback
-    // last landed on — unlike THAT one-shot latch (a single map instance's
-    // silent, automatic recovery), a manual retry is an explicit new
-    // attempt and a bad key/quota blip may well have cleared by now.
-    fallbackAttemptedRef.current = false;
-    setLoadState("idle");
-    setRetryTick((tick) => tick + 1);
-  }, []);
 
   // Re-fits the viewport whenever the SCOPE actually changes (Kurdistan ⇄
   // World, §4.1) — guarded by `previousScopeRef` so this never re-fits on
@@ -903,7 +806,12 @@ export default function MapScreenWeb() {
       scope === "kurdistan" && previousHomeBoundsRef.current !== homeBounds;
     previousScopeRef.current = scope;
     previousHomeBoundsRef.current = homeBounds;
-    if (!scopeChanged && !homeMoved) {
+    if (scopeChanged) {
+      readerMovedMapRef.current = false;
+    }
+    // Never under the reader's hands: once they moved the map or opened an
+    // earthquake, a late location changes nothing.
+    if (!scopeChanged && (!homeMoved || readerMovedMapRef.current)) {
       return;
     }
     const bounds =
@@ -911,92 +819,77 @@ export default function MapScreenWeb() {
     map.fitBounds(bounds, { padding: MAP_FIT_BOUNDS_PADDING_PX });
   }, [scope, loadState, homeBounds]);
 
-  // Live basemap style swap (§4.3/Part 3) — `map.setStyle` on the EXISTING
-  // map instance (never recreates it, unlike the initial-load path above),
-  // so the current viewport/zoom/markers are untouched. `setStyle` DOES
-  // wipe every source/layer WE added (terrain hillshade, own-labels,
-  // locale-relabeled basemap layers) — MapLibre fires `"style.load"` once
-  // the new style finishes loading, and `primeTerrainAndLabelCache`/
-  // `applyLocaleLabels` re-run against it there, the exact same functions
-  // (and exact same idempotent "inspect the ACTIVE style, decide what it
-  // needs" logic) the initial `"load"` handler above already uses — no
-  // separate re-application code path to keep in sync. Markers are
-  // deliberately NOT rebuilt here: maplibre-gl `Marker` instances are DOM
-  // overlays independent of the style/source system `setStyle` replaces
-  // (verified against the installed maplibre-gl 6.x's own behavior), so
-  // they simply keep rendering on top of the new tiles with zero extra
-  // code — confirmed by this file's own style-swap tests
-  // (`map-web-style-picker.test.tsx`).
+  // A style pick (§4.3/Part 3): `useMapBackground` puts it under the pins of
+  // the same map. `retry` also gives MapTiler a new chance after a fallback,
+  // and makes picking the current style again a retry.
+  const retryBackground = background.retry;
   const handleStyleChange = useCallback(
     (nextStyleId: MapStyleCatalogId) => {
       setStyleId(nextStyleId);
-      const map = mapRef.current;
-      if (!map) {
-        return;
-      }
-      const resolved = resolveCatalogMapStyle(
-        nextStyleId,
-        scheme,
-        getConfiguredMapTilerKey(),
-      );
-      activeProviderRef.current = resolved.provider;
-      setActiveProvider(resolved.provider);
-      // A fresh, explicit user pick deserves a fresh shot at MapTiler (same
-      // reasoning as `handleRetry`) rather than staying pinned to an
-      // earlier session's automatic fallback.
-      fallbackAttemptedRef.current = false;
-      map.once("style.load", () => {
-        primeTerrainAndLabelCache(
-          map,
-          scheme,
-          i18n.language,
-          originalTextFieldsRef.current,
-          kurdishPlacesRef.current,
-          overlaysRef.current,
-        );
-        applyLocaleLabels(map, i18n.language, originalTextFieldsRef.current);
-      });
-      map.setStyle(resolved.url);
+      retryBackground();
     },
-    [scheme, i18n.language, setStyleId],
+    [setStyleId, retryBackground],
   );
 
-  // Same shape as `handleStyleChange` above: persist the choice, then act on
-  // the live map instance directly.
+  // Persist the choice, then act on the live map directly. While a style is
+  // still arriving there is nothing to add to: `applyMapOverlay` does nothing
+  // then, and the "style.load" handler applies the latest choices.
   const handleToggleOverlay = useCallback(
     (id: MapLayerId, on: boolean) => {
       setOverlay(id, on);
       if (!on) setOverlayInfo(null);
       const map = mapRef.current;
       if (!map || id === "events") return;
-      // MapLibre reports the style "not loaded" while ANY source is still
-      // downloading — e.g. the layer switched on a moment ago — so a toggle
-      // made then is applied once the map goes idle, from the store's
-      // latest state (several quick toggles settle to the final choice).
-      const apply = () =>
-        applyMapOverlay(
-          map,
-          id as OverlayLayerId,
-          isOverlayOn(useMapPreferencesStore.getState().overlays, id),
-          scheme,
-        );
-      if (map.isStyleLoaded()) apply();
-      else map.once("idle", apply);
+      applyMapOverlay(map, id as OverlayLayerId, on, scheme);
     },
     [scheme, setOverlay],
   );
+
+  // Moves the tapped pin into the strip that stays visible between the
+  // controls and the sheet. Runs on the tap (with the last known sheet
+  // height) and again if the sheet turns out to be a different height.
+  const controlsHeightPx = spacing[3] * 2 + MAP_CONTROLS_ROW_PX;
+  const keepSelectedPinVisible = useCallback(() => {
+    const pin = selectedPinRef.current;
+    if (!pin) return;
+    const mapHeightPx = containerRef.current?.clientHeight ?? 0;
+    mapRef.current?.easeTo({
+      center: pin,
+      offset: [
+        0,
+        selectedPinOffsetPx({
+          mapHeightPx,
+          controlsHeightPx,
+          sheetHeightPx:
+            sheetRestHeightRef.current ?? mapHeightPx * SHEET_PEEK_HEIGHT_FRACTION,
+        }),
+      ],
+      duration: prefersReducedMotion ? 0 : 300,
+    });
+  }, [controlsHeightPx, prefersReducedMotion]);
+  const handleSheetRestHeight = useCallback(
+    (heightPx: number) => {
+      if (sheetRestHeightRef.current === heightPx) return;
+      sheetRestHeightRef.current = heightPx;
+      keepSelectedPinVisible();
+    },
+    [keepSelectedPinVisible],
+  );
+  const dismissSheet = eventSheet.dismiss;
+  const handleSheetDismiss = useCallback(() => {
+    selectedPinRef.current = null;
+    dismissSheet();
+  }, [dismissSheet]);
 
   // Rebuilds the marker layer whenever the map becomes ready, the active
   // scope/filters change, or the underlying feed refetches (every 60s while
   // foregrounded, queries.ts) — cheap at this event volume (region/world
   // pools are low hundreds at most). Unaffected by a basemap style swap
-  // (`handleStyleChange` above): DOM markers are independent overlays
-  // untouched by `setStyle`, so none of THIS effect's own deps change on a
-  // pure
-  // style pick.
+  // (`useMapBackground`): DOM markers are independent overlays untouched by
+  // `setStyle`, so none of THIS effect's own deps change on a pure style pick.
   useEffect(() => {
     const map = mapRef.current;
-    const maplibre = maplibreModuleRef.current;
+    const maplibre = library;
     if (loadState !== "ready" || !map || !maplibre) {
       return;
     }
@@ -1036,6 +929,9 @@ export default function MapScreenWeb() {
       hitEl.style.alignItems = "center";
       hitEl.style.justifyContent = "center";
       hitEl.style.cursor = "pointer";
+      // Newest on top; the page order stays the feed's (newest first) for
+      // keyboards and screen readers.
+      hitEl.style.zIndex = String(marker.stackOrder);
       hitEl.setAttribute("role", "button");
       hitEl.setAttribute("aria-label", label);
       hitEl.tabIndex = 0;
@@ -1090,18 +986,10 @@ export default function MapScreenWeb() {
           return;
         }
         selectEvent(sourceEvent);
-        // Subtle recenter (brief: "consider whether to nudge the map's
-        // centre so the selected marker is not hidden behind the sheet; if
-        // you do, keep it subtle") — an `offset` shifts where the given
-        // `center` ends up ON SCREEN rather than moving the actual map
-        // center coordinate further than necessary; a small, fixed pixel
-        // nudge (not computed from the sheet's exact peek height) is
-        // deliberately modest, not a full re-frame of the viewport.
-        map.easeTo({
-          center: [marker.lon, marker.lat],
-          offset: [0, -MAP_SHEET_SELECT_OFFSET_PX],
-          duration: prefersReducedMotion ? 0 : 300,
-        });
+        // The camera now follows the picked earthquake, not the framing.
+        readerMovedMapRef.current = true;
+        selectedPinRef.current = [marker.lon, marker.lat];
+        keepSelectedPinVisible();
       };
 
       // Selection is driven from POINTER events (`pointerdown`/`pointerup`),
@@ -1178,15 +1066,14 @@ export default function MapScreenWeb() {
     }
   }, [
     loadState,
+    library,
     filteredEvents,
     colors,
     t,
     i18n.language,
     selectEvent,
-    prefersReducedMotion,
+    keepSelectedPinVisible,
   ]);
-
-  const showOverlayLoading = loadState === "idle" || loadState === "loading";
 
   return (
     <View
@@ -1220,7 +1107,20 @@ export default function MapScreenWeb() {
         {/* Web-only file (Metro platform resolution keeps this out of native
             bundles entirely) — MapLibre needs a real DOM node to attach its
             canvas to, so this is a plain DOM element rather than an RN View. */}
-        <div ref={containerRef} className={MAP_TOUCH_CONTROLS_CLASS} style={mapContainerStyle} />
+        <div
+          ref={containerRef}
+          className={MAP_TOUCH_CONTROLS_CLASS}
+          style={mapContainerStyle}
+        />
+
+        {/* Before the controls, so an open popover lies over the note. */}
+        {loadState === "ready" ? (
+          <MapBackgroundNote
+            status={background.status}
+            onRetry={background.retry}
+            topPx={controlsHeightPx}
+          />
+        ) : null}
 
         {loadState === "ready" && openControl ? (
           // "tapping elsewhere ... closes the open one" — a full-mapArea,
@@ -1256,10 +1156,14 @@ export default function MapScreenWeb() {
               <MapFilterPanel
                 magnitudeBounds={magnitudeBounds}
                 magnitudeRange={effectiveMagnitudeRange}
-                onMagnitudeRangeChange={setMagnitudeRange}
+                onMagnitudeRangeChange={(range) =>
+                  setMagnitudeRange(openMagnitudeSelection(range, magnitudeBounds))
+                }
                 dateBounds={dateBounds}
                 dateRange={effectiveDateRange}
-                onDateRangeChange={setDateRange}
+                onDateRangeChange={(range) =>
+                  setDateRange(openDateSelection(range, dateBounds))
+                }
                 onReset={handleResetFilters}
                 expanded={openControl === "filters"}
                 onToggleExpanded={() => toggleControl("filters")}
@@ -1278,7 +1182,7 @@ export default function MapScreenWeb() {
           </View>
         ) : null}
 
-        {loadState === "ready" && activeProvider === "maptiler" ? (
+        {loadState === "ready" && background.provider === "maptiler" ? (
           <View style={styles.attributionLogo} pointerEvents="box-none">
             <MapTilerAttributionLogo />
           </View>
@@ -1360,7 +1264,7 @@ export default function MapScreenWeb() {
           </View>
         ) : null}
 
-        {showOverlayLoading ? (
+        {loadState === "loading" ? (
           <View
             style={[
               styles.overlay,
@@ -1404,7 +1308,8 @@ export default function MapScreenWeb() {
             content={eventSheet.content}
             detent={eventSheet.detent}
             onDetentChange={eventSheet.setDetent}
-            onDismiss={eventSheet.dismiss}
+            onDismiss={handleSheetDismiss}
+            onRestHeightChange={handleSheetRestHeight}
           />
         ) : null}
       </View>
@@ -1418,6 +1323,9 @@ export default function MapScreenWeb() {
 const mapContainerStyle: Record<string, string> = {
   width: "100%",
   height: "100%",
+  // Keeps MapLibre's own stacking numbers (its controls, our pins) inside the
+  // map, under the sheet and the app's controls.
+  isolation: "isolate",
 };
 
 /** Class on this map's container: scopes `MAP_TOUCH_CONTROLS_CSS` to the
@@ -1436,9 +1344,11 @@ const MAP_TOUCH_CONTROLS_STYLE_ID = "bml-map-touch-controls-css";
  * icon drawn once, centred — not tiled across the bigger circle), and each
  * credit link is a 44 px-tall inline block once it is open. The credit text
  * itself is unchanged (OpenStreetMap's guidelines: never removed, one press
- * away).
+ * away). The first rule keeps the pins' stacking (newest on top) among
+ * themselves, below these controls.
  */
 const MAP_TOUCH_CONTROLS_CSS = `
+.${MAP_TOUCH_CONTROLS_CLASS} .maplibregl-canvas-container { isolation: isolate; }
 .${MAP_TOUCH_CONTROLS_CLASS} .maplibregl-ctrl-group button { width: 44px; height: 44px; }
 .${MAP_TOUCH_CONTROLS_CLASS} .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; padding: 0 44px 0 0; border-radius: 22px; }
 .${MAP_TOUCH_CONTROLS_CLASS} .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 48px 0 10px; }
@@ -1449,7 +1359,10 @@ const MAP_TOUCH_CONTROLS_CSS = `
 
 /** Adds the rules above to the document once (idempotent by element id). */
 function ensureMapTouchControlStyles(): void {
-  if (typeof document === "undefined" || document.getElementById(MAP_TOUCH_CONTROLS_STYLE_ID)) {
+  if (
+    typeof document === "undefined" ||
+    document.getElementById(MAP_TOUCH_CONTROLS_STYLE_ID)
+  ) {
     return;
   }
   const style = document.createElement("style");

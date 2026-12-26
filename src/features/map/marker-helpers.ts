@@ -39,6 +39,9 @@ export interface RegionMapMarker {
    * drives the distinct "what just happened" outline (`map.web.tsx`'s
    * marker-build effect). */
   isMostRecent: boolean;
+  /** 1 for the oldest event of the set, highest for the newest: newer pins
+   * lie on top, so "what just happened" is never buried. */
+  stackOrder: number;
 }
 
 /** The most recently-originated event's id in `events` (`null` for an
@@ -85,6 +88,11 @@ export function magnitudeToMarkerDiameterPx(magnitudeValue: number): number {
  */
 export function buildRegionMarkers(events: readonly Event[]): RegionMapMarker[] {
   const mostRecentId = findMostRecentEventId(events);
+  const stackOrderById = new Map(
+    [...events]
+      .sort((a, b) => a.originTime - b.originTime)
+      .map((event, index) => [event.id, index + 1]),
+  );
   return events.map((event) => ({
     id: event.id,
     lon: event.lon,
@@ -93,6 +101,7 @@ export function buildRegionMarkers(events: readonly Event[]): RegionMapMarker[] 
     tone: magnitudeTone(event.magnitude.value),
     diameterPx: magnitudeToMarkerDiameterPx(event.magnitude.value),
     isMostRecent: event.id === mostRecentId,
+    stackOrder: stackOrderById.get(event.id) ?? 1,
   }));
 }
 

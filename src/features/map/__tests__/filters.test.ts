@@ -5,6 +5,10 @@ import {
   filterEventsByMagnitudeAndDate,
   isDateRangeNarrowed,
   isMagnitudeRangeNarrowed,
+  openDateSelection,
+  openMagnitudeSelection,
+  resolveDateSelection,
+  resolveMagnitudeSelection,
 } from "../filters";
 
 const NOW = Date.UTC(2026, 7, 17, 12, 0, 0);
@@ -134,5 +138,92 @@ describe("isMagnitudeRangeNarrowed / isDateRangeNarrowed", () => {
     expect(
       isDateRangeNarrowed({ startMs: 0, endMs: 90 }, { startMs: 0, endMs: 100 }),
     ).toBe(true);
+  });
+});
+
+describe("open-ended filter selections (an untouched end keeps following the feed)", () => {
+  const HOUR = 60 * 60 * 1000;
+
+  it("a raised minimum still shows a bigger earthquake that arrives later", () => {
+    const before = { min: 2, max: 5 };
+    const selection = openMagnitudeSelection({ min: 4, max: 5 }, before);
+    expect(selection).toEqual({ min: 4, max: null });
+    // The feed then brings an M6.2: the bounds grow, the untouched end follows.
+    expect(resolveMagnitudeSelection(selection, { min: 2, max: 6.5 })).toEqual({
+      min: 4,
+      max: 6.5,
+    });
+  });
+
+  it("a lowered maximum stays where the reader put it", () => {
+    const selection = openMagnitudeSelection({ min: 2, max: 4 }, { min: 2, max: 5 });
+    expect(selection).toEqual({ min: null, max: 4 });
+    expect(resolveMagnitudeSelection(selection, { min: 1.5, max: 6.5 })).toEqual({
+      min: 1.5,
+      max: 4,
+    });
+  });
+
+  it("dragging an end back to its bound opens it again, also with float dust", () => {
+    expect(
+      openMagnitudeSelection({ min: 2.0000000001, max: 4.9999999 }, { min: 2, max: 5 }),
+    ).toEqual({ min: null, max: null });
+    // One 0.1 step away is a real choice.
+    expect(openMagnitudeSelection({ min: 2.1, max: 4.9 }, { min: 2, max: 5 })).toEqual({
+      min: 2.1,
+      max: 4.9,
+    });
+  });
+
+  it("never hands out an upside-down range when the feed shrinks below the choice", () => {
+    expect(
+      resolveMagnitudeSelection({ min: 5, max: null }, { min: 2, max: 4.5 }),
+    ).toEqual({ min: 5, max: 5 });
+    expect(
+      resolveMagnitudeSelection({ min: null, max: 2 }, { min: 3, max: 4.5 }),
+    ).toEqual({ min: 2, max: 2 });
+  });
+
+  it("no selection means the full bounds", () => {
+    expect(resolveMagnitudeSelection(null, { min: 2, max: 5 })).toEqual({
+      min: 2,
+      max: 5,
+    });
+    expect(resolveDateSelection(null, { startMs: 1, endMs: 9 })).toEqual({
+      startMs: 1,
+      endMs: 9,
+    });
+  });
+
+  it("a chosen start date still shows an earthquake that happens later", () => {
+    const bounds = { startMs: NOW - 100 * HOUR, endMs: NOW };
+    const selection = openDateSelection({ startMs: NOW - 24 * HOUR, endMs: NOW }, bounds);
+    expect(selection).toEqual({ startMs: NOW - 24 * HOUR, endMs: null });
+    const later = resolveDateSelection(selection, { ...bounds, endMs: NOW + HOUR });
+    expect(
+      filterEventsByMagnitudeAndDate(
+        [makeEvent("new", { originTime: NOW + HOUR / 2 })],
+        { min: 0, max: 7 },
+        later,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("the end handle counts as 'now' at its last one-hour step", () => {
+    // The slider moves in whole hours from the start, so its last position is
+    // up to an hour short of now and can never equal it.
+    const bounds = { startMs: NOW - 10.6 * HOUR, endMs: NOW };
+    expect(
+      openDateSelection(
+        { startMs: bounds.startMs, endMs: bounds.startMs + 10 * HOUR },
+        bounds,
+      ),
+    ).toEqual({ startMs: null, endMs: null });
+    expect(
+      openDateSelection(
+        { startMs: bounds.startMs, endMs: bounds.startMs + 9 * HOUR },
+        bounds,
+      ).endMs,
+    ).toBe(bounds.startMs + 9 * HOUR);
   });
 });

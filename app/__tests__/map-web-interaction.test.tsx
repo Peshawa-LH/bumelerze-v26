@@ -252,6 +252,6 @@ describe("MapScreenWeb interaction", () => {
     // defers to `sheetRef.current?.requestClose()`, a no-op when nothing is
     // selected, and never throws) without depending on a second observable
     // re-render for it.
-    expect(() => mockMapInstances[0]?.handlers.click?.()).not.toThrow();
+    await expect(mockMapInstances[0]?.emit("click")).resolves.toBeUndefined();
   });
 });

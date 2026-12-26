@@ -118,6 +118,21 @@ describe("buildRegionMarkers", () => {
     expect(markers.find((marker) => marker.id === "middle")?.isMostRecent).toBe(false);
   });
 
+  it("stacks newer earthquakes above older ones, whatever the feed order", () => {
+    const markers = buildRegionMarkers([
+      makeEvent({ id: "newest", originTime: 3000 }),
+      makeEvent({ id: "oldest", originTime: 1000 }),
+      makeEvent({ id: "middle", originTime: 2000 }),
+    ]);
+    // Feed order (what a keyboard or screen reader walks) stays; only the
+    // stacking is by time.
+    expect(markers.map((marker) => [marker.id, marker.stackOrder])).toEqual([
+      ["newest", 3],
+      ["oldest", 1],
+      ["middle", 2],
+    ]);
+  });
+
   it("returns an empty array (no crash) for an empty feed's isMostRecent computation", () => {
     expect(buildRegionMarkers([])).toEqual([]);
   });
@@ -169,7 +184,11 @@ describe("hexToRgba", () => {
 
 describe("a marker's tappable box (first-visitor walk F-3)", () => {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- keeps this block self-contained
-  const { markerHitSizePx, MARKER_MIN_HIT_PX, MARKER_HIT_PADDING_PX } = require("../config");
+  const {
+    markerHitSizePx,
+    MARKER_MIN_HIT_PX,
+    MARKER_HIT_PADDING_PX,
+  } = require("../config");
 
   it("is never under 44 px, however small the earthquake", () => {
     expect(MARKER_MIN_HIT_PX).toBe(44);

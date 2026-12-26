@@ -38,10 +38,10 @@ export type SheetDetent = "peek";
  * WHICH of the three outcomes a given drag lands on. */
 export type SheetSnapOutcome = "dismiss" | SheetDetent | "openFull";
 
-/** Fraction of the map area's height the sheet shows: magnitude, tags,
- * place, relative time, local time, depth, distance and the two actions —
- * all at once (owner, 2026-09-27) — while leaving the top of the map
- * visible above it. */
+/** The height the sheet starts from until its content has been measured.
+ * It rests at the content's own height afterwards: a fixed fraction left the
+ * two buttons below the edge on small phones (map review, 2026-12-26), while
+ * the owner wants every basic fact and both actions visible at once. */
 export const SHEET_PEEK_HEIGHT_FRACTION = 0.46;
 /** The sheet's own physical rendered height budget, AND the visible-height
  * point a drag has to cross to hand off to full-event navigation
@@ -63,13 +63,16 @@ export const SHEET_FLICK_VELOCITY_PX_PER_SEC = 800;
  * branch steps exactly one position along this list. */
 const SNAP_OUTCOME_ORDER: readonly SheetSnapOutcome[] = ["dismiss", "peek", "openFull"];
 
-/** The sheet's visible height, in px, for a given detent and container
- * (map-area) height. */
+/** The sheet's visible height at rest, in px: its measured content, never
+ * more than the sheet's own total height. `null` = not measured yet. */
 export function sheetVisibleHeightPx(
-  _detent: SheetDetent,
   containerHeightPx: number,
+  contentHeightPx: number | null,
 ): number {
-  return containerHeightPx * SHEET_PEEK_HEIGHT_FRACTION;
+  if (contentHeightPx === null) {
+    return containerHeightPx * SHEET_PEEK_HEIGHT_FRACTION;
+  }
+  return Math.min(contentHeightPx, sheetTotalHeightPx(containerHeightPx));
 }
 
 /** The sheet's own total rendered height, in px — see
@@ -79,18 +82,41 @@ export function sheetTotalHeightPx(containerHeightPx: number): number {
 }
 
 /** The `translateY` (px, downward-positive, matching RNGH/Reanimated's own
- * convention) that shows exactly `sheetVisibleHeightPx(detent, ...)` of the
+ * convention) that shows exactly `sheetVisibleHeightPx(...)` of the
  * sheet above the container's bottom edge — `0` would show the sheet's
  * FULL rendered height (the "openFull" boundary), increasingly positive
  * values push more of it below the visible area. */
 export function sheetTranslateYForDetent(
-  detent: SheetDetent,
+  _detent: SheetDetent,
   containerHeightPx: number,
+  contentHeightPx: number | null,
 ): number {
   return (
     sheetTotalHeightPx(containerHeightPx) -
-    sheetVisibleHeightPx(detent, containerHeightPx)
+    sheetVisibleHeightPx(containerHeightPx, contentHeightPx)
   );
+}
+
+/**
+ * How far above the map's middle (negative px, MapLibre's `offset`) a tapped
+ * pin should come to rest: the middle of the strip that stays visible between
+ * the map's controls and the sheet.
+ */
+export function selectedPinOffsetPx({
+  mapHeightPx,
+  controlsHeightPx,
+  sheetHeightPx,
+}: {
+  mapHeightPx: number;
+  controlsHeightPx: number;
+  sheetHeightPx: number;
+}): number {
+  if (mapHeightPx <= 0) return 0;
+  const sheetTopPx = mapHeightPx - sheetHeightPx;
+  // With hardly any room under the controls, being above the sheet matters
+  // more than clearing the controls.
+  const stripTopPx = controlsHeightPx < sheetTopPx ? controlsHeightPx : 0;
+  return Math.round((stripTopPx + sheetTopPx) / 2 - mapHeightPx / 2);
 }
 
 export interface ResolveSheetSnapInput {
@@ -109,7 +135,15 @@ export interface ResolveSheetSnapInput {
   /** The map area's current height in px (the sheet's sizing reference —
    * `sheetVisibleHeightPx`'s own `containerHeightPx`). */
   containerHeightPx: number;
+  /** The measured height of the sheet's content; omitted or `null` until
+   * it is known. */
+  contentHeightPx?: number | null;
 }
+
+/** A drag has to lift the sheet at least this far above its resting height
+ * before letting go opens the full event: a tall sheet rests close to the
+ * hand-off height, and leaving it alone must not navigate away. */
+const OPEN_FULL_MIN_TRAVEL_PX = 48;
 
 /**
  * Pure decision function: given the sheet's height and velocity at release,
@@ -128,17 +162,21 @@ export function resolveSheetSnapOutcome({
   currentHeightPx,
   velocityY,
   containerHeightPx,
+  contentHeightPx = null,
 }: ResolveSheetSnapInput): SheetSnapOutcome {
-  const peekPx = containerHeightPx * SHEET_PEEK_HEIGHT_FRACTION;
-  const openFullPx = containerHeightPx * SHEET_OPEN_FULL_HEIGHT_FRACTION;
+  const peekPx = sheetVisibleHeightPx(containerHeightPx, contentHeightPx);
+  const openFullPx = sheetTotalHeightPx(containerHeightPx);
 
   const dismissBoundaryPx = peekPx / 2;
-  const peekOpenFullMidpointPx = (peekPx + openFullPx) / 2;
+  const openFullBoundaryPx = Math.max(
+    (peekPx + openFullPx) / 2,
+    peekPx + OPEN_FULL_MIN_TRAVEL_PX,
+  );
 
   let nearest: SheetSnapOutcome;
   if (currentHeightPx < dismissBoundaryPx) {
     nearest = "dismiss";
-  } else if (currentHeightPx < peekOpenFullMidpointPx) {
+  } else if (currentHeightPx < openFullBoundaryPx) {
     nearest = "peek";
   } else {
     nearest = "openFull";

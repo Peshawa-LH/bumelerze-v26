@@ -34,7 +34,7 @@ import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
-import { useMapPreferencesStore } from "@/features/map";
+import { TERRAIN_DEM_SOURCE_ID, useMapPreferencesStore } from "@/features/map";
 import {
   makeEvent,
   MockAttributionControl,
@@ -197,18 +197,24 @@ describe("MapScreenWeb basemap style picker — MapTiler key configured", () => 
     await waitFor(() => expect(mockMarkerConstructorOptions).toHaveLength(1));
 
     // Default style ("outdoor") resolves to MapTiler since a key is
-    // configured — the attribution logo is present from the start.
-    expect(
-      screen.getByRole("link", { name: i18n.t("map.attribution.maptilerLogoA11yLabel") }),
-    ).toBeTruthy();
+    // configured — the attribution logo comes with that background.
+    await waitFor(() =>
+      expect(
+        screen.getByRole("link", {
+          name: i18n.t("map.attribution.maptilerLogoA11yLabel"),
+        }),
+      ).toBeTruthy(),
+    );
+    await waitFor(() =>
+      expect(mockMapAddSource).toHaveBeenCalledWith(
+        TERRAIN_DEM_SOURCE_ID,
+        expect.anything(),
+      ),
+    );
+    expect(mockMapSetStyle).toHaveBeenCalledTimes(1);
 
     const addSourceCallsBeforeSwap = mockMapAddSource.mock.calls.length;
     const addLayerCallsBeforeSwap = mockMapAddLayer.mock.calls.length;
-    // Sanity: the initial load already primed terrain + own-labels once (2
-    // sources: terrain-dem, own-labels; 2 layers: hillshade, own-labels
-    // symbol layer).
-    expect(addSourceCallsBeforeSwap).toBeGreaterThanOrEqual(2);
-    expect(addLayerCallsBeforeSwap).toBeGreaterThanOrEqual(2);
 
     await expandStylePicker();
     await act(async () => {
@@ -217,10 +223,8 @@ describe("MapScreenWeb basemap style picker — MapTiler key configured", () => 
 
     // `setStyle` on the EXISTING instance, not a new `Map(...)` construction
     // — only one constructor call across this whole test.
-    expect(mockMapSetStyle).toHaveBeenCalledTimes(1);
-    expect(mockMapSetStyle.mock.calls[0]?.[0]).toEqual(
-      expect.stringContaining("topo-v4"),
-    );
+    await waitFor(() => expect(mockMapSetStyle).toHaveBeenCalledTimes(2));
+    expect(mockMapSetStyle.mock.calls[1]?.[0].name).toContain("topo-v4");
     expect(mockMapConstructorOptions).toHaveLength(1);
 
     // Terrain + own-labels get RE-ADDED against the post-swap style (the

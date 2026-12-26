@@ -66,9 +66,15 @@ jest.mock("@/features/location/use-user-distance-anchor", () => ({
 const mockHiddenList: { current: unknown[] } = { current: [] };
 jest.mock("@/features/home-extras", () => {
   const actual = jest.requireActual("@/features/home-extras");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require required inside a jest.mock factory
+  const { useMemo } = require("react");
   return {
     ...actual,
-    useHiddenEarthquakes: () => actual.indexHidden(mockHiddenList.current),
+    // Rebuilt only when the list changes, as the real hook does.
+    useHiddenEarthquakes: () => {
+      const list = mockHiddenList.current;
+      return useMemo(() => actual.indexHidden(list), [list]);
+    },
   };
 });
 

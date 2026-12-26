@@ -11,30 +11,49 @@ export const mockPush = jest.fn();
 export const mockUseRegionEvents = jest.fn();
 export const mockUseWorldEvents = jest.fn();
 
-/** `on("load"/"error", handler)` auto-fires the registered handler on the
- * next microtask — mirroring a real map's async style-load completion.
- * Controlled by `mockNextMapShouldError` (module scope, reset by each
- * file's own `beforeEach`) so error-path tests can flip a flag instead of
- * reaching into the map instance and firing events by hand. Applies to
- * EVERY map instance when `mockMapErrorQueue` (below) is empty. */
-let mockNextMapShouldError = false;
-export function setMockNextMapShouldError(value: boolean) {
-  mockNextMapShouldError = value;
-  mockMapErrorQueue = [];
+/**
+ * The background's style documents, by provider. The screen fetches them
+ * itself (`background-style.ts`), so a test decides here who answers:
+ * "ok" (the fixture style below), a refusing HTTP status, "offline" (the
+ * request fails) or "hang" (no answer at all).
+ */
+type MockStyleAnswer = "ok" | "offline" | "hang" | number;
+let mockStyleAnswers: { maptiler: MockStyleAnswer; openfreemap: MockStyleAnswer } = {
+  maptiler: "ok",
+  openfreemap: "ok",
+};
+export function setMockStyleAnswers(answers: Partial<typeof mockStyleAnswers>) {
+  mockStyleAnswers = { ...mockStyleAnswers, ...answers };
+}
+/** Every style document asked for, in order. */
+export const mockStyleFetch = jest.fn(async (url: string) => {
+  const provider = url.includes("api.maptiler.com") ? "maptiler" : "openfreemap";
+  const answer = mockStyleAnswers[provider];
+  if (answer === "hang") return new Promise<never>(() => {});
+  if (answer === "offline") throw new TypeError("Failed to fetch");
+  const ok = answer === "ok";
+  return {
+    ok,
+    status: ok ? 200 : answer,
+    json: async () => ({
+      version: 8,
+      name: url,
+      layers: structuredClone(nextMockStyleLayers),
+      sources: structuredClone(nextMockStyleSources),
+    }),
+  };
+});
+
+/** Whether a background put on the map also draws its tiles by itself. */
+let mockTilesArrive = true;
+export function setMockTilesArrive(value: boolean) {
+  mockTilesArrive = value;
 }
 
-/** Per-instance override queue, consumed one entry per `new MockMap(...)`
- * call (in construction order) — falls back to `mockNextMapShouldError` for
- * any instance once the queue is empty. Exists for the runtime-fallback
- * tests: e.g. `setMockMapErrorQueue([true, false])` makes the FIRST map
- * instance fail (simulating a bad MapTiler key/quota) and the SECOND one
- * (the automatic one-shot OpenFreeMap fallback recreates the map
- * synchronously, inside the first instance's own "error" handler — there's
- * no pause point a test could use to flip a single shared flag between the
- * two) succeed, deterministically. */
-let mockMapErrorQueue: boolean[] = [];
-export function setMockMapErrorQueue(queue: boolean[]) {
-  mockMapErrorQueue = [...queue];
+/** Makes `new Map(...)` throw: a phone without WebGL. */
+let mockMapConstructorFails = false;
+export function setMockMapConstructorFails(value: boolean) {
+  mockMapConstructorFails = value;
 }
 
 export const mockMapAddControl = jest.fn();
@@ -85,8 +104,8 @@ function defaultMockStyleSources(): Record<string, { type: string }> {
 let nextMockStyleLayers = defaultMockStyleLayers();
 let nextMockStyleSources = defaultMockStyleSources();
 
-/** Overrides the style `getStyle()` will report for the NEXT map instance
- * created — reset to the representative default (above) by
+/** Overrides the layers and sources of the background style documents
+ * fetched from now on — reset to the representative default (above) by
  * `resetMapWebMocks`. `structuredClone` so each test's mutations (via
  * `setLayoutProperty`/`addSource`/`addLayer` below) never leak into another
  * test's fixture object. */
@@ -98,29 +117,8 @@ export function setMockMapStyleFixture(fixture: {
   nextMockStyleSources = fixture.sources ?? defaultMockStyleSources();
 }
 
-/** Overrides the style `getStyle()` reports AFTER a `setStyle(...)` call
- * (the basemap-style-picker swap, `map-web-style-picker.test.tsx`) —
- * independent of `setMockMapStyleFixture` above (which only affects the
- * INITIAL style a freshly-constructed `MockMap` starts with). `null`
- * (the default, restored by `resetMapWebMocks`) makes `setStyle` fall back
- * to the same representative default layers/sources every `new MockMap(...)`
- * starts with, so a swap-then-inspect test sees a believably "different but
- * still plausible" style without needing to specify one explicitly. */
-let nextMockSetStyleLayers: MockStyleLayer[] | null = null;
-let nextMockSetStyleSources: Record<string, { type: string }> | null = null;
-export function setMockSetStyleFixture(
-  fixture: {
-    layers?: MockStyleLayer[];
-    sources?: Record<string, { type: string }>;
-  } | null,
-) {
-  nextMockSetStyleLayers = fixture?.layers ?? null;
-  nextMockSetStyleSources = fixture?.sources ?? null;
-}
-
 export const mockMapFitBounds = jest.fn();
 export const mockMapSetStyle = jest.fn();
-export const mockMapOnce = jest.fn();
 /** The event-preview sheet's subtle recenter-on-select (`map.easeTo`,
  * `map.web.tsx`'s marker `activate` handler) — recorded the same way every
  * other camera call in this fixture is, so a test can assert on the
@@ -183,43 +181,41 @@ function resetMockRTLTextPlugin() {
  * `resetMapWebMocks`. */
 export const mockMapInstances: MockMap[] = [];
 
+interface MockStyleDocument {
+  layers: MockStyleLayer[];
+  sources: Record<string, { type: string }>;
+}
+
 export class MockMap {
   options: Record<string, unknown>;
-  handlers: Record<string, () => void> = {};
-  private onceHandlers: Record<string, (() => void)[]> = {};
-  // Per-instance, independently mutable copies of the module-scope fixture
-  // — `structuredClone` so no two map instances (e.g. the original +ONE
-  // recreated by a retry/fallback within the same test) ever share layer
-  // objects.
-  private styleLayers: MockStyleLayer[] = structuredClone(nextMockStyleLayers);
-  private styleSources: Record<string, { type: string }> =
-    structuredClone(nextMockStyleSources);
-  // Captured once at construction (not read live from the module-scope
-  // flag/queue on every `on()` call) — see `mockMapErrorQueue`'s doc
-  // comment for why this needs to be resolved per instance.
-  private shouldError: boolean =
-    mockMapErrorQueue.length > 0
-      ? (mockMapErrorQueue.shift() as boolean)
-      : mockNextMapShouldError;
+  listeners: Record<string, ((event: unknown) => void)[]> = {};
+  private styleLayers: MockStyleLayer[] = [];
+  private styleSources: Record<string, { type: string }> = {};
 
   constructor(options: Record<string, unknown>) {
+    if (mockMapConstructorFails) throw new Error("Failed to initialize WebGL");
     this.options = options;
+    this.useStyle(options.style as MockStyleDocument);
     mockMapConstructorOptions.push(options);
     mockWorkerUrlCallOrder.push("mapConstructed");
     mockMapInstances.push(this);
   }
 
-  /** `.on(event, handler)` — map-wide listeners (e.g. "load"/"error"/the
-   * background-dismiss "click"), the only overload `map.web.tsx` uses since
-   * clustering (the one caller of the layer-scoped overload) was removed. */
-  on(event: string, handler: () => void) {
-    this.handlers[event] = handler;
-    if (event === "load" && !this.shouldError) {
-      void Promise.resolve().then(() => act(() => handler()));
-    }
-    if (event === "error" && this.shouldError) {
-      void Promise.resolve().then(() => act(() => handler()));
-    }
+  on(event: string, handler: (event: unknown) => void) {
+    this.listeners[event] = [...(this.listeners[event] ?? []), handler];
+  }
+
+  off(event: string, handler: (event: unknown) => void) {
+    this.listeners[event] = (this.listeners[event] ?? []).filter((h) => h !== handler);
+  }
+
+  private fire(event: string, payload: unknown = {}) {
+    (this.listeners[event] ?? []).forEach((handler) => handler(payload));
+  }
+
+  /** Fires a map event the way MapLibre would, inside `act`: await it. */
+  async emit(event: string, payload: unknown = {}) {
+    await act(async () => this.fire(event, payload));
   }
 
   addControl(control: unknown) {
@@ -230,15 +226,20 @@ export class MockMap {
     mockMapRemove();
   }
 
-  /** `map.once("style.load", handler)` — the ONLY `once` usage `map.web.tsx`
-   * makes (`handleStyleChange`'s post-`setStyle` terrain/label
-   * re-application). Fires exactly once, asynchronously, mirroring `on`'s
-   * "load"/"error" auto-fire above — matches how a real MapLibre map's
-   * `setStyle()` resolves asynchronously once the new style document has
-   * loaded. */
-  once(event: string, handler: () => void) {
-    mockMapOnce(event);
-    this.onceHandlers[event] = [...(this.onceHandlers[event] ?? []), handler];
+  private useStyle(style: MockStyleDocument) {
+    this.styleLayers = structuredClone(style.layers);
+    this.styleSources = structuredClone(style.sources);
+    // One `act` for the whole sequence: overlapping ones break the next test.
+    void Promise.resolve().then(() =>
+      act(() => {
+        this.fire("style.load");
+        const [sourceId] = Object.keys(style.sources);
+        if (sourceId && mockTilesArrive) {
+          this.fire("sourcedata", { sourceId, tile: {} });
+          this.fire("idle");
+        }
+      }),
+    );
   }
 
   fitBounds(bounds: unknown, options?: unknown) {
@@ -249,26 +250,12 @@ export class MockMap {
     mockMapEaseTo(options);
   }
 
-  /** Simulates MapLibre's real `setStyle()` behavior: replaces the ENTIRE
-   * style document (wiping every source/layer WE added — terrain
-   * hillshade, own-labels, locale-relabeled basemap layers), then fires any
-   * pending `"style.load"` `once` handlers once the "new style" is in
-   * place — exactly what `handleStyleChange` (`map.web.tsx`) relies on to
-   * re-run `primeTerrainAndLabelCache`/`applyLocaleLabels` against the
-   * post-swap style. */
-  setStyle(url: string) {
-    mockMapSetStyle(url);
-    this.options = { ...this.options, style: url };
-    this.styleLayers = structuredClone(
-      nextMockSetStyleLayers ?? defaultMockStyleLayers(),
-    );
-    this.styleSources = structuredClone(
-      nextMockSetStyleSources ?? defaultMockStyleSources(),
-    );
+  /** Like MapLibre's own: the ENTIRE style is replaced (every source and
+   * layer we added is gone), then "style.load" fires. */
+  setStyle(style: MockStyleDocument, options?: unknown) {
+    mockMapSetStyle(style, options);
     this.geoJsonSources = {};
-    const pending = this.onceHandlers["style.load"] ?? [];
-    this.onceHandlers["style.load"] = [];
-    void Promise.resolve().then(() => act(() => pending.forEach((handler) => handler())));
+    this.useStyle(style);
   }
 
   getStyle() {
@@ -317,10 +304,6 @@ export class MockMap {
   removeSource(id: string) {
     delete this.styleSources[id];
     delete this.geoJsonSources[id];
-  }
-
-  isStyleLoaded() {
-    return true;
   }
 
   getLayoutProperty(layerId: string, name: string) {
@@ -409,8 +392,11 @@ export function makeEvent(overrides: Partial<Event> = {}): Event {
 }
 
 export function resetMapWebMocks() {
-  mockNextMapShouldError = false;
-  mockMapErrorQueue = [];
+  mockStyleAnswers = { maptiler: "ok", openfreemap: "ok" };
+  mockTilesArrive = true;
+  mockMapConstructorFails = false;
+  mockStyleFetch.mockClear();
+  global.fetch = mockStyleFetch as unknown as typeof fetch;
   mockPush.mockClear();
   mockMapAddControl.mockClear();
   mockMapRemove.mockClear();
@@ -438,9 +424,7 @@ export function resetMapWebMocks() {
   mockMapFitBounds.mockClear();
   mockMapEaseTo.mockClear();
   mockMapSetStyle.mockClear();
-  mockMapOnce.mockClear();
   setMockMapStyleFixture({});
-  setMockSetStyleFixture(null);
   resetMockRTLTextPlugin();
   mockMapInstances.length = 0;
 }

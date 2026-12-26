@@ -212,7 +212,8 @@ describe("MapScreenWeb own-labels (Kurdistan gazetteer city labels)", () => {
     await waitFor(() => {
       expect(mockMapGetLayoutProperty).toHaveBeenCalledWith("place-labels", "text-font");
     });
-    const ownLayerCall = mockMapAddLayer.mock.calls.find(
+    // The plain ground had them first, in the default font.
+    const ownLayerCall = mockMapAddLayer.mock.calls.findLast(
       ([layer]) => (layer as { id: string }).id === OWN_LABELS_LAYER_ID,
     ) as [{ layout: { "text-font": string[] } }];
     expect(ownLayerCall[0].layout["text-font"]).toEqual([

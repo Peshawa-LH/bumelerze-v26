@@ -13,6 +13,7 @@ import {
 import {
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -52,8 +53,10 @@ import {
   resolveSheetSnapOutcome,
   sheetTotalHeightPx,
   sheetTranslateYForDetent,
+  sheetVisibleHeightPx,
   type SheetDetent,
 } from "../event-sheet";
+import { focusWithoutScroll } from "../focus-without-scroll";
 import { useReducedMotionPreference } from "../reduced-motion";
 
 /** Spring used for every settle-to-detent animation (drag release, button
@@ -74,6 +77,8 @@ const SHEET_CLOSE_DURATION_MS = 220;
  * regardless of the eventual real size, then animates up to "peek" the
  * moment layout resolves (the brief's expected slide-up entrance). */
 const OFFSCREEN_TRANSLATE_Y_PX = 4000;
+/** The sheet's own top border, on top of its measured content. */
+const SHEET_BORDER_TOP_PX = 1;
 
 export interface EventPreviewSheetHandle {
   /** Lets a caller OUTSIDE the sheet's own gesture/button tree (the map's
@@ -97,10 +102,19 @@ interface EventPreviewSheetProps {
    * under reduced motion) — the parent's cue to clear its selection and let
    * this component unmount. */
   onDismiss: () => void;
+  /** The sheet's resting height in px, each time it is measured: what the map
+   * needs to keep the tapped pin visible above it. */
+  onRestHeightChange?: (heightPx: number) => void;
 }
 
 function EventPreviewSheetImpl(
-  { content, detent, onDetentChange, onDismiss }: EventPreviewSheetProps,
+  {
+    content,
+    detent,
+    onDetentChange,
+    onDismiss,
+    onRestHeightChange,
+  }: EventPreviewSheetProps,
   ref: Ref<EventPreviewSheetHandle>,
 ) {
   const { t, i18n } = useTranslation();
@@ -110,6 +124,14 @@ function EventPreviewSheetImpl(
   const prefersReducedMotion = useReducedMotionPreference();
 
   const [containerHeightPx, setContainerHeightPx] = useState(0);
+  // The two measured halves of the content: the handle and close row, and the
+  // facts with their two buttons. `null` until each has been laid out.
+  const [headerHeightPx, setHeaderHeightPx] = useState<number | null>(null);
+  const [bodyHeightPx, setBodyHeightPx] = useState<number | null>(null);
+  const contentHeightPx =
+    headerHeightPx !== null && bodyHeightPx !== null
+      ? headerHeightPx + bodyHeightPx + SHEET_BORDER_TOP_PX
+      : null;
   // Reanimated `SharedValue`s are the one documented, intentional exception
   // to "never mutate a value returned by a hook": assigning `.value` is
   // Reanimated's OWN public API for driving an animation (this file's every
@@ -146,19 +168,37 @@ function EventPreviewSheetImpl(
   const handleLayout = useCallback((layoutEvent: LayoutChangeEvent) => {
     setContainerHeightPx(layoutEvent.nativeEvent.layout.height);
   }, []);
+  const handleHeaderLayout = useCallback((layoutEvent: LayoutChangeEvent) => {
+    setHeaderHeightPx(layoutEvent.nativeEvent.layout.height);
+  }, []);
+  const handleBodyLayout = useCallback((layoutEvent: LayoutChangeEvent) => {
+    setBodyHeightPx(layoutEvent.nativeEvent.layout.height);
+  }, []);
+
+  const restHeightPx =
+    containerHeightPx > 0 && contentHeightPx !== null
+      ? Math.ceil(sheetVisibleHeightPx(containerHeightPx, contentHeightPx))
+      : null;
+  useEffect(() => {
+    if (restHeightPx !== null) onRestHeightChange?.(restHeightPx);
+  }, [restHeightPx, onRestHeightChange]);
 
   const animateToDetent = useCallback(
     (targetDetent: SheetDetent) => {
       if (containerHeightPx <= 0) {
         return;
       }
-      const target = sheetTranslateYForDetent(targetDetent, containerHeightPx);
+      const target = sheetTranslateYForDetent(
+        targetDetent,
+        containerHeightPx,
+        contentHeightPx,
+      );
       // eslint-disable-next-line react-hooks/immutability -- see the `translateY` doc comment above
       translateY.value = prefersReducedMotion
         ? target
         : withSpring(target, SHEET_SPRING_CONFIG);
     },
-    [containerHeightPx, prefersReducedMotion, translateY],
+    [containerHeightPx, contentHeightPx, prefersReducedMotion, translateY],
   );
 
   const animateClose = useCallback(() => {
@@ -238,6 +278,7 @@ function EventPreviewSheetImpl(
         currentHeightPx,
         velocityY,
         containerHeightPx,
+        contentHeightPx,
       });
       if (outcome === "dismiss") {
         animateClose();
@@ -250,7 +291,14 @@ function EventPreviewSheetImpl(
       animateToDetent(outcome);
       onDetentChange(outcome);
     },
-    [containerHeightPx, animateClose, animateToDetent, onDetentChange, handleOpenFull],
+    [
+      containerHeightPx,
+      contentHeightPx,
+      animateClose,
+      animateToDetent,
+      onDetentChange,
+      handleOpenFull,
+    ],
   );
 
   const maxTranslateYPx =
@@ -301,9 +349,9 @@ function EventPreviewSheetImpl(
     }
     const previouslyFocused = document.activeElement as HTMLElement | null;
     const node = dialogRef.current as unknown as HTMLElement | null;
-    node?.focus?.();
+    focusWithoutScroll(node);
     return () => {
-      previouslyFocused?.focus?.();
+      focusWithoutScroll(previouslyFocused);
     };
     // Intentionally empty deps — this must run exactly once on mount and
     // once on unmount, not on every re-render (a re-render while the sheet
@@ -392,7 +440,12 @@ function EventPreviewSheetImpl(
         <View
           ref={dialogRef}
           {...webDialogProps}
-          style={styles.dialogContent}
+          style={[
+            styles.dialogContent,
+            {
+              height: restHeightPx !== null ? restHeightPx - SHEET_BORDER_TOP_PX : "100%",
+            },
+          ]}
           testID="event-preview-sheet"
         >
           {/* Draggable region: the grab handle + top icon row only — NOT the
@@ -400,7 +453,7 @@ function EventPreviewSheetImpl(
            * bottom sheets use, so a future scrollable addition to the body
            * never has to fight this Pan gesture for the same touch. */}
           <GestureDetector gesture={panGesture}>
-            <View>
+            <View onLayout={handleHeaderLayout} testID="event-preview-sheet-header">
               <View
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
@@ -429,67 +482,56 @@ function EventPreviewSheetImpl(
             </View>
           </GestureDetector>
 
-          <View
-            style={[
-              styles.body,
-              {
+          {/* Scrolls only when the content is taller than the sheet may be
+           * (large text on a small phone); otherwise everything fits. */}
+          <ScrollView style={styles.bodyScroll} alwaysBounceVertical={false}>
+            <View
+              onLayout={handleBodyLayout}
+              testID="event-preview-sheet-body"
+              style={{
                 paddingHorizontal: spacing[4],
                 paddingBottom: spacing[4],
                 gap: spacing[2],
-              },
-            ]}
-          >
-            <Text
-              allowFontScaling
-              style={{
-                color: colors.text.primary,
-                fontSize: typography.magnitudeCompact.fontSize,
-                fontFamily: nativeFontFamily(typography.magnitudeCompact),
-                ...READING_START,
-                lineHeight: typography.magnitudeCompact.lineHeight,
-                fontWeight: typography.magnitudeCompact.fontWeight,
-                fontVariant: ["tabular-nums"],
               }}
             >
-              {magnitudeText}
-            </Text>
-            {/* Own full-width row, same reasoning as EventCard's identical
-             * split: up to three named source tags need the sheet's full
-             * width to wrap within, not the remainder left over from the
-             * magnitude text. */}
-            <TagRow
-              provider={currentEvent.provenance.provider}
-              agencies={sourceAgencies}
-              hasShakemap={hasShakemap}
-            />
-
-            <Text
-              allowFontScaling
-              style={{
-                color: colors.text.primary,
-                fontSize: typography.bodyDefault.fontSize,
-                fontFamily: nativeFontFamily(typography.bodyDefault),
-                ...READING_START,
-                lineHeight: typography.bodyDefault.lineHeight,
-              }}
-            >
-              {placeText}
-            </Text>
-
-            <View style={[styles.metaRow, { gap: spacing[3] }]}>
               <Text
                 allowFontScaling
                 style={{
-                  color: colors.text.secondary,
-                  fontSize: typography.bodyMeta.fontSize,
-                  fontFamily: nativeFontFamily(typography.bodyMeta),
+                  color: colors.text.primary,
+                  fontSize: typography.magnitudeCompact.fontSize,
+                  fontFamily: nativeFontFamily(typography.magnitudeCompact),
                   ...READING_START,
-                  lineHeight: typography.bodyMeta.lineHeight,
+                  lineHeight: typography.magnitudeCompact.lineHeight,
+                  fontWeight: typography.magnitudeCompact.fontWeight,
+                  fontVariant: ["tabular-nums"],
                 }}
               >
-                {relativeTimeText}
+                {magnitudeText}
               </Text>
-              {distanceText ? (
+              {/* Own full-width row, same reasoning as EventCard's identical
+               * split: up to three named source tags need the sheet's full
+               * width to wrap within, not the remainder left over from the
+               * magnitude text. */}
+              <TagRow
+                provider={currentEvent.provenance.provider}
+                agencies={sourceAgencies}
+                hasShakemap={hasShakemap}
+              />
+
+              <Text
+                allowFontScaling
+                style={{
+                  color: colors.text.primary,
+                  fontSize: typography.bodyDefault.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyDefault),
+                  ...READING_START,
+                  lineHeight: typography.bodyDefault.lineHeight,
+                }}
+              >
+                {placeText}
+              </Text>
+
+              <View style={[styles.metaRow, { gap: spacing[3] }]}>
                 <Text
                   allowFontScaling
                   style={{
@@ -500,95 +542,111 @@ function EventPreviewSheetImpl(
                     lineHeight: typography.bodyMeta.lineHeight,
                   }}
                 >
-                  {distanceText}
+                  {relativeTimeText}
                 </Text>
-              ) : null}
-            </View>
+                {distanceText ? (
+                  <Text
+                    allowFontScaling
+                    style={{
+                      color: colors.text.secondary,
+                      fontSize: typography.bodyMeta.fontSize,
+                      fontFamily: nativeFontFamily(typography.bodyMeta),
+                      ...READING_START,
+                      lineHeight: typography.bodyMeta.lineHeight,
+                    }}
+                  >
+                    {distanceText}
+                  </Text>
+                ) : null}
+              </View>
 
-            <View style={{ gap: spacing[1] }}>
-              <Text
-                allowFontScaling
-                style={{
-                  color: colors.text.secondary,
-                  fontSize: typography.bodyMeta.fontSize,
-                  fontFamily: nativeFontFamily(typography.bodyMeta),
-                  ...READING_START,
-                  lineHeight: typography.bodyMeta.lineHeight,
-                }}
-              >
-                {t("eventDetail.localTimeLabel")}: {isolateLocalizedTime(localTimeText)}
-              </Text>
-              <Text
-                allowFontScaling
-                style={{
-                  color: colors.text.secondary,
-                  fontSize: typography.bodyMeta.fontSize,
-                  fontFamily: nativeFontFamily(typography.bodyMeta),
-                  ...READING_START,
-                  lineHeight: typography.bodyMeta.lineHeight,
-                }}
-              >
-                {t("eventDetail.depthSectionTitle")}:{" "}
-                {isolateNumeric(
-                  `${formatDepthKm(currentEvent.depthKm, locale)} ${t("units.km")}`,
-                )}
-              </Text>
-            </View>
-
-            <View style={[styles.actionsRow, { gap: spacing[3], marginTop: spacing[2] }]}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleFeltReport}
-                style={[
-                  styles.actionButton,
-                  {
-                    backgroundColor: colors.action.felt,
-                    paddingHorizontal: spacing[4],
-                    paddingVertical: spacing[3],
-                  },
-                ]}
-              >
+              <View style={{ gap: spacing[1] }}>
                 <Text
                   allowFontScaling
                   style={{
-                    color: colors.action.feltOnFill,
-                    fontSize: typography.labelButton.fontSize,
-                    fontFamily: nativeFontFamily(typography.labelButton),
+                    color: colors.text.secondary,
+                    fontSize: typography.bodyMeta.fontSize,
+                    fontFamily: nativeFontFamily(typography.bodyMeta),
                     ...READING_START,
-                    fontWeight: typography.labelButton.fontWeight,
+                    lineHeight: typography.bodyMeta.lineHeight,
                   }}
                 >
-                  {t("felt.pill.label")}
+                  {t("eventDetail.localTimeLabel")}: {isolateLocalizedTime(localTimeText)}
                 </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={handleOpenFull}
-                style={[
-                  styles.actionButton,
-                  styles.openFullButton,
-                  {
-                    borderColor: colors.border.default,
-                    paddingHorizontal: spacing[4],
-                    paddingVertical: spacing[3],
-                  },
-                ]}
-              >
                 <Text
                   allowFontScaling
                   style={{
-                    color: colors.text.primary,
-                    fontSize: typography.labelButton.fontSize,
-                    fontFamily: nativeFontFamily(typography.labelButton),
+                    color: colors.text.secondary,
+                    fontSize: typography.bodyMeta.fontSize,
+                    fontFamily: nativeFontFamily(typography.bodyMeta),
                     ...READING_START,
-                    fontWeight: typography.labelButton.fontWeight,
+                    lineHeight: typography.bodyMeta.lineHeight,
                   }}
                 >
-                  {t("map.eventSheet.openFullButtonLabel")}
+                  {t("eventDetail.depthSectionTitle")}:{" "}
+                  {isolateNumeric(
+                    `${formatDepthKm(currentEvent.depthKm, locale)} ${t("units.km")}`,
+                  )}
                 </Text>
-              </Pressable>
+              </View>
+
+              <View
+                style={[styles.actionsRow, { gap: spacing[3], marginTop: spacing[2] }]}
+              >
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleFeltReport}
+                  style={[
+                    styles.actionButton,
+                    {
+                      backgroundColor: colors.action.felt,
+                      paddingHorizontal: spacing[4],
+                      paddingVertical: spacing[3],
+                    },
+                  ]}
+                >
+                  <Text
+                    allowFontScaling
+                    style={{
+                      color: colors.action.feltOnFill,
+                      fontSize: typography.labelButton.fontSize,
+                      fontFamily: nativeFontFamily(typography.labelButton),
+                      ...READING_START,
+                      fontWeight: typography.labelButton.fontWeight,
+                    }}
+                  >
+                    {t("felt.pill.label")}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={handleOpenFull}
+                  style={[
+                    styles.actionButton,
+                    styles.openFullButton,
+                    {
+                      borderColor: colors.border.default,
+                      paddingHorizontal: spacing[4],
+                      paddingVertical: spacing[3],
+                    },
+                  ]}
+                >
+                  <Text
+                    allowFontScaling
+                    style={{
+                      color: colors.text.primary,
+                      fontSize: typography.labelButton.fontSize,
+                      fontFamily: nativeFontFamily(typography.labelButton),
+                      ...READING_START,
+                      fontWeight: typography.labelButton.fontWeight,
+                    }}
+                  >
+                    {t("map.eventSheet.openFullButtonLabel")}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
-          </View>
+          </ScrollView>
         </View>
       </Animated.View>
     </View>
@@ -622,7 +680,7 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   dialogContent: {
-    flex: 1,
+    maxHeight: "100%",
   },
   handleRow: {
     alignItems: "center",
@@ -643,7 +701,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  body: {
+  bodyScroll: {
     flex: 1,
   },
   metaRow: {

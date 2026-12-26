@@ -119,3 +119,70 @@ export function isMagnitudeRangeNarrowed(
 export function isDateRangeNarrowed(range: DateRangeMs, bounds: DateRangeMs): boolean {
   return range.startMs > bounds.startMs || range.endMs < bounds.endMs;
 }
+
+/** What the reader chose on the magnitude filter. `null` on an end means
+ * "not narrowed there": that end keeps following the feed's own bounds, so an
+ * earthquake that arrives later and is bigger (or newer) than everything
+ * before it is still shown. Storing both ends as plain numbers used to freeze
+ * the untouched one, and an M6.2 then stayed off the map. */
+export interface MagnitudeSelection {
+  min: number | null;
+  max: number | null;
+}
+
+/** Same for the date filter. */
+export interface DateSelection {
+  startMs: number | null;
+  endMs: number | null;
+}
+
+/** Half of the sliders' 0.1 step: closer than this IS the bound. */
+const MAGNITUDE_OPEN_TOLERANCE = 0.05;
+/** The date sliders move in whole hours counted from the start, so the end
+ * handle's last position can be up to one hour short of "now". */
+const DATE_OPEN_TOLERANCE_MS = 60 * 60 * 1000;
+
+/** Turns the two handle positions into a selection: an end resting on its
+ * bound is open. */
+export function openMagnitudeSelection(
+  range: MagnitudeRange,
+  bounds: MagnitudeRange,
+): MagnitudeSelection {
+  return {
+    min: range.min - bounds.min < MAGNITUDE_OPEN_TOLERANCE ? null : range.min,
+    max: bounds.max - range.max < MAGNITUDE_OPEN_TOLERANCE ? null : range.max,
+  };
+}
+
+export function openDateSelection(
+  range: DateRangeMs,
+  bounds: DateRangeMs,
+): DateSelection {
+  return {
+    startMs:
+      range.startMs - bounds.startMs < DATE_OPEN_TOLERANCE_MS ? null : range.startMs,
+    endMs: bounds.endMs - range.endMs < DATE_OPEN_TOLERANCE_MS ? null : range.endMs,
+  };
+}
+
+/** The range in force right now: chosen ends as chosen, open ends from the
+ * current bounds. Never upside down, even when the feed has shrunk past the
+ * chosen value. */
+export function resolveMagnitudeSelection(
+  selection: MagnitudeSelection | null,
+  bounds: MagnitudeRange,
+): MagnitudeRange {
+  const min = selection?.min ?? Math.min(bounds.min, selection?.max ?? bounds.min);
+  const max = selection?.max ?? Math.max(bounds.max, min);
+  return { min, max };
+}
+
+export function resolveDateSelection(
+  selection: DateSelection | null,
+  bounds: DateRangeMs,
+): DateRangeMs {
+  const startMs =
+    selection?.startMs ?? Math.min(bounds.startMs, selection?.endMs ?? bounds.startMs);
+  const endMs = selection?.endMs ?? Math.max(bounds.endMs, startMs);
+  return { startMs, endMs };
+}

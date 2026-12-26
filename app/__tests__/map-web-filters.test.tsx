@@ -243,6 +243,42 @@ describe("MapScreenWeb magnitude/date filters", () => {
     await waitFor(() => expect(mockMarkerConstructorOptions).toHaveLength(8));
   });
 
+  it("still shows a bigger earthquake that arrives after the minimum was raised", async () => {
+    const view = await renderWithProviders(<MapScreenWeb />);
+    await waitFor(() => expect(mockMarkerConstructorOptions).toHaveLength(3));
+    await expandFilters();
+    await act(async () => {
+      fireEvent(
+        screen.getByLabelText(i18n.t("map.filters.magnitudeMinA11yLabel")),
+        "change",
+        { target: { value: "4" } },
+      );
+    });
+    await waitFor(() => expect(mockMarkerConstructorOptions).toHaveLength(5));
+
+    const { events } = mockUseRegionEvents() as {
+      events: ReturnType<typeof makeEvent>[];
+    };
+    mockUseRegionEvents.mockReturnValue({
+      events: [
+        makeEvent({
+          id: "bigger",
+          magnitude: { value: 7.2, type: "mww" },
+          originTime: MOCK_DATA_UPDATED_AT + 30_000,
+        }),
+        ...events,
+      ],
+      dataUpdatedAt: MOCK_DATA_UPDATED_AT + 60_000,
+    });
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={testSafeAreaMetrics}>
+        <MapScreenWeb />
+      </SafeAreaProvider>,
+    );
+    // "mid", "high" and the new one: 5 + 3.
+    await waitFor(() => expect(mockMarkerConstructorOptions).toHaveLength(8));
+  });
+
   it("narrowing the date range hides events outside it", async () => {
     await renderWithProviders(<MapScreenWeb />);
     await waitFor(() => expect(mockMarkerConstructorOptions).toHaveLength(3));

@@ -78,8 +78,14 @@ export {
   filterEventsByMagnitudeAndDate,
   isDateRangeNarrowed,
   isMagnitudeRangeNarrowed,
+  openDateSelection,
+  openMagnitudeSelection,
+  resolveDateSelection,
+  resolveMagnitudeSelection,
   type DateRangeMs,
+  type DateSelection,
   type MagnitudeRange,
+  type MagnitudeSelection,
 } from "./filters";
 export {
   DEFAULT_MAP_STYLE_CATALOG_ID,
@@ -97,6 +103,7 @@ export {
 export { useMapPreferencesStore, type MapPreferencesState } from "./preferences-store";
 export {
   resolveSheetSnapOutcome,
+  selectedPinOffsetPx,
   sheetTotalHeightPx,
   sheetTranslateYForDetent,
   sheetVisibleHeightPx,
@@ -108,11 +115,18 @@ export {
   type SheetDetent,
   type SheetSnapOutcome,
 } from "./event-sheet";
+export { buildPlainMapStyle, isPlainMapStyle } from "./background-style";
+export {
+  useMapBackground,
+  type MapBackground,
+  type MapBackgroundStatus,
+} from "./use-map-background";
 export { useReducedMotionPreference } from "./reduced-motion";
 export { ScopeToggle } from "./components/ScopeToggle";
 export { MapControlIconButton } from "./components/MapControlIconButton";
 export { MapFilterPanel } from "./components/MapFilterPanel";
 export { MapStylePicker } from "./components/MapStylePicker";
+export { MapBackgroundNote } from "./components/MapBackgroundNote";
 export { MapTilerAttributionLogo } from "./components/MapTilerAttributionLogo";
 export {
   EventPreviewSheet,

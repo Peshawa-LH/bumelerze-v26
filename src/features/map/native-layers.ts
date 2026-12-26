@@ -295,10 +295,8 @@ export function markerCoreDiameterPx(diameterPx: number): number {
 export function buildEventMarkerFeatureCollection(
   markers: readonly RegionMapMarker[],
 ): EventMarkerFeatureCollection {
-  const ordered = [
-    ...markers.filter((marker) => !marker.isMostRecent),
-    ...markers.filter((marker) => marker.isMostRecent),
-  ];
+  // Later features are drawn on top: oldest first, the newest last.
+  const ordered = [...markers].sort((a, b) => a.stackOrder - b.stackOrder);
   const features: Feature<Point, EventMarkerProperties>[] = ordered.map((marker) => ({
     type: "Feature",
     id: marker.id,

@@ -45,8 +45,12 @@ import {
   computeDateBoundsMs,
   computeMagnitudeBounds,
   filterEventsByMagnitudeAndDate,
-  type DateRangeMs,
-  type MagnitudeRange,
+  openDateSelection,
+  openMagnitudeSelection,
+  resolveDateSelection,
+  resolveMagnitudeSelection,
+  type DateSelection,
+  type MagnitudeSelection,
 } from "@/features/map/filters";
 import { homeBboxAround } from "@/features/map/home-view";
 import { mapBackTarget } from "@/features/map/map-back";
@@ -236,8 +240,8 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
   });
 
   const [scope, setScope] = useState<MapScope>(DEFAULT_MAP_SCOPE);
-  const [magnitudeRange, setMagnitudeRange] = useState<MagnitudeRange | null>(null);
-  const [dateRange, setDateRange] = useState<DateRangeMs | null>(null);
+  const [magnitudeRange, setMagnitudeRange] = useState<MagnitudeSelection | null>(null);
+  const [dateRange, setDateRange] = useState<DateSelection | null>(null);
   const [openControl, setOpenControl] = useState<MapControlId | null>(null);
   const [overlayInfo, setOverlayInfo] = useState<OverlayInfo | null>(null);
   const closeOpenControl = useCallback(() => setOpenControl(null), []);
@@ -271,8 +275,14 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
     () => computeDateBoundsMs(scopedEvents, scopedDataUpdatedAt),
     [scopedEvents, scopedDataUpdatedAt],
   );
-  const effectiveMagnitudeRange = magnitudeRange ?? magnitudeBounds;
-  const effectiveDateRange = dateRange ?? dateBounds;
+  const effectiveMagnitudeRange = useMemo(
+    () => resolveMagnitudeSelection(magnitudeRange, magnitudeBounds),
+    [magnitudeRange, magnitudeBounds],
+  );
+  const effectiveDateRange = useMemo(
+    () => resolveDateSelection(dateRange, dateBounds),
+    [dateRange, dateBounds],
+  );
   const filteredEvents = useMemo(
     () =>
       filterEventsByMagnitudeAndDate(
@@ -657,10 +667,14 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
               <NativeMapFilterPanel
                 magnitudeBounds={magnitudeBounds}
                 magnitudeRange={effectiveMagnitudeRange}
-                onMagnitudeRangeChange={setMagnitudeRange}
+                onMagnitudeRangeChange={(range) =>
+                  setMagnitudeRange(openMagnitudeSelection(range, magnitudeBounds))
+                }
                 dateBounds={dateBounds}
                 dateRange={effectiveDateRange}
-                onDateRangeChange={setDateRange}
+                onDateRangeChange={(range) =>
+                  setDateRange(openDateSelection(range, dateBounds))
+                }
                 onReset={handleResetFilters}
                 expanded={openControl === "filters"}
                 onToggleExpanded={() => toggleControl("filters")}

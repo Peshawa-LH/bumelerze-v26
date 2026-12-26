@@ -456,3 +456,52 @@ describe("EventPreviewSheet: accessibility", () => {
   // file including this one, by `src/__tests__/a11y-invariants.test.ts`'s
   // "never disables font scaling" scan — no need to duplicate it here.
 });
+
+describe("EventPreviewSheet: height follows the content", () => {
+  async function layout(testID: string, height: number) {
+    await act(async () => {
+      fireEvent(screen.getByTestId(testID), "layout", {
+        nativeEvent: { layout: { x: 0, y: 0, width: 360, height } },
+      });
+    });
+  }
+
+  it("rests at the measured height and tells the map how tall that is", async () => {
+    const onRestHeightChange = jest.fn();
+    await renderSheet(
+      <EventPreviewSheet
+        content={makeEvent()}
+        detent="peek"
+        onDetentChange={jest.fn()}
+        onDismiss={jest.fn()}
+        onRestHeightChange={onRestHeightChange}
+      />,
+    );
+    // Not measured yet: nothing reported, so the map never moves for a guess.
+    expect(onRestHeightChange).not.toHaveBeenCalled();
+
+    await layout("event-preview-sheet-header", 56);
+    await layout("event-preview-sheet-body", 274);
+
+    // 800 px of map: total height 720, resting height 56 + 274 + 1 px border.
+    expect(onRestHeightChange).toHaveBeenLastCalledWith(331);
+    expect(mockWithSpring.mock.calls.at(-1)?.[0]).toBe(720 - 331);
+  });
+
+  it("stops growing at the sheet's own height, so the rest scrolls inside", async () => {
+    const onRestHeightChange = jest.fn();
+    await renderSheet(
+      <EventPreviewSheet
+        content={makeEvent()}
+        detent="peek"
+        onDetentChange={jest.fn()}
+        onDismiss={jest.fn()}
+        onRestHeightChange={onRestHeightChange}
+      />,
+    );
+    await layout("event-preview-sheet-header", 56);
+    await layout("event-preview-sheet-body", 900);
+    expect(onRestHeightChange).toHaveBeenLastCalledWith(720);
+    expect(mockWithSpring.mock.calls.at(-1)?.[0]).toBe(0);
+  });
+});

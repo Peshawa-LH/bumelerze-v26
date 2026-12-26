@@ -10,7 +10,6 @@ import {
   act,
   cleanup,
   render,
-  screen,
   waitFor,
   type RenderResult,
 } from "@testing-library/react-native";
@@ -32,7 +31,6 @@ import {
   mockUseRegionEvents,
   mockUseWorldEvents,
   resetMapWebMocks,
-  setMockMapErrorQueue,
   setMockMapStyleFixture,
   testSafeAreaMetrics,
 } from "@/features/map/__fixtures__/map-web-helpers";
@@ -116,24 +114,21 @@ describe("MapScreenWeb terrain hillshade", () => {
   it("adds the terrain DEM source + hillshade layer, before the first line/symbol layer", async () => {
     await renderWithProviders(<MapScreenWeb />);
 
-    // Two sources get added on a fresh load: terrain hillshade and the
-    // own-labels gazetteer layer (`map-web-own-labels.test.tsx` covers the
-    // latter in full) — this test only cares about the terrain half.
+    // Our own labels are added too, already on the plain ground
+    // (`map-web-own-labels.test.tsx`); this test is about the terrain half,
+    // which waits for a real background.
     await waitFor(() => {
-      expect(mockMapAddSource).toHaveBeenCalledTimes(2);
+      expect(mockMapAddSource).toHaveBeenCalledWith(
+        TERRAIN_DEM_SOURCE_ID,
+        expect.objectContaining({ type: "raster-dem", encoding: "terrarium" }),
+      );
     });
-    expect(mockMapAddSource).toHaveBeenCalledWith(
-      TERRAIN_DEM_SOURCE_ID,
-      expect.objectContaining({ type: "raster-dem", encoding: "terrarium" }),
-    );
-
-    // Two layers: hillshade and own-labels.
-    expect(mockMapAddLayer).toHaveBeenCalledTimes(2);
-    const terrainCall = mockMapAddLayer.mock.calls.find(
+    const terrainCalls = mockMapAddLayer.mock.calls.filter(
       ([layer]) => (layer as { id: string }).id === TERRAIN_HILLSHADE_LAYER_ID,
-    ) as [{ id: string }, string];
-    expect(terrainCall).toBeDefined();
-    const [layer, beforeId] = terrainCall;
+    );
+    expect(terrainCalls).toHaveLength(1);
+
+    const [layer, beforeId] = terrainCalls[0] as [{ id: string }, string];
     expect(layer.id).toBe(TERRAIN_HILLSHADE_LAYER_ID);
     // The fixture style's layers are background/land(fill)/roads(line)/
     // place-labels(symbol) — "roads" is the first line-or-symbol layer, so
@@ -240,48 +235,5 @@ describe("MapScreenWeb label localization", () => {
         ["get", "name"],
       );
     });
-  });
-});
-
-describe("MapScreenWeb MapTiler → OpenFreeMap runtime fallback", () => {
-  it("silently recreates the map on OpenFreeMap after a MapTiler style failure, exactly once", async () => {
-    process.env.EXPO_PUBLIC_MAPTILER_KEY = "test-key";
-    // First (MapTiler) instance fails before ever loading; the automatic
-    // fallback's second (OpenFreeMap) instance succeeds.
-    setMockMapErrorQueue([true, false]);
-
-    await renderWithProviders(<MapScreenWeb />);
-
-    await waitFor(() => {
-      expect(mockMapConstructorOptions).toHaveLength(2);
-    });
-    const [firstOptions, secondOptions] = mockMapConstructorOptions as {
-      style: string;
-    }[];
-    expect(firstOptions?.style).toContain("api.maptiler.com");
-    expect(secondOptions?.style).toContain("tiles.openfreemap.org");
-
-    // The map never shows the offline/error state — the fallback was
-    // silent and the second instance reached "load" successfully. Terrain +
-    // own-labels priming ran against that second, now-live instance too
-    // (see the terrain-source test above for why this is 2).
-    await waitFor(() => {
-      expect(mockMapAddSource).toHaveBeenCalledTimes(2);
-    });
-    expect(screen.queryByText(i18n.t("map.offlineTitle"))).toBeNull();
-  });
-
-  it("shows the offline state (does not loop) when OpenFreeMap ALSO fails after the fallback", async () => {
-    process.env.EXPO_PUBLIC_MAPTILER_KEY = "test-key";
-    setMockMapErrorQueue([true, true]);
-
-    await renderWithProviders(<MapScreenWeb />);
-
-    await waitFor(() => {
-      expect(screen.getByText(i18n.t("map.offlineTitle"))).toBeTruthy();
-    });
-    // Exactly one fallback attempt: MapTiler instance + the one OpenFreeMap
-    // retry, never a third.
-    expect(mockMapConstructorOptions).toHaveLength(2);
   });
 });

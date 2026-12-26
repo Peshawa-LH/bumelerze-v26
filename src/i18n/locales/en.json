@@ -226,6 +226,7 @@
     "title": "Map",
     "nativeUnavailableDescription": "Bumelerze's live map needs a full app installation to run. It's on the way. Check the event list for the latest earthquakes in the meantime.",
     "loading": "Loading map…",
+    "backgroundFailed": "Map background didn't load.",
     "offlineTitle": "Map unavailable offline",
     "offlineDescription": "Check your connection and try again.",
     "retry": "Retry",

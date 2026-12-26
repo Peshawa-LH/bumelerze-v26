@@ -4,6 +4,7 @@ import type { Event } from "@/features/events";
 
 import {
   resolveSheetSnapOutcome,
+  selectedPinOffsetPx,
   sheetTotalHeightPx,
   sheetTranslateYForDetent,
   sheetVisibleHeightPx,
@@ -42,19 +43,20 @@ function makeEvent(overrides: Partial<Event> = {}): Event {
  * of an event at once, so there is nothing to expand to. The only ways out
  * are dismiss (down) and the full event route (up). */
 describe("event-sheet: sizing helpers", () => {
-  it("computes the resting visible height as its fraction of the container", () => {
-    expect(sheetVisibleHeightPx("peek", CONTAINER_HEIGHT_PX)).toBeCloseTo(
+  it("rests exactly as tall as its content once that is measured", () => {
+    expect(sheetVisibleHeightPx(CONTAINER_HEIGHT_PX, 330)).toBe(330);
+  });
+
+  it("uses a fraction of the container only until the content is measured", () => {
+    expect(sheetVisibleHeightPx(CONTAINER_HEIGHT_PX, null)).toBeCloseTo(
       CONTAINER_HEIGHT_PX * SHEET_PEEK_HEIGHT_FRACTION,
     );
   });
 
-  it("rests tall enough for the whole preview without covering most of the map", () => {
-    // Magnitude, tags, place, relative time, local time, depth, distance
-    // and two actions need roughly 300 px on a phone; the map must stay
-    // visible above. Guards against a future "tidy" shrink that would
-    // clip the details again.
-    expect(SHEET_PEEK_HEIGHT_FRACTION).toBeGreaterThanOrEqual(0.42);
-    expect(SHEET_PEEK_HEIGHT_FRACTION).toBeLessThan(SHEET_OPEN_FULL_HEIGHT_FRACTION);
+  it("never rests taller than the open-full height (small phone, large text)", () => {
+    expect(sheetVisibleHeightPx(400, 700)).toBeCloseTo(
+      400 * SHEET_OPEN_FULL_HEIGHT_FRACTION,
+    );
   });
 
   it("computes the sheet's total rendered height as the open-full fraction", () => {
@@ -65,11 +67,73 @@ describe("event-sheet: sizing helpers", () => {
 
   it("derives translateY so exactly the resting height shows above the bottom edge", () => {
     const totalHeight = sheetTotalHeightPx(CONTAINER_HEIGHT_PX);
-    const peekTranslateY = sheetTranslateYForDetent("peek", CONTAINER_HEIGHT_PX);
-    expect(totalHeight - peekTranslateY).toBeCloseTo(
-      sheetVisibleHeightPx("peek", CONTAINER_HEIGHT_PX),
+    expect(totalHeight - sheetTranslateYForDetent("peek", CONTAINER_HEIGHT_PX, 330)).toBe(
+      330,
     );
-    expect(peekTranslateY).toBeGreaterThan(0);
+  });
+});
+
+describe("event-sheet: snapping follows the measured height", () => {
+  const SLOW_VELOCITY = 10;
+
+  it("a sheet left at its own resting height stays, also when it is as tall as allowed", () => {
+    for (const contentHeightPx of [250, 330, 860, 900, 1200]) {
+      expect(
+        resolveSheetSnapOutcome({
+          currentHeightPx: sheetVisibleHeightPx(CONTAINER_HEIGHT_PX, contentHeightPx),
+          velocityY: SLOW_VELOCITY,
+          containerHeightPx: CONTAINER_HEIGHT_PX,
+          contentHeightPx,
+        }),
+      ).toBe("peek");
+    }
+  });
+
+  it("dismisses below half of the measured height", () => {
+    const input = {
+      velocityY: SLOW_VELOCITY,
+      containerHeightPx: CONTAINER_HEIGHT_PX,
+      contentHeightPx: 300,
+    };
+    expect(resolveSheetSnapOutcome({ ...input, currentHeightPx: 149 })).toBe("dismiss");
+    expect(resolveSheetSnapOutcome({ ...input, currentHeightPx: 151 })).toBe("peek");
+  });
+
+  it("an upward flick still opens the full event from the tallest rest", () => {
+    expect(
+      resolveSheetSnapOutcome({
+        currentHeightPx: 900,
+        velocityY: -(SHEET_FLICK_VELOCITY_PX_PER_SEC + 100),
+        containerHeightPx: CONTAINER_HEIGHT_PX,
+        contentHeightPx: 1200,
+      }),
+    ).toBe("openFull");
+  });
+});
+
+describe("event-sheet: selectedPinOffsetPx (the tapped pin stays in the visible strip)", () => {
+  it("centres the pin between the controls and the sheet", () => {
+    // 600 px map, controls 68 px, sheet 330 px: the strip is 68..270, its
+    // middle 169, which is 131 px above the map's own middle.
+    expect(
+      selectedPinOffsetPx({ mapHeightPx: 600, controlsHeightPx: 68, sheetHeightPx: 330 }),
+    ).toBe(-131);
+  });
+
+  it("keeps the pin above the sheet when there is almost no strip left", () => {
+    const offset = selectedPinOffsetPx({
+      mapHeightPx: 400,
+      controlsHeightPx: 68,
+      sheetHeightPx: 360,
+    });
+    expect(200 + offset).toBeLessThanOrEqual(40);
+    expect(200 + offset).toBeGreaterThan(0);
+  });
+
+  it("does not move anything while the map has no size", () => {
+    expect(
+      selectedPinOffsetPx({ mapHeightPx: 0, controlsHeightPx: 68, sheetHeightPx: 0 }),
+    ).toBe(0);
   });
 });
 

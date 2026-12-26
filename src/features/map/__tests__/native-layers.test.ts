@@ -47,6 +47,7 @@ function marker(overrides: Partial<RegionMapMarker> & { id: string }): RegionMap
     tone: magnitudeTone(4),
     diameterPx: 20,
     isMostRecent: false,
+    stackOrder: 1,
     ...overrides,
   };
 }
@@ -252,20 +253,21 @@ describe("event markers", () => {
     expect(markerCoreDiameterPx(8)).toBe(6);
   });
 
-  it("maps every marker to one feature with its size, core and tone, most recent last", () => {
+  it("maps every marker to one feature with its size, core and tone, newest last (drawn on top)", () => {
     const collection = buildEventMarkerFeatureCollection([
       marker({
         id: "a",
         isMostRecent: true,
+        stackOrder: 3,
         diameterPx: 34,
         tone: "major",
         lon: 44,
         lat: 36,
       }),
-      marker({ id: "b" }),
-      marker({ id: "c" }),
+      marker({ id: "b", stackOrder: 2 }),
+      marker({ id: "c", stackOrder: 1 }),
     ]);
-    expect(collection.features.map((feature) => feature.id)).toEqual(["b", "c", "a"]);
+    expect(collection.features.map((feature) => feature.id)).toEqual(["c", "b", "a"]);
     expect(collection.features[2]).toEqual({
       type: "Feature",
       id: "a",
