@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { LayoutChangeEvent } from "react-native";
 import { StyleSheet, View } from "react-native";
 import Svg, { Line, Polyline } from "react-native-svg";
@@ -69,7 +69,11 @@ export function StationTraceChart({ trace, accessibilityLabel }: StationTraceCha
     setWidth(event.nativeEvent.layout.width);
   }
 
-  const points = trace && width > 0 ? traceToPoints(trace, width, HEIGHT) : "";
+  // Up to 60,000 samples: not again each time only the age line moves on.
+  const points = useMemo(
+    () => (trace && width > 0 ? traceToPoints(trace, width, HEIGHT) : ""),
+    [trace, width],
+  );
 
   return (
     <View

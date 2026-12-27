@@ -62,11 +62,7 @@ export interface StationTraceTransport {
   /** True when the station has any data within its live allowance — the
    * map's "live" test, one small request per station, no decoding. Rejects
    * when the service refuses or does not answer: that is not "no data". */
-  probeRecent(
-    station: LiveStation,
-    now?: number,
-    signal?: AbortSignal,
-  ): Promise<boolean>;
+  probeRecent(station: LiveStation, now?: number, signal?: AbortSignal): Promise<boolean>;
 }
 
 /**
@@ -188,7 +184,10 @@ export function mergeSegments(
 
 /** The body of a dataselect answer, or null when the service has nothing for
  * the window (204, or 404 from some services). Throws on a refusal. */
-async function fetchRecords(url: string, signal: AbortSignal): Promise<ArrayBuffer | null> {
+async function fetchRecords(
+  url: string,
+  signal: AbortSignal,
+): Promise<ArrayBuffer | null> {
   const response = await fetch(url, { signal });
   if (response.status === 204 || response.status === 404) return null;
   if (!response.ok) throw new Error(`dataselect ${response.status}`);

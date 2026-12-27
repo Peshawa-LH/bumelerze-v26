@@ -304,21 +304,18 @@ describe("Raspberry Shake (delayed archive) transport", () => {
   it.each([
     ["check", PROBE_TIME_LIMIT_MS, () => FdsnStationTraceTransport.probeRecent(shake)],
     ["trace", TRACE_TIME_LIMIT_MS, () => FdsnStationTraceTransport.fetchTrace(shake)],
-  ] as const)(
-    "gives up on a %s a service never answers",
-    async (_name, limitMs, ask) => {
-      jest.useFakeTimers();
-      try {
-        global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
-        const outcome = ask().then(
-          () => "answered",
-          () => "gave up",
-        );
-        await jest.advanceTimersByTimeAsync(limitMs + 1);
-        await expect(outcome).resolves.toBe("gave up");
-      } finally {
-        jest.useRealTimers();
-      }
-    },
-  );
+  ] as const)("gives up on a %s a service never answers", async (_name, limitMs, ask) => {
+    jest.useFakeTimers();
+    try {
+      global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+      const outcome = ask().then(
+        () => "answered",
+        () => "gave up",
+      );
+      await jest.advanceTimersByTimeAsync(limitMs + 1);
+      await expect(outcome).resolves.toBe("gave up");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

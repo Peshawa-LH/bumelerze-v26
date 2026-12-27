@@ -12,6 +12,9 @@ import { freshnessColor } from "./colors";
 interface StationListProps {
   stations: LiveStation[];
   tiers: Record<string, StationFreshness>;
+  /** Whether stations are being checked right now: only then does one without
+   * an answer say so. */
+  checking: boolean;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }
@@ -26,7 +29,13 @@ interface StationListProps {
  * — the Latin name hugging the left edge and "MP.KIR1 · 94" split from its
  * unit "کم" across the bidi boundary (B-6). The digits come from the
  * locale template (`{{km, digits}}`), so "٩٤ کم" stays one Sorani chunk. */
-export function StationList({ stations, tiers, selectedId, onSelect }: StationListProps) {
+export function StationList({
+  stations,
+  tiers,
+  checking,
+  selectedId,
+  onSelect,
+}: StationListProps) {
   const { t, i18n } = useTranslation();
   const { colors, typography, spacing } = useTheme();
   const locale = i18n.language;
@@ -40,8 +49,10 @@ export function StationList({ stations, tiers, selectedId, onSelect }: StationLi
         const tier = tiers[station.id] ?? "unknown";
         const meta = [
           isolateNumeric(station.id),
-          t("stations.distanceFromReference", { km: Math.round(station.distanceKmFromErbil) }),
-          t(`stations.tier.${tier}`),
+          t("stations.distanceFromReference", {
+            km: Math.round(station.distanceKmFromErbil),
+          }),
+          ...(tier === "unknown" && !checking ? [] : [t(`stations.tier.${tier}`)]),
         ].join(" · ");
         return (
           <Pressable
@@ -67,7 +78,10 @@ export function StationList({ stations, tiers, selectedId, onSelect }: StationLi
                 style={{
                   color: colors.text.primary,
                   fontSize: typography.bodyDefault.fontSize,
-                  fontFamily: nativeFontFamily(typography.bodyDefault, selected ? "700" : "500"),
+                  fontFamily: nativeFontFamily(
+                    typography.bodyDefault,
+                    selected ? "700" : "500",
+                  ),
                   lineHeight: typography.bodyDefault.lineHeight,
                   fontWeight: selected ? "700" : "500",
                   ...dirStyle,

@@ -250,11 +250,30 @@ export class MockMap {
     mockMapEaseTo(options);
   }
 
+  // Images placed by the station map; like sources, gone with the style.
+  images = new Set<string>();
+  hasImage(id: string) {
+    return this.images.has(id);
+  }
+  addImage(id: string) {
+    this.images.add(id);
+  }
+
+  /** One degree is ten pixels, north is up. */
+  project([lon, lat]: [number, number]) {
+    return { x: lon * 10, y: -lat * 10 };
+  }
+
+  getCanvas() {
+    return { style: {} as { cursor?: string } };
+  }
+
   /** Like MapLibre's own: the ENTIRE style is replaced (every source and
    * layer we added is gone), then "style.load" fires. */
   setStyle(style: MockStyleDocument, options?: unknown) {
     mockMapSetStyle(style, options);
     this.geoJsonSources = {};
+    this.images.clear();
     this.useStyle(style);
   }
 

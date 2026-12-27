@@ -55,10 +55,7 @@ function withoutTrace(
 
 export function useStationTrace(
   station: LiveStation | null,
-  {
-    transport = FdsnStationTraceTransport,
-    active = true,
-  }: StationQueryOptions = {},
+  { transport = FdsnStationTraceTransport, active = true }: StationQueryOptions = {},
 ): UseStationTraceResult {
   const queryClient = useQueryClient();
   const clock = useClock(AGE_STEP_MS, active && station !== null);
@@ -190,10 +187,7 @@ export interface UseStationFreshnessResult {
  */
 export function useStationFreshness(
   stations: readonly LiveStation[],
-  {
-    transport = FdsnStationTraceTransport,
-    active = true,
-  }: StationQueryOptions = {},
+  { transport = FdsnStationTraceTransport, active = true }: StationQueryOptions = {},
 ): UseStationFreshnessResult {
   const clock = useClock(AGE_STEP_MS, active);
   const [limited] = useState(() => createLimiter(PROBE_CONCURRENCY));

@@ -30,6 +30,8 @@ export function StationDetails({ station, trace }: StationDetailsProps) {
   const dirProps = directionProps(locale);
   const dirStyle = directionStyle(locale);
 
+  // Nobody could ask this station, so nothing is claimed about it.
+  const hasState = status !== "error" && status !== "offline";
   const badgeColor = freshnessFillColor(colors, freshness);
   const tierLabel =
     status === "loading"
@@ -53,25 +55,27 @@ export function StationDetails({ station, trace }: StationDetailsProps) {
         >
           {isolateName(station.name)}
         </Text>
-        <View
-          testID="station-details-badge"
-          style={[
-            styles.badge,
-            { backgroundColor: badgeColor, paddingHorizontal: spacing[2] },
-          ]}
-        >
-          <Text
-            style={{
-              color: freshnessBadgeTextColor(colors, freshness),
-              fontSize: typography.labelCaption.fontSize,
-              fontFamily: nativeFontFamily(typography.labelCaption, "700"),
-              ...READING_START,
-              fontWeight: "700",
-            }}
+        {hasState ? (
+          <View
+            testID="station-details-badge"
+            style={[
+              styles.badge,
+              { backgroundColor: badgeColor, paddingHorizontal: spacing[2] },
+            ]}
           >
-            {tierLabel}
-          </Text>
-        </View>
+            <Text
+              style={{
+                color: freshnessBadgeTextColor(colors, freshness),
+                fontSize: typography.labelCaption.fontSize,
+                fontFamily: nativeFontFamily(typography.labelCaption, "700"),
+                ...READING_START,
+                fontWeight: "700",
+              }}
+            >
+              {tierLabel}
+            </Text>
+          </View>
+        ) : null}
       </View>
       {/* The station code and "channel · N samples/s" are Latin/number
        * chunks, each isolated as one unit; the distance phrase is the
@@ -117,8 +121,8 @@ export function StationDetails({ station, trace }: StationDetailsProps) {
       >
         {status === "loading"
           ? t("stations.loading")
-          : status === "error"
-            ? t("stations.error")
+          : status === "error" || status === "offline"
+            ? t(status === "offline" ? "nav.loadFailed" : "stations.error")
             : status === "empty"
               ? t(
                   // A delayed-archive station is asked for its last hour.

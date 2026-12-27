@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ComponentRef, type RefObject, useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Platform,
@@ -25,6 +25,7 @@ import {
 } from "@/features/sensor";
 import { StationsPanel } from "@/features/stations";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
+import { useReducedMotionPreference } from "@/features/map/reduced-motion";
 import { useTabBarScroll } from "@/features/tab-bar";
 
 /**
@@ -37,7 +38,7 @@ type SensorMode = "phone" | "stations";
 const SENSOR_MODES: readonly SensorMode[] = ["phone", "stations"];
 
 export default function SensorScreen() {
-  const tabBarScroll = useTabBarScroll();
+  const { ref: tabBarScrollRef, ...tabBarScroll } = useTabBarScroll();
   const { t } = useTranslation();
   const { colors, typography, spacing } = useTheme();
   const insets = useSafeAreaInsets();
@@ -59,12 +60,33 @@ export default function SensorScreen() {
   const [mode, setMode] = useState<SensorMode>("phone");
   const isWeb = Platform.OS === "web";
 
+  // Brings a view of this page to the top of the screen. Its place on the page
+  // is its distance from the title, the first thing on it.
+  const titleRef = useRef<ComponentRef<typeof Text>>(null);
+  const reducedMotion = useReducedMotionPreference();
+  const paddingTop = insets.top + spacing[6];
+  const scrollRef: RefObject<ComponentRef<typeof ScrollView> | null> = tabBarScrollRef;
+  const showOnPage = useCallback(
+    (target: ComponentRef<typeof View>) => {
+      titleRef.current?.measureInWindow((_titleX, titleY) => {
+        target.measureInWindow((_x, y) => {
+          scrollRef.current?.scrollTo({
+            y: Math.max(0, y - titleY + paddingTop - insets.top - spacing[3]),
+            animated: !reducedMotion,
+          });
+        });
+      });
+    },
+    [scrollRef, reducedMotion, paddingTop, insets.top, spacing],
+  );
+
   return (
     <ScrollView
       {...tabBarScroll}
+      ref={scrollRef}
       style={{ backgroundColor: colors.surface.base }}
       contentContainerStyle={{
-        paddingTop: insets.top + spacing[6],
+        paddingTop,
         paddingBottom: insets.bottom + spacing[6],
         paddingStart: spacing[4],
         paddingEnd: spacing[4],
@@ -72,6 +94,7 @@ export default function SensorScreen() {
       }}
     >
       <Text
+        ref={titleRef}
         accessibilityRole="header"
         style={{
           color: colors.text.primary,
@@ -128,7 +151,7 @@ export default function SensorScreen() {
         })}
       </View>
 
-      {mode === "stations" ? <StationsPanel /> : null}
+      {mode === "stations" ? <StationsPanel onShowDetails={showOnPage} /> : null}
 
       {mode === "phone" ? (
         <Text
@@ -228,7 +251,10 @@ export default function SensorScreen() {
               style={{
                 color: colors.brand.onPrimary,
                 fontSize: typography.h3.fontSize,
-                fontFamily: nativeFontFamily(typography.h3, typography.labelButton.fontWeight),
+                fontFamily: nativeFontFamily(
+                  typography.h3,
+                  typography.labelButton.fontWeight,
+                ),
                 ...READING_START,
                 lineHeight: typography.h3.lineHeight,
                 fontWeight: typography.labelButton.fontWeight,
@@ -277,7 +303,9 @@ export default function SensorScreen() {
 
           <SensorNote
             key={view === "spectrum" ? "spectrum" : "motion"}
-            text={view === "spectrum" ? t("sensor.spectrum.note") : t("sensor.motionNote")}
+            text={
+              view === "spectrum" ? t("sensor.spectrum.note") : t("sensor.motionNote")
+            }
             detail={
               view === "spectrum"
                 ? t("sensor.spectrum.noteDetail")

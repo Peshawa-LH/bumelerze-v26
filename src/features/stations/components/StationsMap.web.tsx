@@ -1,14 +1,15 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useTranslation } from "react-i18next";
 
 // Deep imports, not "@/features/map": the index also pulls in the map
 // screen's sheet (gesture-handler + Reanimated), which this view never uses.
-import { loadMapLibre } from "@/features/map/maplibre-loader";
+import { buildPlainMapStyle } from "@/features/map/background-style";
+import { MapBackgroundNote } from "@/features/map/components/MapBackgroundNote";
+import { loadMapLibre, type MapLibreModule } from "@/features/map/maplibre-loader";
 import { useMapPreferencesStore } from "@/features/map/preferences-store";
-import { resolveCatalogMapStyle } from "@/features/map/style-catalog";
-import { getConfiguredMapTilerKey } from "@/features/map/style-provider";
+import { useMapBackground } from "@/features/map/use-map-background";
 import { useTheme } from "@/theme";
+import { nearestStation } from "../nearest-station";
 import type { LiveStation, StationFreshness } from "../types";
 import { freshnessFillColor } from "./colors";
 import type { StationsMapProps } from "./StationsMap";
@@ -68,11 +69,104 @@ function toFeatureCollection(
   };
 }
 
+/** Our own images, source and layers: put on every style that finishes
+ * loading, since a new background takes them away with the old one. */
+function addStations(
+  map: import("maplibre-gl").Map,
+  colors: ReturnType<typeof useTheme>["colors"],
+  data: ReturnType<typeof toFeatureCollection>,
+) {
+  for (const tier of TIERS) {
+    const image = drawTriangle(freshnessFillColor(colors, tier));
+    if (image && !map.hasImage(`station-${tier}`)) {
+      map.addImage(`station-${tier}`, image, { pixelRatio: 2 });
+    }
+  }
+  map.addSource(SOURCE_ID, { type: "geojson", data });
+  map.addLayer({
+    id: HALO_ID,
+    type: "symbol",
+    source: SOURCE_ID,
+    filter: ["==", ["get", "selected"], true],
+    layout: {
+      "icon-image": ["concat", "station-", ["get", "tier"]],
+      "icon-size": 2.2,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+    paint: { "icon-opacity": 0.25 },
+  });
+  map.addLayer({
+    id: LAYER_ID,
+    type: "symbol",
+    source: SOURCE_ID,
+    layout: {
+      "icon-image": ["concat", "station-", ["get", "tier"]],
+      "icon-size": ["case", ["get", "selected"], 1.35, 1],
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+    },
+  });
+}
+
+/** The newest props, for handlers that live as long as the map. */
+interface Latest {
+  stations: readonly LiveStation[];
+  onSelect: (id: string) => void;
+  colors: ReturnType<typeof useTheme>["colors"];
+  scheme: ReturnType<typeof useTheme>["scheme"];
+  data: ReturnType<typeof toFeatureCollection>;
+}
+
+/** Throws when the browser cannot draw a map (no WebGL). */
+function createStationMap(
+  library: MapLibreModule,
+  container: HTMLDivElement,
+  latest: { readonly current: Latest },
+): import("maplibre-gl").Map {
+  const { stations, scheme } = latest.current;
+  const lons = stations.map((s) => s.lon);
+  const lats = stations.map((s) => s.lat);
+  const map = new library.Map({
+    container,
+    style: buildPlainMapStyle(scheme),
+    bounds: [
+      [Math.min(...lons) - 0.5, Math.min(...lats) - 0.5],
+      [Math.max(...lons) + 0.5, Math.max(...lats) + 0.5],
+    ],
+    fitBoundsOptions: { padding: 24 },
+    attributionControl: false,
+  });
+  map.addControl(new library.AttributionControl({ compact: true }));
+  // MapLibre opens the credits by itself when the first one arrives, unless
+  // they are already in their compact form: so they start in it.
+  container
+    .querySelector?.("details.maplibregl-ctrl-attrib")
+    ?.classList.add("maplibregl-compact");
+  map.on("style.load", () =>
+    addStations(map, latest.current.colors, latest.current.data),
+  );
+  map.on("click", (event) => {
+    const hit = nearestStation(event.point, latest.current.stations, (lngLat) =>
+      map.project(lngLat),
+    );
+    if (hit) latest.current.onSelect(hit.id);
+  });
+  map.on("mouseenter", LAYER_ID, () => {
+    map.getCanvas().style.cursor = "pointer";
+  });
+  map.on("mouseleave", LAYER_ID, () => {
+    map.getCanvas().style.cursor = "";
+  });
+  return map;
+}
+
 /**
- * The station map (web): the same basemap stack as the Map tab, one
- * GeoJSON source, a halo + dot layer coloured by freshness, tap to select.
- * Built once per style/scheme; stations and selection update in place
- * through `setData`.
+ * The station map (web): one GeoJSON source, a halo + triangle layer coloured
+ * by freshness, tap to select. Like the Map tab it starts on a plain ground
+ * that needs no network, so the triangles are there at once; the chosen
+ * background follows on its own (`useMapBackground`), and its absence is said
+ * in a line, with a retry. Built once; everything else is updated in place.
  */
 export function StationsMap({
   stations,
@@ -81,116 +175,72 @@ export function StationsMap({
   onSelect,
   accessibilityLabel,
 }: StationsMapProps) {
-  const { i18n } = useTranslation();
   const { colors, scheme } = useTheme();
   const styleId = useMapPreferencesStore((state) => state.styleId);
+  const hasStyleHydrated = useMapPreferencesStore((state) => state.hasHydrated);
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<import("maplibre-gl").Map | null>(null);
-  const onSelectRef = useRef(onSelect);
-  useEffect(() => {
-    onSelectRef.current = onSelect;
-  }, [onSelect]);
+  const [map, setMap] = useState<import("maplibre-gl").Map | null>(null);
+  // The library did not load, or this browser cannot draw a map.
+  const [hasFailed, setHasFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const background = useMapBackground(hasStyleHydrated ? map : null, styleId, scheme);
 
   const data = useMemo(
     () => toFeatureCollection(stations, tiers, selectedId),
     [stations, tiers, selectedId],
   );
-  const colorsRef = useRef(colors);
+  // What the map's own event handlers need, always the latest.
+  const latest = useRef<Latest>({ stations, onSelect, colors, scheme, data });
   useEffect(() => {
-    colorsRef.current = colors;
-  }, [colors]);
-  const dataRef = useRef(data);
+    latest.current = { stations, onSelect, colors, scheme, data };
+  }, [stations, onSelect, colors, scheme, data]);
   useEffect(() => {
-    dataRef.current = data;
-    const source = mapRef.current?.getSource(SOURCE_ID) as
+    const source = map?.getSource(SOURCE_ID) as
       { setData?: (next: unknown) => void } | undefined;
     source?.setData?.(data);
-  }, [data]);
+  }, [map, data]);
 
   useEffect(() => {
     let cancelled = false;
-    const { url } = resolveCatalogMapStyle(styleId, scheme, getConfiguredMapTilerKey());
-    void loadMapLibre().then((maplibre) => {
-      if (cancelled || !containerRef.current) return;
-      const lons = stations.map((s) => s.lon);
-      const lats = stations.map((s) => s.lat);
-      const map = new maplibre.Map({
-        container: containerRef.current,
-        style: url,
-        bounds: [
-          [Math.min(...lons) - 0.5, Math.min(...lats) - 0.5],
-          [Math.max(...lons) + 0.5, Math.max(...lats) + 0.5],
-        ],
-        fitBoundsOptions: { padding: 24 },
-        attributionControl: false,
+    let created: import("maplibre-gl").Map | null = null;
+    loadMapLibre()
+      .then((library) => {
+        if (cancelled || !containerRef.current) return;
+        created = createStationMap(library, containerRef.current, latest);
+        setMap(created);
+      })
+      .catch(() => {
+        if (!cancelled) setHasFailed(true);
       });
-      mapRef.current = map;
-      map.addControl(new maplibre.AttributionControl({ compact: true }));
-      map.on("load", () => {
-        for (const tier of TIERS) {
-          const image = drawTriangle(freshnessFillColor(colorsRef.current, tier));
-          if (image && !map.hasImage(`station-${tier}`)) {
-            map.addImage(`station-${tier}`, image, { pixelRatio: 2 });
-          }
-        }
-        map.addSource(SOURCE_ID, { type: "geojson", data: dataRef.current });
-        map.addLayer({
-          id: HALO_ID,
-          type: "symbol",
-          source: SOURCE_ID,
-          filter: ["==", ["get", "selected"], true],
-          layout: {
-            "icon-image": ["concat", "station-", ["get", "tier"]],
-            "icon-size": 2.2,
-            "icon-allow-overlap": true,
-            "icon-ignore-placement": true,
-          },
-          paint: { "icon-opacity": 0.25 },
-        });
-        map.addLayer({
-          id: LAYER_ID,
-          type: "symbol",
-          source: SOURCE_ID,
-          layout: {
-            "icon-image": ["concat", "station-", ["get", "tier"]],
-            "icon-size": ["case", ["get", "selected"], 1.35, 1],
-            "icon-allow-overlap": true,
-            "icon-ignore-placement": true,
-          },
-        });
-        map.on("click", LAYER_ID, (event) => {
-          const id = event.features?.[0]?.properties?.id;
-          if (typeof id === "string") onSelectRef.current(id);
-        });
-        map.on("mouseenter", LAYER_ID, () => {
-          map.getCanvas().style.cursor = "pointer";
-        });
-        map.on("mouseleave", LAYER_ID, () => {
-          map.getCanvas().style.cursor = "";
-        });
-        map
-          .getContainer()
-          .querySelector("details.maplibregl-ctrl-attrib")
-          ?.removeAttribute("open");
-      });
-    });
     return () => {
       cancelled = true;
-      mapRef.current?.remove();
-      mapRef.current = null;
+      setMap(null);
+      created?.remove();
     };
-    // Rebuilt only when the basemap changes; stations flow through setData.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [styleId, scheme, i18n.language]);
+  }, [attempt]);
+
+  const retryAll = useCallback(() => {
+    setHasFailed(false);
+    setAttempt((n) => n + 1);
+  }, []);
 
   return (
     <View
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel={accessibilityLabel}
       style={[styles.container, { borderColor: colors.border.subtle, direction: "ltr" }]}
     >
-      <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+      <View
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={accessibilityLabel}
+        style={StyleSheet.absoluteFill}
+      >
+        <div ref={containerRef} style={{ width: "100%", height: "100%" }} />
+      </View>
+      <MapBackgroundNote
+        status={hasFailed ? "failed" : background.status}
+        onRetry={hasFailed ? retryAll : background.retry}
+        topPx={8}
+      />
     </View>
   );
 }

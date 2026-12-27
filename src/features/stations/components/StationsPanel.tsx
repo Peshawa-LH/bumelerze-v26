@@ -1,8 +1,16 @@
-import { useMemo, useState } from "react";
+import {
+  type ComponentRef,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { Platform, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { loadNativeMapLibre } from "@/features/map/native-maplibre";
+import { useScreenFocused } from "@/lib/use-screen-focused";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { findLiveStation, listLiveStations } from "../catalog";
 import { useStationFreshness, useStationTrace } from "../queries";
@@ -11,6 +19,12 @@ import { StationDetails } from "./StationDetails";
 import { StationLegend } from "./StationLegend";
 import { StationList } from "./StationList";
 import { StationsMap } from "./StationsMap";
+
+interface StationsPanelProps {
+  /** A station was tapped in the list: bring its readings, which open above
+   * the list, into view. A tap on the map needs nothing, they are close. */
+  onShowDetails?: (details: ComponentRef<typeof View>) => void;
+}
 
 /**
  * The live-stations half of the Sensor tab (owner, 2026-09-27: inside the
@@ -24,15 +38,40 @@ import { StationsMap } from "./StationsMap";
  * answers — so its freshness overrides the probe's tier for that one
  * station in the list and on the map, and the detail header reads the same
  * value. Before, the list could say "Delayed" while the header said "Live".
+ *
+ * The tab stays mounted when another one is opened, so everything that
+ * downloads is told whether it is on screen (`useScreenFocused`).
  */
-export function StationsPanel() {
+export function StationsPanel({ onShowDetails }: StationsPanelProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing } = useTheme();
   const stations = listLiveStations();
-  const probedTiers = useStationFreshness(stations);
+  const active = useScreenFocused();
+  const {
+    tiers: probedTiers,
+    checking,
+    offline,
+  } = useStationFreshness(stations, { active });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = selectedId ? (findLiveStation(selectedId) ?? null) : null;
-  const trace = useStationTrace(selected);
+  const trace = useStationTrace(selected, { active });
+  // Counts the taps in the list, so tapping the same station again also shows
+  // its readings; the effect runs once they are on the page.
+  const [listTaps, setListTaps] = useState(0);
+  const detailsRef = useRef<ComponentRef<typeof View>>(null);
+  const onShowDetailsRef = useRef(onShowDetails);
+  useEffect(() => {
+    onShowDetailsRef.current = onShowDetails;
+  }, [onShowDetails]);
+  useEffect(() => {
+    if (listTaps > 0 && detailsRef.current) {
+      onShowDetailsRef.current?.(detailsRef.current);
+    }
+  }, [listTaps]);
+  const selectFromList = useCallback((id: string) => {
+    setSelectedId(id);
+    setListTaps((n) => n + 1);
+  }, []);
   // The map shows on the web and wherever MapLibre's native code is in the
   // build; Expo Go keeps the list-only note.
   const [hasMap] = useState(() => Platform.OS === "web" || loadNativeMapLibre() !== null);
@@ -84,7 +123,11 @@ export function StationsPanel() {
 
       <StationLegend />
 
-      {selected ? <StationDetails station={selected} trace={trace} /> : null}
+      {selected ? (
+        <View ref={detailsRef} collapsable={false}>
+          <StationDetails station={selected} trace={trace} />
+        </View>
+      ) : null}
 
       <View style={{ gap: spacing[2] }}>
         <Text
@@ -99,11 +142,26 @@ export function StationsPanel() {
         >
           {t("stations.listTitle", { count: stations.length })}
         </Text>
+        {offline ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: colors.text.primary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...READING_START,
+              lineHeight: typography.bodyMeta.lineHeight,
+            }}
+          >
+            {t("nav.loadFailed")}
+          </Text>
+        ) : null}
         <StationList
           stations={stations}
           tiers={tiers}
+          checking={checking}
           selectedId={selectedId}
-          onSelect={setSelectedId}
+          onSelect={selectFromList}
         />
       </View>
     </View>
