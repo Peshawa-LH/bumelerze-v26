@@ -7,8 +7,6 @@ import {
   FdsnStationTraceTransport,
   mergeSegments,
   PROBE_SLICE_MS,
-  PROBE_TIME_LIMIT_MS,
-  TRACE_TIME_LIMIT_MS,
   TRACE_WINDOW_MS,
   traceLookbackMs,
   trimTraceToWindow,
@@ -301,19 +299,27 @@ describe("Raspberry Shake (delayed archive) transport", () => {
     await expect(FdsnStationTraceTransport.probeRecent(shake, NOW)).resolves.toBe(false);
   });
 
+  const other = listLiveStations().find((s) => s.id === "KO.CUKT")!;
+  // Measured 2026-12-27: this service sends its first byte after 12 to 25 s,
+  // also for a small question, and it has the only station in Hawler.
   it.each([
-    ["check", PROBE_TIME_LIMIT_MS, () => FdsnStationTraceTransport.probeRecent(shake)],
-    ["trace", TRACE_TIME_LIMIT_MS, () => FdsnStationTraceTransport.fetchTrace(shake)],
-  ] as const)("gives up on a %s a service never answers", async (_name, limitMs, ask) => {
+    ["the check of a slow archive", shake, "probeRecent", 60_000],
+    ["the readings of a slow archive", shake, "fetchTrace", 120_000],
+    ["the check of another service", other, "probeRecent", 25_000],
+    ["the readings of another service", other, "fetchTrace", 60_000],
+  ] as const)("waits for %s, but not forever", async (_name, station, ask, limitMs) => {
     jest.useFakeTimers();
     try {
       global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
-      const outcome = ask().then(
-        () => "answered",
-        () => "gave up",
+      let outcome = "waiting";
+      FdsnStationTraceTransport[ask](station).then(
+        () => (outcome = "answered"),
+        () => (outcome = "gave up"),
       );
-      await jest.advanceTimersByTimeAsync(limitMs + 1);
-      await expect(outcome).resolves.toBe("gave up");
+      await jest.advanceTimersByTimeAsync(limitMs - 1000);
+      expect(outcome).toBe("waiting");
+      await jest.advanceTimersByTimeAsync(1001);
+      expect(outcome).toBe("gave up");
     } finally {
       jest.useRealTimers();
     }

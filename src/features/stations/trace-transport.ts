@@ -18,10 +18,14 @@ export const TRACE_WINDOW_MS = 10 * 60 * 1000;
  * window for all 38 stations, for 127 KB a round instead of 776 KB. */
 export const PROBE_SLICE_MS = 60_000;
 
-/** How long a service may take to answer. Generous: the slowest station that
- * did answer needed about 20 s, and nobody else waits for it. */
-export const PROBE_TIME_LIMIT_MS = 25_000;
-export const TRACE_TIME_LIMIT_MS = 40_000;
+/** How long a service may take to answer. Raspberry Shake's archive sends
+ * its first byte after 12 to 25 s, also for a small question (measured
+ * 2026-12-27), so it gets longer; nobody else waits for it. */
+function timeLimitMs(kind: "probe" | "trace", station: LiveStation): number {
+  const slow = station.service === "raspberryshake";
+  if (kind === "probe") return slow ? 60_000 : 25_000;
+  return slow ? 120_000 : 60_000;
+}
 
 /** Runs `work`, and gives up after `limitMs` or when `outer` is aborted.
  * Raced, not only aborted: the limit also has to hold for a request that
@@ -199,8 +203,10 @@ export const FdsnStationTraceTransport: StationTraceTransport = {
   async probeRecent(station, now = Date.now(), signal) {
     const startMs = now - traceLookbackMs(station.service);
     const url = buildDataselectUrl(station, startMs, startMs + PROBE_SLICE_MS);
-    const records = await withTimeLimit(PROBE_TIME_LIMIT_MS, signal, (limited) =>
-      fetchRecords(url, limited),
+    const records = await withTimeLimit(
+      timeLimitMs("probe", station),
+      signal,
+      (limited) => fetchRecords(url, limited),
     );
     return records !== null;
   },
@@ -217,7 +223,7 @@ export const FdsnStationTraceTransport: StationTraceTransport = {
         ? previous
         : null;
     const url = buildDataselectUrl(station, resume ? resume.endMs : now - lookback, now);
-    const buffer = await withTimeLimit(TRACE_TIME_LIMIT_MS, signal, (limited) =>
+    const buffer = await withTimeLimit(timeLimitMs("trace", station), signal, (limited) =>
       fetchRecords(url, limited),
     );
     if (!buffer) return resume;
