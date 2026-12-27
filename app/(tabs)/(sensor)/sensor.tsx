@@ -313,15 +313,19 @@ export default function SensorScreen() {
             }
             testID="sensor-note"
           />
-
-          <RecordingPanel
-            recording={recording}
-            lastRecording={lastRecording}
-            onStart={startRecording}
-            onStop={stopRecording}
-            onDiscard={discardRecording}
-          />
         </View>
+      ) : null}
+
+      {/* A finished recording stays here to be saved also when the sensor is
+          not running: an iPhone browser asks for it again after each return. */}
+      {mode === "phone" && (status === "streaming" || lastRecording) ? (
+        <RecordingPanel
+          recording={recording}
+          lastRecording={lastRecording}
+          onStart={startRecording}
+          onStop={stopRecording}
+          onDiscard={discardRecording}
+        />
       ) : null}
     </ScrollView>
   );

@@ -7,6 +7,14 @@ import i18n from "@/i18n";
 
 // Focus that a test can take away and give back, as switching tabs does.
 let mockFocused = true;
+let mockMotionAllowed = true;
+const mockPermission = () =>
+  Promise.resolve({
+    status: mockMotionAllowed ? "granted" : "denied",
+    granted: mockMotionAllowed,
+    canAskAgain: mockMotionAllowed,
+    expires: "never",
+  });
 const mockFocusListeners = new Set<() => void>();
 async function setFocused(focused: boolean) {
   await act(async () => {
@@ -36,20 +44,8 @@ let listener: Listener | null = null;
 jest.mock("expo-sensors", () => ({
   Accelerometer: {
     isAvailableAsync: () => Promise.resolve(true),
-    getPermissionsAsync: () =>
-      Promise.resolve({
-        status: "granted",
-        granted: true,
-        canAskAgain: true,
-        expires: "never",
-      }),
-    requestPermissionsAsync: () =>
-      Promise.resolve({
-        status: "granted",
-        granted: true,
-        canAskAgain: true,
-        expires: "never",
-      }),
+    getPermissionsAsync: () => mockPermission(),
+    requestPermissionsAsync: () => mockPermission(),
     setUpdateInterval: jest.fn(),
     addListener: (fn: Listener) => {
       listener = fn;
@@ -98,6 +94,7 @@ describe("Sensor recording panel", () => {
     mockSave.mockResolvedValue(undefined);
     listener = null;
     mockFocused = true;
+    mockMotionAllowed = true;
   });
 
   afterEach(() => {
@@ -218,5 +215,22 @@ describe("Sensor recording panel", () => {
     await press(screen.getByText(i18n.t("sensor.recording.stop")));
     expect(screen.getByText(/100 samples/)).toBeTruthy();
     expect(screen.queryByText(i18n.t("sensor.recording.stoppedByLeaving"))).toBeNull();
+  });
+
+  // An iPhone browser asks again for the motion sensor after every return to
+  // the tab; the recording that ended on leaving was hidden until then.
+  it("still offers the ended recording when the sensor is not running on return", async () => {
+    await recordTwoSeconds();
+    await setFocused(false);
+    mockMotionAllowed = false;
+    await setFocused(true);
+    await flush();
+    expect(screen.queryByTestId("sensor-note")).toBeNull();
+    expect(screen.getByText(i18n.t("sensor.recording.stoppedByLeaving"))).toBeTruthy();
+    await press(screen.getByText(i18n.t("sensor.recording.save")));
+    expect(mockSave).toHaveBeenCalledTimes(1);
+    await press(screen.getByText(i18n.t("sensor.recording.discard")));
+    // Nothing to record with, so no empty panel is left behind.
+    expect(screen.queryByText(i18n.t("sensor.recording.title"))).toBeNull();
   });
 });
