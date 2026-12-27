@@ -6,6 +6,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { ReactElement } from "react";
 import { StyleSheet, type ViewStyle } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -574,5 +575,68 @@ describe("Feedback screen", () => {
     });
 
     expect(mockDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("a double tap on Send sends one message (review PS-4)", async () => {
+    await renderWithProviders(<FeedbackScreen />);
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(i18n.t("feedback.messageLabel")),
+        "Once.",
+      );
+    });
+    const button = screen.getByRole("button", { name: i18n.t("feedback.submit") });
+    await act(async () => {
+      fireEvent.press(button);
+      fireEvent.press(button);
+      await flush();
+    });
+    expect(useFeedbackQueueStore.getState().items).toHaveLength(1);
+  });
+
+  it("a password reset request can only be sent with a name and a way to answer (review PS-3)", async () => {
+    mockSearchParams = { passwordReset: "1" };
+    await renderWithProviders(<FeedbackScreen />);
+    const send = () => screen.getByRole("button", { name: i18n.t("feedback.submit") });
+    const contact = () =>
+      screen.getByLabelText(i18n.t("feedback.passwordReset.contactLabel"));
+    const message = screen.getByLabelText(i18n.t("feedback.messageLabel"));
+    const prefill = message.props.value as string;
+
+    expect(send()).toBeDisabled();
+    expect(screen.getByText(i18n.t("feedback.passwordReset.needed"))).toBeTruthy();
+    await act(async () => fireEvent.changeText(contact(), "a@b.co"));
+    expect(send()).toBeDisabled();
+    await act(async () => fireEvent.changeText(contact(), " "));
+    await act(async () => fireEvent.changeText(message, `${prefill}shilan`));
+    expect(send()).toBeDisabled();
+    await act(async () => fireEvent.changeText(contact(), "a@b.co"));
+    expect(send()).toBeEnabled();
+    expect(screen.queryByText(i18n.t("feedback.passwordReset.needed"))).toBeNull();
+  });
+
+  it("no room on the device: the form stays open with the text and says why (review PS-1)", async () => {
+    const setItem = jest
+      .spyOn(AsyncStorage, "setItem")
+      .mockRejectedValue(new Error("QuotaExceededError"));
+    try {
+      await renderWithProviders(<FeedbackScreen />);
+      await act(async () => {
+        fireEvent.changeText(
+          screen.getByLabelText(i18n.t("feedback.messageLabel")),
+          "Keep me.",
+        );
+      });
+      await submit();
+      expect(screen.getByText(i18n.t("feedback.storageFull"))).toBeTruthy();
+      expect(screen.getByLabelText(i18n.t("feedback.messageLabel")).props.value).toBe(
+        "Keep me.",
+      );
+      expect(
+        screen.getByRole("button", { name: i18n.t("feedback.submit") }),
+      ).toBeEnabled();
+    } finally {
+      setItem.mockRestore();
+    }
   });
 });

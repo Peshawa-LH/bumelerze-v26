@@ -1816,13 +1816,17 @@
       "close": "Bigire"
     },
     "submitFailed": "Şandin li ser vê cîhazê bi ser neket. Nivîsa te hîn li vir e — ji kerema xwe dîsa biceribîne.",
+    "storageFull": "Nehat şandin, û li ser vê cîhazê cih tune ku ji bo paşê were hilanîn. Nivîsa te hîn li vir e. Gava girêdana te hebe dîsa biceribîne, an dîmenekê rake.",
     "badgeRequest": {
       "label": "Ev daxwazeke nîşanê ye",
       "hint": "Bibêje kîjan nîşan û em çawa dikarin bipejirînin, wek e-peyama kar an lînka profîlê.",
       "prefill": "Daxwaza nîşanê: {{rank}}"
     },
     "passwordReset": {
-      "prefill": "Daxwaza vegerandina şîfreyê. Ez nikarim têkevim. Navê bikarhêner an e-nameya min: "
+      "prefill": "Daxwaza vegerandina şîfreyê. Ez nikarim têkevim. Navê bikarhêner an e-nameya min: ",
+      "contactLabel": "Em çawa dikarin bi te re têkilî daynin?",
+      "contactPlaceholder": "E-name an jimara têlefonê",
+      "needed": "Ji bo ku em alîkariya te bikin, navê te yê bikarhêner an e-nameya te li jor û riyeke têkiliyê ji me re lazim e."
     }
   },
   "stations": {

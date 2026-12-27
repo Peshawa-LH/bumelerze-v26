@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { AppState, type AppStateStatus } from "react-native";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { getDeviceId } from "@/features/felt";
 import { isSupabaseConfigured } from "@/lib/supabase";
@@ -138,6 +138,51 @@ export interface FeedbackQueueItem {
 }
 
 const FEEDBACK_QUEUE_STORAGE_KEY = "bumelerze.feedback.queue";
+
+/** Whether the latest save of the queue reached the device's storage. */
+let lastSave: Promise<boolean> = Promise.resolve(true);
+
+/**
+ * A browser gives a site about 5 MB. A save that does not fit is remembered
+ * here instead of rejecting where nobody listens: `enqueueFeedback` must
+ * know, so the app never says "saved" about a message that is not.
+ */
+const queueStorage: StateStorage = {
+  getItem: (name) => AsyncStorage.getItem(name),
+  removeItem: (name) => AsyncStorage.removeItem(name),
+  setItem: async (name, value) => {
+    const save = async () => {
+      try {
+        await AsyncStorage.setItem(name, value);
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    lastSave = save();
+    await lastSave;
+  },
+};
+
+/**
+ * What is worth keeping on the device: messages that are not completely on
+ * the server, without the screenshots that are. On the web a screenshot is
+ * its own bytes (a `data:` uri), so keeping sent ones filled the browser's
+ * storage after about twenty of them (review PS-1). The open app still knows
+ * every item, for the confirmation page.
+ */
+function unsentParts(items: FeedbackQueueItem[]): FeedbackQueueItem[] {
+  return items.filter(isUnsentFeedback).map((item) => ({
+    ...item,
+    submission: {
+      ...item.submission,
+      photos: item.submission.photos.filter(
+        (photo) => item.photoStates[photo.photoId] !== "uploaded",
+      ),
+    },
+  }));
+}
+
 const INITIAL_BACKOFF_MS = 5_000;
 const MAX_BACKOFF_MS = 10 * 60_000;
 
@@ -150,6 +195,7 @@ interface FeedbackQueueState {
   hasHydrated: boolean;
   setHasHydrated: (value: boolean) => void;
   _addItem: (item: FeedbackQueueItem) => void;
+  _removeItem: (feedbackId: string) => void;
   _patchItem: (feedbackId: string, patch: Partial<FeedbackQueueItem>) => void;
   /** Patches a SINGLE photo's upload state without touching any sibling
    * photo's state — the store-level half of "one photo failing must never
@@ -173,6 +219,12 @@ export const useFeedbackQueueStore = create<FeedbackQueueState>()(
       hasHydrated: false,
       setHasHydrated: (value) => set({ hasHydrated: value }),
       _addItem: (item) => set((state) => ({ items: [...state.items, item] })),
+      _removeItem: (feedbackId) =>
+        set((state) => ({
+          items: state.items.filter(
+            (entry) => entry.submission.feedbackId !== feedbackId,
+          ),
+        })),
       _patchItem: (feedbackId, patch) =>
         set((state) => ({
           items: state.items.map((entry) =>
@@ -193,11 +245,12 @@ export const useFeedbackQueueStore = create<FeedbackQueueState>()(
     }),
     {
       name: FEEDBACK_QUEUE_STORAGE_KEY,
-      storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ items: state.items }),
+      storage: createJSONStorage(() => queueStorage),
+      partialize: (state) => ({ items: unsentParts(state.items) }),
       // A send cut off by the app closing goes again (it stayed unsent).
       merge: restoreQueue,
       onRehydrateStorage: () => (state) => {
+        // Also saves once, which drops what an earlier version kept.
         state?.setHasHydrated(true);
       },
     },
@@ -221,12 +274,21 @@ export interface EnqueueFeedbackInput {
   category?: "badge_request";
 }
 
+/** The message is neither on the device (no room) nor on the server. */
+export class FeedbackNotSavedError extends Error {
+  constructor() {
+    super("feedback could not be saved or sent");
+    this.name = "FeedbackNotSavedError";
+  }
+}
+
 /**
  * Durably queues one feedback submission and kicks off a sync attempt.
  * Resolves once the submission is safely on disk — a caller can show the
  * confirmation state immediately, it never needs to wait on network I/O
  * (same "the local write IS the durable submission" contract
- * `enqueueTier1Report` documents).
+ * `enqueueTier1Report` documents). When the device has no room for it, it is
+ * sent right away instead; if that fails too, `FeedbackNotSavedError`.
  */
 export async function enqueueFeedback(
   input: EnqueueFeedbackInput,
@@ -252,16 +314,32 @@ export async function enqueueFeedback(
     photoStates[photo.photoId] = "pending-upload";
   }
 
-  useFeedbackQueueStore.getState()._addItem({
+  const item: FeedbackQueueItem = {
     submission,
     state: "queued",
     attempts: 0,
     lastAttemptAt: null,
     nextRetryAt: null,
     photoStates,
-  });
+  };
+  const { _addItem, _removeItem } = useFeedbackQueueStore.getState();
+  _addItem(item);
+  if (!(await lastSave)) {
+    _removeItem(submission.feedbackId);
+    let sent = false;
+    try {
+      sent = (await transport.submit(submission)).outcome === "submitted";
+    } catch {
+      // No connection either: reported below.
+    }
+    if (!sent) {
+      throw new FeedbackNotSavedError();
+    }
+    // Its screenshots go from memory, while the app is open.
+    _addItem({ ...item, state: "submitted", lastAttemptAt: Date.now() });
+  }
 
-  // Fire-and-forget: the durable write already happened above.
+  // Fire-and-forget: the message is already safe.
   void processFeedbackQueue(transport);
 
   return submission;
@@ -384,7 +462,9 @@ export async function processFeedbackQueue(
           // Cleared by a sign-out meanwhile: not sent (see above).
           const stillQueued = useFeedbackQueueStore
             .getState()
-            .items.some((entry) => entry.submission.feedbackId === photoSubmission.feedbackId);
+            .items.some(
+              (entry) => entry.submission.feedbackId === photoSubmission.feedbackId,
+            );
           if (!stillQueued) {
             continue;
           }

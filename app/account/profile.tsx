@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderBackButton } from "@/components/HeaderBackButton";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
 import { AccountButton } from "@/features/account/components/AccountButton";
 import { ProfileForm } from "@/features/account/components/ProfileForm";
 import { useAccount } from "@/features/account/use-account";
@@ -41,12 +42,15 @@ export default function ProfileScreen() {
           profile={account.profile}
           privateProfile={account.privateProfile}
           about={about.status === "ready" ? about.about : undefined}
+          onRetryAbout={about.status === "failed" ? about.retry : undefined}
           onSaved={() => {
             // the public part of the Profile tab (bio, city) and the allowance
             void queryClient.invalidateQueries({ queryKey: ["community"] });
             void queryClient.invalidateQueries({ queryKey: ["account", "about"] });
           }}
         />
+      ) : account.profileFailed && !account.profileLoaded ? (
+        <LoadFailedNote onRetry={account.refreshProfile} testID="profile-failed" />
       ) : (
         <Text style={message}>{t("account.profile.loading")}</Text>
       );

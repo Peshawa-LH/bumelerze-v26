@@ -38,6 +38,9 @@ export interface AccountState {
   /** True once the profile rows were fetched (so "no profile yet" can be
    * told apart from "not loaded yet"). */
   profileLoaded: boolean;
+  /** The first read failed and none has worked since; it is tried again by
+   * itself, and the screens offer Retry. */
+  profileFailed?: boolean;
 }
 
 export type AccountErrorCode =

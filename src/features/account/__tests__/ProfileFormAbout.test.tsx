@@ -231,4 +231,41 @@ describe("Edit profile: bio, city and name-change limits (0058)", () => {
     expect(style.textAlign).toBe("auto");
     await i18n.changeLanguage("en");
   });
+
+  it("about data that arrives late fills the fields; saving never erases it (review PS-6)", async () => {
+    const form = (about: ProfileAbout | undefined) => (
+      <ProfileForm profile={PROFILE} privateProfile={PRIVATE} about={about} nowMs={NOW} />
+    );
+    const view = await render(form(undefined));
+    await act(async () => {
+      fireEvent.changeText(screen.getByTestId("profile-name-input"), "Shilan K");
+    });
+    const stored = {
+      ...ABOUT,
+      bio: "Volunteer",
+      city: { placeId: "duhok", name: "Duhok" },
+    };
+    await view.rerender(form(stored));
+    expect(screen.getByTestId("profile-bio-input").props.value).toBe("Volunteer");
+    expect(screen.getByTestId("profile-name-input").props.value).toBe("Shilan K");
+    await press("profile-save");
+    expect(lastSaved().about).toEqual({ bio: "Volunteer", city: stored.city });
+  });
+
+  it("says that the about fields could not be loaded, with Retry (review PS-6)", async () => {
+    const onRetryAbout = jest.fn(async () => undefined);
+    await render(
+      <ProfileForm
+        profile={PROFILE}
+        privateProfile={PRIVATE}
+        about={undefined}
+        onRetryAbout={onRetryAbout}
+        nowMs={NOW}
+      />,
+    );
+    expect(screen.getByText(i18n.t("account.profile.bioLabel"))).toBeTruthy();
+    expect(screen.getByText(i18n.t("nav.loadFailed"))).toBeTruthy();
+    await press("profile-about-failed-retry");
+    expect(onRetryAbout).toHaveBeenCalledTimes(1);
+  });
 });

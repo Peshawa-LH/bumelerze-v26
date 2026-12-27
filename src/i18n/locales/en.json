@@ -1816,13 +1816,17 @@
       "close": "Close"
     },
     "submitFailed": "Sending failed on this device. Your text is still here — please try again.",
+    "storageFull": "Not sent, and there is no space on this device to keep it for later. Your text is still here. Try again with a connection, or remove a screenshot.",
     "badgeRequest": {
       "label": "This is a badge request",
       "hint": "Say which badge and how we can check it, such as a work email or a profile link.",
       "prefill": "Badge request: {{rank}}"
     },
     "passwordReset": {
-      "prefill": "Password reset request. I can't sign in. My username or email: "
+      "prefill": "Password reset request. I can't sign in. My username or email: ",
+      "contactLabel": "How can we reach you?",
+      "contactPlaceholder": "Email or phone",
+      "needed": "To help you, we need your username or email above and a way to reach you."
     }
   },
   "stations": {

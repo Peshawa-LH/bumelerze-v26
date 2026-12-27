@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { LoadFailedNote } from "@/components/LoadFailedNote";
 import { SupabaseCommunityTransport } from "@/features/community/transport";
 import { GuidelinesSheet } from "@/features/guidelines/components/GuidelinesSheet";
 import {
@@ -50,6 +51,8 @@ interface ProfileFormProps {
    * when the server does not have them yet: the fields are then hidden.
    * `null` when ready but there is no profile yet (a new account). */
   about?: ProfileAbout | null | undefined;
+  /** Set when `about` could not be loaded: the form says so and offers this. */
+  onRetryAbout?: (() => Promise<unknown>) | undefined;
   /** Clock for "can change again on" (tests). */
   nowMs?: number;
   /** After a successful save, before closing (the screen refreshes caches). */
@@ -64,6 +67,7 @@ export function ProfileForm({
   profile,
   privateProfile,
   about,
+  onRetryAbout,
   nowMs,
   onSaved,
 }: ProfileFormProps) {
@@ -78,6 +82,15 @@ export function ProfileForm({
   const [bio, setBio] = useState(about?.bio ?? "");
   const [city, setCity] = useState<CityLabel | null>(about?.city ?? null);
   const [pickingCity, setPickingCity] = useState(false);
+  // The stored bio and city can arrive after the form opened (their first
+  // read failed). They fill the fields then: left empty, Save would erase
+  // them on the server.
+  const [aboutFilled, setAboutFilled] = useState(aboutReady);
+  if (aboutReady && !aboutFilled) {
+    setAboutFilled(true);
+    setBio(about?.bio ?? "");
+    setCity(about?.city ?? null);
+  }
   const bioProblem = aboutReady ? validateBio(bio) : null;
   // Name-change limits (0058): the server enforces them; this only says so
   // before anyone types a name that cannot be saved.
@@ -349,6 +362,13 @@ export function ProfileForm({
         </View>
       ) : null}
 
+      {!aboutReady && onRetryAbout ? (
+        <View style={{ gap: spacing[2] }}>
+          <Text style={label}>{t("account.profile.bioLabel")}</Text>
+          <Text style={label}>{t("account.profile.cityLabel")}</Text>
+          <LoadFailedNote onRetry={onRetryAbout} testID="profile-about-failed" />
+        </View>
+      ) : null}
       {aboutReady ? (
         <View style={{ gap: spacing[2] }}>
           <Text style={label}>{t("account.profile.bioLabel")}</Text>

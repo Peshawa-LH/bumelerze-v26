@@ -8,13 +8,16 @@ export const profileAboutKey = (userId: string) => ["account", "about", userId] 
 /**
  * The owner's bio, city and name-change allowance for Edit profile. Never
  * written to the on-device cache (it changes with every save). `loading`
- * until the first answer; a failure counts as `unavailable` so the form
- * still opens (without the bio and city fields).
+ * until the first answer. After a failure (`failed`) the form still opens; it
+ * says the two fields could not be loaded and offers `retry` (review PS-6).
  */
 export function useProfileAbout(
   userId: string | null,
   load: () => Promise<AboutLoad> = loadProfileAbout,
-): AboutLoad | { status: "loading" } {
+):
+  | AboutLoad
+  | { status: "loading" }
+  | { status: "failed"; retry: () => Promise<unknown> } {
   const query = useQuery({
     queryKey: profileAboutKey(userId ?? "none"),
     queryFn: load,
@@ -29,8 +32,5 @@ export function useProfileAbout(
   if (query.isLoading) {
     return { status: "loading" };
   }
-  if (query.isError || !query.data) {
-    return { status: "unavailable" };
-  }
-  return query.data;
+  return query.data ?? { status: "failed", retry: query.refetch };
 }

@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { StyleSheet, Text, View, Pressable } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { LoadFailedNote } from "@/components/LoadFailedNote";
 import { formatUsername } from "@/features/community/username";
 import { RoleMark } from "@/features/eventhub/components/RoleMark";
 import type { HubRole } from "@/features/eventhub/types";
@@ -65,7 +66,9 @@ export function ProfileHeader({
                   color: colors.text.secondary,
                   // Latin handle, left-to-right, on the reading side (B-8).
                   writingDirection: "ltr",
-                  textAlign: physicalTextAlign(isRTLLocale(i18n.language) ? "right" : "left"),
+                  textAlign: physicalTextAlign(
+                    isRTLLocale(i18n.language) ? "right" : "left",
+                  ),
                 },
               ]}
             >
@@ -102,6 +105,9 @@ export function ProfileHeader({
           </Pressable>
         ) : null}
       </View>
+      {isAccount && account.profileFailed && !account.profileLoaded ? (
+        <LoadFailedNote onRetry={account.refreshProfile} testID="profile-failed" />
+      ) : null}
       {isAccount && account.profileLoaded && !account.profile ? (
         <AccountButton
           tone="primary"

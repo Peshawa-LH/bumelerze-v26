@@ -7,6 +7,7 @@ export {
 export { buildFeedbackContext } from "./context";
 export {
   FEEDBACK_PHOTO_MAX_COUNT,
+  FeedbackNotSavedError,
   PendingFeedbackTransport,
   enqueueFeedback,
   ensureFeedbackQueueForegroundSync,

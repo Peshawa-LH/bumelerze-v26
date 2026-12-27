@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderBackButton } from "@/components/HeaderBackButton";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
 import { useAccount } from "@/features/account/use-account";
 import { useBlockedPeople, useFollowRequests } from "@/features/community/queries";
 import { useMutedPeople } from "@/features/mute";
@@ -30,10 +31,23 @@ export default function PeopleSettingsScreen() {
   const requests = useFollowRequests();
   const blocked = useBlockedPeople();
   const muted = useMutedPeople();
+  const lists = [requests, blocked, muted];
+  const failed = lists.filter((list) => list.isError);
+  const loading = lists.some((list) => list.isLoading);
+  // "Nobody" is only true once every list was read (review PS-5).
   const nothing =
+    failed.length === 0 &&
+    !loading &&
     (requests.data?.length ?? 0) === 0 &&
     (blocked.data?.length ?? 0) === 0 &&
     (muted.data?.length ?? 0) === 0;
+  const message = {
+    color: colors.text.secondary,
+    fontSize: typography.bodyDefault.fontSize,
+    fontFamily: nativeFontFamily(typography.bodyDefault),
+    ...READING_START,
+    lineHeight: typography.bodyDefault.lineHeight,
+  };
 
   return (
     <View style={[styles.flex, { backgroundColor: colors.surface.base }]}>
@@ -58,17 +72,16 @@ export default function PeopleSettingsScreen() {
         <FollowRequestsSection />
         <BlockedSection />
         <MutedSection />
+        {failed.length > 0 ? (
+          <LoadFailedNote
+            onRetry={() => Promise.all(failed.map((list) => list.refetch()))}
+            testID="people-failed"
+          />
+        ) : loading ? (
+          <Text style={message}>{t("nav.loading")}</Text>
+        ) : null}
         {nothing ? (
-          <Text
-            testID="people-nothing"
-            style={{
-              color: colors.text.secondary,
-              fontSize: typography.bodyDefault.fontSize,
-              fontFamily: nativeFontFamily(typography.bodyDefault),
-              ...READING_START,
-              lineHeight: typography.bodyDefault.lineHeight,
-            }}
-          >
+          <Text testID="people-nothing" style={message}>
             {account.status === "account"
               ? t("community.people.nothing")
               : t("community.people.needsAccount")}

@@ -1,4 +1,5 @@
 import type { Session } from "@supabase/supabase-js";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { create } from "zustand";
 
 import { getSupabaseClient } from "@/lib/supabase";
@@ -18,12 +19,40 @@ const INITIAL_STATE: AccountState = {
   profile: null,
   privateProfile: null,
   profileLoaded: false,
+  profileFailed: false,
 };
 
 export const useAccountStore = create<AccountState>(() => INITIAL_STATE);
 
 let started = false;
 let unsubscribe: (() => void) | null = null;
+
+/** Waits between automatic repeats of a failed first read, the last one
+ * again and again. Only while nothing was read yet (review PS-2). */
+const PROFILE_RETRY_MS = [5_000, 10_000, 20_000, 40_000, 60_000] as const;
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+let failures = 0;
+
+function stopProfileRetry(): void {
+  if (retryTimer !== null) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
+}
+
+function retryProfileLater(): void {
+  stopProfileRetry();
+  const wait = PROFILE_RETRY_MS[Math.min(failures, PROFILE_RETRY_MS.length - 1)];
+  failures += 1;
+  retryTimer = setTimeout(() => void refreshProfile(), wait);
+}
+
+/** The connection is back, or the app is in front again. */
+function retryProfileNow(): void {
+  if (useAccountStore.getState().profileFailed) {
+    void refreshProfile();
+  }
+}
 
 /** Re-reads the profile rows of the signed-in account into the store. */
 export async function refreshProfile(): Promise<void> {
@@ -35,17 +64,31 @@ export async function refreshProfile(): Promise<void> {
     const { profile, privateProfile } = await loadProfile(userId);
     // The user may have signed out / switched while the request ran.
     if (useAccountStore.getState().userId === userId) {
-      useAccountStore.setState({ profile, privateProfile, profileLoaded: true });
+      stopProfileRetry();
+      failures = 0;
+      useAccountStore.setState({
+        profile,
+        privateProfile,
+        profileLoaded: true,
+        profileFailed: false,
+      });
     }
   } catch {
     // Offline or transient: keep whatever is cached in memory; the screens
     // treat "not loaded" and "loaded but empty" differently on purpose.
+    const now = useAccountStore.getState();
+    if (now.userId === userId && !now.profileLoaded) {
+      useAccountStore.setState({ profileFailed: true });
+      retryProfileLater();
+    }
   }
 }
 
 function applySession(session: Session | null): void {
   const user = session?.user ?? null;
   if (!user || user.is_anonymous === true) {
+    stopProfileRetry();
+    failures = 0;
     useAccountStore.setState({
       status: "anonymous",
       userId: user?.id ?? null,
@@ -53,6 +96,7 @@ function applySession(session: Session | null): void {
       profile: null,
       privateProfile: null,
       profileLoaded: false,
+      profileFailed: false,
     });
     return;
   }
@@ -64,9 +108,16 @@ function applySession(session: Session | null): void {
     email: user.email ?? null,
     ...(sameUser
       ? {}
-      : { profile: null, privateProfile: null, profileLoaded: false }),
+      : {
+          profile: null,
+          privateProfile: null,
+          profileLoaded: false,
+          profileFailed: false,
+        }),
   });
   if (!sameUser) {
+    stopProfileRetry();
+    failures = 0;
     // Deferred: supabase-js docs warn against awaiting client calls inside
     // the onAuthStateChange callback itself.
     setTimeout(() => void refreshProfile(), 0);
@@ -99,7 +150,17 @@ export function ensureAccountSync(): void {
   const { data } = client.auth.onAuthStateChange((_event, session) => {
     applySession(session);
   });
-  unsubscribe = () => data.subscription.unsubscribe();
+  const stopOnline = onlineManager.subscribe((online) => {
+    if (online) retryProfileNow();
+  });
+  const stopFocus = focusManager.subscribe((focused) => {
+    if (focused) retryProfileNow();
+  });
+  unsubscribe = () => {
+    data.subscription.unsubscribe();
+    stopOnline();
+    stopFocus();
+  };
   client.auth
     .getSession()
     .then(({ data: sessionData }) => applySession(sessionData.session))
@@ -110,6 +171,8 @@ export function ensureAccountSync(): void {
 export function __resetAccountStoreForTests(): void {
   unsubscribe?.();
   unsubscribe = null;
+  stopProfileRetry();
+  failures = 0;
   started = false;
   useAccountStore.setState(INITIAL_STATE);
 }

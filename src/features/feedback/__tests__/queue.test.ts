@@ -446,3 +446,113 @@ describe("processFeedbackQueue photo-upload pass", () => {
     expect(transport.uploadPhoto).toHaveBeenCalledTimes(2);
   });
 });
+
+/** What the phone would still hold after a restart. */
+async function savedQueue(): Promise<{ items: import("../queue").FeedbackQueueItem[] }> {
+  const raw = await loadAsyncStorage().getItem("bumelerze.feedback.queue");
+  return raw ? JSON.parse(raw).state : { items: [] };
+}
+
+describe("room on the device (review PS-1)", () => {
+  const PIXELS = "data:image/jpeg;base64,AAAA";
+  const accept: import("../queue").FeedbackTransport["submit"] = async (submission) => ({
+    outcome: "submitted" as const,
+    serverFeedbackId: submission.feedbackId,
+  });
+
+  it("keeps nothing in storage once the message and its screenshots are on the server", async () => {
+    const queue = loadQueue();
+    const submission = await queue.enqueueFeedback(
+      { message: "Sent for good.", photoUris: [PIXELS, PIXELS] },
+      { submit: accept, uploadPhoto: async () => ({ outcome: "uploaded" as const }) },
+    );
+    await waitForAsync(async () => (await savedQueue()).items.length === 0);
+    // The confirmation page still knows it was sent.
+    expect(itemState(queue.useFeedbackQueueStore, submission.feedbackId)).toBe(
+      "submitted",
+    );
+  });
+
+  it("keeps a screenshot that has not arrived, and drops the ones that have", async () => {
+    const queue = loadQueue();
+    let calls = 0;
+    const submission = await queue.enqueueFeedback(
+      { message: "One of two.", photoUris: [PIXELS, PIXELS] },
+      {
+        submit: accept,
+        uploadPhoto: async () => {
+          calls += 1;
+          return { outcome: calls === 1 ? ("uploaded" as const) : ("failed" as const) };
+        },
+      },
+    );
+    await waitForAsync(
+      async () => (await savedQueue()).items[0]?.submission.photos.length === 1,
+    );
+    const [kept] = (await savedQueue()).items;
+    expect(kept?.submission.photos).toEqual([submission.photos[1]]);
+  });
+
+  it("frees what an earlier version left behind, at the next start", async () => {
+    const photo = { photoId: "p-1", uri: PIXELS };
+    await loadAsyncStorage().setItem(
+      "bumelerze.feedback.queue",
+      JSON.stringify({
+        state: {
+          items: [
+            {
+              submission: {
+                feedbackId: "old",
+                message: "Sent weeks ago.",
+                photos: [photo],
+              },
+              state: "submitted",
+              attempts: 0,
+              lastAttemptAt: 1,
+              nextRetryAt: null,
+              photoStates: { "p-1": "uploaded" },
+            },
+          ],
+        },
+        version: 0,
+      }),
+    );
+    const queue = loadQueue();
+    await waitFor(() => queue.useFeedbackQueueStore.getState().hasHydrated);
+    await waitForAsync(async () => (await savedQueue()).items.length === 0);
+  });
+
+  function storageIsFull(): void {
+    jest
+      .spyOn(loadAsyncStorage(), "setItem")
+      .mockRejectedValue(new Error("QuotaExceededError"));
+  }
+
+  it("no room and no connection: says so instead of claiming it is saved", async () => {
+    const queue = loadQueue();
+    storageIsFull();
+    await expect(
+      queue.enqueueFeedback(
+        { message: "Nowhere to go." },
+        { submit: async () => ({ outcome: "failed" as const, retryable: true }) },
+      ),
+    ).rejects.toBeInstanceOf(queue.FeedbackNotSavedError);
+    expect(queue.useFeedbackQueueStore.getState().items).toEqual([]);
+  });
+
+  it("no room but a connection: the message and its screenshot still go out, once", async () => {
+    const queue = loadQueue();
+    storageIsFull();
+    const submit = jest.fn(accept);
+    const uploadPhoto = jest.fn(async () => ({ outcome: "uploaded" as const }));
+    const submission = await queue.enqueueFeedback(
+      { message: "Straight through.", photoUris: [PIXELS] },
+      { submit, uploadPhoto },
+    );
+    expect(itemState(queue.useFeedbackQueueStore, submission.feedbackId)).toBe(
+      "submitted",
+    );
+    await waitFor(() => uploadPhoto.mock.calls.length === 1);
+    expect(submit).toHaveBeenCalledTimes(1);
+  });
+});

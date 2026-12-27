@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
 
@@ -21,6 +21,7 @@ import { HeaderBackButton } from "@/components/HeaderBackButton";
 import { KeyboardAvoidingScreen } from "@/components/KeyboardAvoidingScreen";
 import {
   FEEDBACK_PHOTO_MAX_COUNT,
+  FeedbackNotSavedError,
   enqueueFeedback,
   useFeedbackQueueItemState,
 } from "@/features/feedback";
@@ -75,20 +76,25 @@ export default function FeedbackScreen() {
     passwordReset?: string;
   }>();
   const requestedRank = isRequestableRank(params?.rank) ? params.rank : null;
-  const [message, setMessage] = useState(() =>
+  const passwordReset = params?.passwordReset === "1" && !requestedRank;
+  const [prefill] = useState(() =>
     requestedRank
       ? t("feedback.badgeRequest.prefill", { rank: t(`eventHub.roles.${requestedRank}`) })
-      : params?.passwordReset === "1"
+      : passwordReset
         ? t("feedback.passwordReset.prefill")
         : "",
   );
+  const [message, setMessage] = useState(prefill);
   const [contact, setContact] = useState("");
   const [badgeRequest, setBadgeRequest] = useState(
     params?.badgeRequest === "1" || requestedRank !== null,
   );
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
-  const [submitFailed, setSubmitFailed] = useState(false);
+  const [submitFailed, setSubmitFailed] = useState<"storage" | "other" | null>(null);
+  const [sending, setSending] = useState(false);
+  // Set at once, so a second tap in the same moment finds it (review PS-4).
+  const sendingRef = useRef(false);
   const [unreadablePhotoCount, setUnreadablePhotoCount] = useState(0);
 
   // Reflects the live queue state of the just-submitted item so the
@@ -97,7 +103,14 @@ export default function FeedbackScreen() {
   // `app/felt-report/done.tsx` uses `useQueueItemState` for.
   const queueState = useFeedbackQueueItemState(submittedId);
 
-  const canSubmit = message.trim().length > 0;
+  // A password reset request nobody can answer helps nobody: it needs the
+  // account's name or email, and a way to reach the person (review PS-3).
+  const missingForReset =
+    passwordReset && (message.trim() === prefill.trim() || contact.trim().length === 0);
+  const canSubmit = message.trim().length > 0 && !missingForReset && !sending;
+  const contactLabel = passwordReset
+    ? t("feedback.passwordReset.contactLabel")
+    : t("feedback.contactLabel");
   const atPhotoLimit = photos.length >= FEEDBACK_PHOTO_MAX_COUNT;
 
   async function handleAddPhoto() {
@@ -153,11 +166,13 @@ export default function FeedbackScreen() {
 
   async function handleSubmit() {
     const trimmedMessage = message.trim();
-    if (!trimmedMessage) {
+    if (!trimmedMessage || sendingRef.current) {
       return;
     }
     const trimmedContact = contact.trim();
-    setSubmitFailed(false);
+    sendingRef.current = true;
+    setSending(true);
+    setSubmitFailed(null);
     try {
       const submission = await enqueueFeedback({
         message: trimmedMessage,
@@ -166,11 +181,14 @@ export default function FeedbackScreen() {
         ...(badgeRequest ? { category: "badge_request" as const } : {}),
       });
       setSubmittedId(submission.feedbackId);
-    } catch {
+    } catch (error) {
       // The durable write itself failed (storage, identity): keep the form
       // and its text so the person can try again, and say what happened —
       // a silent failure here is a lost report (owner, 2026-09-27).
-      setSubmitFailed(true);
+      setSubmitFailed(error instanceof FeedbackNotSavedError ? "storage" : "other");
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
     }
   }
 
@@ -396,17 +414,21 @@ export default function FeedbackScreen() {
               fontWeight: "600",
             }}
           >
-            {t("feedback.contactLabel")}
+            {contactLabel}
           </Text>
           <TextInput
             value={contact}
             onChangeText={setContact}
-            placeholder={t("feedback.contactPlaceholder")}
+            placeholder={
+              passwordReset
+                ? t("feedback.passwordReset.contactPlaceholder")
+                : t("feedback.contactPlaceholder")
+            }
             placeholderTextColor={colors.text.tertiary}
             maxLength={CONTACT_MAX_LENGTH}
             autoCapitalize="none"
             autoCorrect={false}
-            accessibilityLabel={t("feedback.contactLabel")}
+            accessibilityLabel={contactLabel}
             style={[
               styles.contactInput,
               {
@@ -535,6 +557,23 @@ export default function FeedbackScreen() {
         </View>
       </ScrollView>
 
+      {missingForReset ? (
+        <Text
+          testID="feedback-reset-needed"
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+            lineHeight: typography.bodyMeta.lineHeight,
+            marginTop: spacing[2],
+            marginBottom: spacing[2],
+          }}
+        >
+          {t("feedback.passwordReset.needed")}
+        </Text>
+      ) : null}
+
       {submitFailed ? (
         <Text
           accessibilityRole="alert"
@@ -546,7 +585,9 @@ export default function FeedbackScreen() {
             lineHeight: typography.bodyDefault.lineHeight,
           }}
         >
-          {t("feedback.submitFailed")}
+          {submitFailed === "storage"
+            ? t("feedback.storageFull")
+            : t("feedback.submitFailed")}
         </Text>
       ) : null}
 

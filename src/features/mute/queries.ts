@@ -31,6 +31,7 @@ export function useMutedPeople(transport: MuteTransport = SupabaseMuteTransport)
     data: query.data as MutedPerson[] | undefined,
     isLoading: enabled && query.isLoading,
     isError: query.isError,
+    refetch: query.refetch,
   };
 }
 
