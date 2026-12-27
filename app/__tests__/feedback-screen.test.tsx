@@ -442,9 +442,8 @@ describe("Feedback screen", () => {
     expect(screen.getByLabelText(i18n.t("feedback.messageLabel")).props.value).toBe(
       "Password reset request. I can't sign in. My username or email: ",
     );
-    expect(screen.getByTestId("feedback-badge-request").props.accessibilityState).toEqual(
-      expect.objectContaining({ checked: false }),
-    );
+    // Nothing to do with badges: the choice only pushed the contact field away.
+    expect(screen.queryByTestId("feedback-badge-request")).toBeNull();
   });
 
   it("opens with the badge request ticked and the rank named when the route says so", async () => {

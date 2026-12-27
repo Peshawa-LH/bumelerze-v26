@@ -314,58 +314,60 @@ export default function FeedbackScreen() {
         {...KEYBOARD_AWARE_SCROLL}
         contentContainerStyle={{ gap: spacing[3], paddingTop: spacing[4] }}
       >
-        <Pressable
-          accessibilityRole="checkbox"
-          {...a11yState({ checked: badgeRequest })}
-          accessibilityLabel={t("feedback.badgeRequest.label")}
-          onPress={() => setBadgeRequest((value) => !value)}
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing[3],
-            minHeight: 44,
-          }}
-          testID="feedback-badge-request"
-        >
-          <View
+        {passwordReset ? null : (
+          <Pressable
+            accessibilityRole="checkbox"
+            {...a11yState({ checked: badgeRequest })}
+            accessibilityLabel={t("feedback.badgeRequest.label")}
+            onPress={() => setBadgeRequest((value) => !value)}
             style={{
-              width: 28,
-              height: 28,
-              borderRadius: 6,
-              borderWidth: 2,
+              flexDirection: "row",
               alignItems: "center",
-              justifyContent: "center",
-              borderColor: badgeRequest ? colors.brand.primary : colors.border.default,
-              backgroundColor: badgeRequest
-                ? colors.brand.primary
-                : colors.surface.raised,
+              gap: spacing[3],
+              minHeight: 44,
             }}
+            testID="feedback-badge-request"
           >
-            {badgeRequest ? (
-              <Text
-                style={{
-                  color: colors.brand.onPrimary,
-                  fontSize: 16,
-                  ...READING_START,
-                  fontWeight: "700",
-                }}
-              >
-                {"✓"}
-              </Text>
-            ) : null}
-          </View>
-          <Text
-            style={{
-              flex: 1,
-              color: colors.text.primary,
-              fontSize: typography.bodyDefault.fontSize,
-              fontFamily: nativeFontFamily(typography.bodyDefault),
-              ...READING_START,
-            }}
-          >
-            {t("feedback.badgeRequest.label")}
-          </Text>
-        </Pressable>
+            <View
+              style={{
+                width: 28,
+                height: 28,
+                borderRadius: 6,
+                borderWidth: 2,
+                alignItems: "center",
+                justifyContent: "center",
+                borderColor: badgeRequest ? colors.brand.primary : colors.border.default,
+                backgroundColor: badgeRequest
+                  ? colors.brand.primary
+                  : colors.surface.raised,
+              }}
+            >
+              {badgeRequest ? (
+                <Text
+                  style={{
+                    color: colors.brand.onPrimary,
+                    fontSize: 16,
+                    ...READING_START,
+                    fontWeight: "700",
+                  }}
+                >
+                  {"✓"}
+                </Text>
+              ) : null}
+            </View>
+            <Text
+              style={{
+                flex: 1,
+                color: colors.text.primary,
+                fontSize: typography.bodyDefault.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyDefault),
+                ...READING_START,
+              }}
+            >
+              {t("feedback.badgeRequest.label")}
+            </Text>
+          </Pressable>
+        )}
         <View style={{ gap: spacing[2] }}>
           <Text
             style={{
@@ -583,6 +585,8 @@ export default function FeedbackScreen() {
             fontFamily: nativeFontFamily(typography.bodyDefault),
             ...READING_START,
             lineHeight: typography.bodyDefault.lineHeight,
+            marginTop: spacing[2],
+            marginBottom: spacing[2],
           }}
         >
           {submitFailed === "storage"
