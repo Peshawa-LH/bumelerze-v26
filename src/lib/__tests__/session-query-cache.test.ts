@@ -60,11 +60,16 @@ const PUBLIC_KEYS: QueryKey[] = [
   feltMapQueryKeys.event("e1"),
   liveShakeMapQueryKeys.event("e1"),
   ["station-trace", "KESO"],
-  ["station-probe", ["KESO", "MLSB"]],
+  ["station-probe", "KESO"],
   eventHubKeys.summary("e1"),
   socialKeys.feltTowns("e1"),
   socialKeys.timeline("e1"),
 ];
+/** Station readings are public, but too large and too short-lived to be saved
+ * on the device (persist-filter.ts): they stay in memory only. */
+const SAVED_PUBLIC_KEYS = PUBLIC_KEYS.filter(
+  (key) => !String(key[0]).startsWith("station-"),
+);
 
 const PERSONAL_KEYS: QueryKey[] = [
   accountKeys.stats("u1"),
@@ -180,7 +185,7 @@ describe("clearPersonalQueries", () => {
     const { client, persister, options, unsubscribe } = makeProvider(storage);
     seed(client);
     // The device copy as the person left it: public AND personal answers.
-    await waitFor(async () => storedKeys(await stored()).length === PUBLIC_KEYS.length + PERSONAL_KEYS.length);
+    await waitFor(async () => storedKeys(await stored()).length === SAVED_PUBLIC_KEYS.length + PERSONAL_KEYS.length);
     registerSessionQueryCache(client, persister, options);
 
     await clearPersonalQueries();
@@ -189,7 +194,7 @@ describe("clearPersonalQueries", () => {
     const saved = await stored();
     const keys = storedKeys(saved);
     for (const key of PERSONAL_KEYS) expect(keys).not.toContain(JSON.stringify(key));
-    for (const key of PUBLIC_KEYS) expect(keys).toContain(JSON.stringify(key));
+    for (const key of SAVED_PUBLIC_KEYS) expect(keys).toContain(JSON.stringify(key));
     expect(saved?.buster).toBe(PERSISTED_CACHE_BUSTER);
     expect(JSON.stringify(saved)).not.toContain("Shilan");
     expect(storage.removeItem).not.toHaveBeenCalled();
