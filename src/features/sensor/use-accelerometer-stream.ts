@@ -1,7 +1,7 @@
 import { useFocusEffect } from "expo-router";
 import { Accelerometer } from "expo-sensors";
-import { useCallback, useRef, useState } from "react";
-import { Platform } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AppState, Platform } from "react-native";
 
 import {
   ACCELEROMETER_UPDATE_INTERVAL_MS,
@@ -242,6 +242,34 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
   const webGrantedRef = useRef(false);
   const [restartTick, setRestartTick] = useState(0);
 
+  const endRecording = useCallback((stoppedByLeaving: boolean) => {
+    const rec = recorderRef.current;
+    recorderRef.current = null;
+    if (recorderTimerRef.current) {
+      clearTimeout(recorderTimerRef.current);
+      recorderTimerRef.current = null;
+    }
+    if (!rec) return;
+    setRecording(null);
+    setLastRecording({
+      startedAt: rec.startedAt,
+      endedAt: Date.now(),
+      requestedMs: rec.requestedMs,
+      samples: rec.samples,
+      ...(stoppedByLeaving ? { stoppedByLeaving } : {}),
+    });
+  }, []);
+  const stopRecording = useCallback(() => endRecording(false), [endRecording]);
+
+  // In the background no samples arrive (a hidden page, a locked phone), so
+  // a recording ends there instead of running on with a hole.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "background") endRecording(true);
+    });
+    return () => subscription.remove();
+  }, [endRecording]);
+
   const stopStreaming = useCallback(() => {
     subscriptionRef.current?.remove();
     subscriptionRef.current = null;
@@ -270,7 +298,7 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
     lastSpectrumAtRef.current = 0;
     const push = (reading: { x: number; y: number; z: number }) => {
       const t = Date.now();
-      const linear = gravity.apply(reading);
+      const linear = gravity.apply(reading, t);
       buffer.push({ ...linear, t });
       const rec = recorderRef.current;
       if (rec && t <= rec.endsAt) {
@@ -513,6 +541,7 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
         return () => {
           cancelled = true;
           activeRef.current = false;
+          endRecording(true);
           stopStreaming();
           buffer.clear();
           setFrame({ samples: [], at: 0 });
@@ -528,37 +557,27 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
       return () => {
         cancelled = true;
         activeRef.current = false;
+        endRecording(true);
         stopStreaming();
         buffer.clear();
         setFrame({ samples: [], at: 0 });
       };
-      // `buffer`/`beginStreaming`/`beginStreamingWeb`/`stopStreaming` are all
+      // `buffer` and the callbacks before `restartTick` are all
       // stable identities for the component's lifetime, included only to
       // satisfy exhaustive-deps — none of them ever causes this effect to
       // re-run in practice. `restartTick` is the one deliberate exception:
       // bumping it (see `requestWebPermission`) is what makes this effect
       // run again after a web permission grant, its value is never read.
       // eslint-disable-next-line react-hooks/exhaustive-deps -- restartTick is intentionally unread, only its identity change matters
-    }, [buffer, beginStreaming, beginStreamingWeb, stopStreaming, restartTick]),
+    }, [
+      buffer,
+      beginStreaming,
+      beginStreamingWeb,
+      endRecording,
+      stopStreaming,
+      restartTick,
+    ]),
   );
-
-  const stopRecording = useCallback(() => {
-    const rec = recorderRef.current;
-    recorderRef.current = null;
-    if (recorderTimerRef.current) {
-      clearTimeout(recorderTimerRef.current);
-      recorderTimerRef.current = null;
-    }
-    setRecording(null);
-    if (rec) {
-      setLastRecording({
-        startedAt: rec.startedAt,
-        endedAt: Date.now(),
-        requestedMs: rec.requestedMs,
-        samples: rec.samples,
-      });
-    }
-  }, []);
 
   const startRecording = useCallback(
     (durationMs: number) => {

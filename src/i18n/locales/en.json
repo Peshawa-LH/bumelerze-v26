@@ -408,7 +408,8 @@
       "save": "Save .txt",
       "saved": "Saved",
       "discard": "Discard",
-      "saveFailed": "Saving failed on this device."
+      "saveFailed": "Saving failed on this device.",
+      "stoppedByLeaving": "The recording ended when you left this screen."
     }
   },
   "safety": {

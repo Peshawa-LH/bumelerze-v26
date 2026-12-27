@@ -1,15 +1,32 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
+import { AppState, type AppStateStatus } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
 
+// Focus that a test can take away and give back, as switching tabs does.
+let mockFocused = true;
+const mockFocusListeners = new Set<() => void>();
+async function setFocused(focused: boolean) {
+  await act(async () => {
+    mockFocused = focused;
+    mockFocusListeners.forEach((notify) => notify());
+  });
+}
 jest.mock("expo-router", () => ({
   useRouter: () => ({ push: jest.fn() }),
   useFocusEffect: (effect: () => void | (() => void)) => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require required inside a jest.mock factory
-    const { useEffect } = require("react");
-    useEffect(() => effect(), [effect]);
+    const { useEffect, useSyncExternalStore } = require("react");
+    const focused = useSyncExternalStore(
+      (notify: () => void) => {
+        mockFocusListeners.add(notify);
+        return () => mockFocusListeners.delete(notify);
+      },
+      () => mockFocused,
+    );
+    useEffect(() => (focused ? effect() : undefined), [effect, focused]);
   },
 }));
 
@@ -80,6 +97,7 @@ describe("Sensor recording panel", () => {
     mockSave.mockReset();
     mockSave.mockResolvedValue(undefined);
     listener = null;
+    mockFocused = true;
   });
 
   afterEach(() => {
@@ -149,5 +167,56 @@ describe("Sensor recording panel", () => {
     expect(screen.getByText(i18n.t("sensor.recording.save"))).toBeTruthy();
     // Only samples inside the 10 s window are kept (~500 at 50 Hz).
     expect(screen.getByText(/(499|50[01]) samples/)).toBeTruthy();
+  });
+
+  /** Starts a 10 s recording and delivers two seconds of samples. */
+  async function recordTwoSeconds() {
+    await renderScreen(<SensorScreen />);
+    await flush();
+    await press(screen.getByText(i18n.t("sensor.recording.duration", { seconds: 10 })));
+    await press(screen.getByRole("button", { name: i18n.t("sensor.recording.start") }));
+    await act(async () => {
+      for (let i = 0; i < 100; i += 1) {
+        jest.advanceTimersByTime(20);
+        listener?.({ x: 0, y: 0, z: 1 });
+      }
+    });
+  }
+
+  // Sensor review, 2026-12-27: the recording ran on without samples and then
+  // showed "10.0 s", with a hole nobody was told about.
+  it("ends the recording when another tab is opened, and says so", async () => {
+    await recordTwoSeconds();
+    await setFocused(false);
+    await act(async () => {
+      jest.advanceTimersByTime(4000);
+    });
+    await setFocused(true);
+    await flush();
+
+    expect(screen.queryByText(i18n.t("sensor.recording.stop"))).toBeNull();
+    expect(screen.getByText(/^2\.0 s · 100 samples · 50\.0 Hz/)).toBeTruthy();
+    expect(screen.getByText(i18n.t("sensor.recording.stoppedByLeaving"))).toBeTruthy();
+  });
+
+  it("ends the recording when the app goes to the background", async () => {
+    const spy = jest.mocked(AppState.addEventListener);
+    spy.mockClear();
+    await recordTwoSeconds();
+    const changes = spy.mock.calls
+      .filter(([type]) => type === "change")
+      .map(([, handler]) => handler as (state: AppStateStatus) => void);
+    expect(changes.length).toBeGreaterThan(0);
+    await act(async () => changes.forEach((change) => change("background")));
+
+    expect(screen.getByText(/^2\.0 s · 100 samples/)).toBeTruthy();
+    expect(screen.getByText(i18n.t("sensor.recording.stoppedByLeaving"))).toBeTruthy();
+  });
+
+  it("says nothing about leaving when the recording was stopped by hand", async () => {
+    await recordTwoSeconds();
+    await press(screen.getByText(i18n.t("sensor.recording.stop")));
+    expect(screen.getByText(/100 samples/)).toBeTruthy();
+    expect(screen.queryByText(i18n.t("sensor.recording.stoppedByLeaving"))).toBeNull();
   });
 });

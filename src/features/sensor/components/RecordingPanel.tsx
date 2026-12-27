@@ -165,6 +165,11 @@ export function RecordingPanel({
               peak: summary.peakLinearG.toFixed(3),
             })}
           </Text>
+          {lastRecording?.stoppedByLeaving ? (
+            <Text style={{ ...label, color: colors.text.primary }}>
+              {t("sensor.recording.stoppedByLeaving")}
+            </Text>
+          ) : null}
           <View style={[styles.row, { gap: spacing[2] }]}>
             <Pressable
               accessibilityRole="button"

@@ -1,4 +1,9 @@
-export { axisChipTextColor, axisColor, axisFillColor, AXIS_CHIP_ON_FILL_TEXT } from "./colors";
+export {
+  axisChipTextColor,
+  axisColor,
+  axisFillColor,
+  AXIS_CHIP_ON_FILL_TEXT,
+} from "./colors";
 export {
   ACCELEROMETER_UPDATE_INTERVAL_MS,
   PLOT_BIN_MS,
@@ -12,7 +17,7 @@ export {
 } from "./constants";
 export { binForPlot, selectWindow } from "./downsample";
 export {
-  GRAVITY_LOW_PASS_ALPHA,
+  GRAVITY_CORNER_HZ,
   GravityFilter,
   removeGravityFromSeries,
 } from "./low-pass-filter";

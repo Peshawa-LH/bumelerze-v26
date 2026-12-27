@@ -5,6 +5,8 @@
  * gravity included, in g; linear = the same after the gravity filter.
  */
 
+import { GRAVITY_CORNER_HZ } from "./low-pass-filter";
+
 export interface RecordedSample {
   /** Unix ms when the sample was received. */
   t: number;
@@ -21,6 +23,9 @@ export interface SensorRecording {
   endedAt: number;
   requestedMs: number;
   samples: RecordedSample[];
+  /** The app or the Sensor screen was left before the time was up: no
+   * samples arrive then, so the recording ended there. */
+  stoppedByLeaving?: boolean;
 }
 
 export interface RecordingMeta {
@@ -35,6 +40,9 @@ export interface RecordingSummary {
   count: number;
   measuredHz: number;
   peakLinearG: number;
+  /** The longest time between two samples: a hole, when it is much longer
+   * than the usual step. */
+  longestGapS: number;
 }
 
 export const RECORDING_DURATIONS_MS = [10_000, 30_000, 60_000] as const;
@@ -46,14 +54,19 @@ export function summarizeRecording(recording: SensorRecording): RecordingSummary
   const spanS =
     first && last && recording.samples.length > 1 ? (last.t - first.t) / 1000 : 0;
   let peak = 0;
+  let longestGapMs = 0;
+  let previousT = first?.t ?? 0;
   for (const s of recording.samples) {
     peak = Math.max(peak, Math.hypot(s.linX, s.linY, s.linZ));
+    longestGapMs = Math.max(longestGapMs, s.t - previousT);
+    previousT = s.t;
   }
   return {
     durationS: (recording.endedAt - recording.startedAt) / 1000,
     count: recording.samples.length,
     measuredHz: spanS > 0 ? (recording.samples.length - 1) / spanS : 0,
     peakLinearG: peak,
+    longestGapS: longestGapMs / 1000,
   };
 }
 
@@ -90,9 +103,13 @@ export function buildRecordingText(
     `# requested_duration_s: ${(recording.requestedMs / 1000).toFixed(0)}`,
     `# samples: ${summary.count}`,
     `# measured_sample_rate_hz: ${summary.measuredHz.toFixed(2)}`,
+    `# longest_gap_s: ${summary.longestGapS.toFixed(2)}`,
+    ...(recording.stoppedByLeaving
+      ? ["# stopped_early: the app or the Sensor screen was left"]
+      : []),
     `# peak_linear_acceleration_g: ${summary.peakLinearG.toFixed(4)}`,
     `# units: acceleration in g (1 g = ${STANDARD_GRAVITY_MS2} m/s^2); axes are the phone's own (x across, y along, z out of the screen)`,
-    "# raw_* = as delivered by the phone, gravity included; lin_* = gravity removed by a first-order low-pass (alpha 0.8)",
+    `# raw_* = as delivered by the phone, gravity included; lin_* = gravity removed by a first-order high-pass at ${GRAVITY_CORNER_HZ} Hz`,
     "# sample times are the moment each sample reached the app, not the sensor's own clock",
     "# columns: t_s\tutc_iso\traw_x_g\traw_y_g\traw_z_g\tlin_x_g\tlin_y_g\tlin_z_g",
   ];

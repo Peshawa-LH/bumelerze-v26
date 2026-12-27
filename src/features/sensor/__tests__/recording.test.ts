@@ -27,7 +27,13 @@ describe("sensor recording", () => {
 
   it("copes with an empty recording", () => {
     const s = summarizeRecording({ ...recording, samples: [] });
-    expect(s).toEqual({ durationS: 2, count: 0, measuredHz: 0, peakLinearG: 0 });
+    expect(s).toEqual({
+      durationS: 2,
+      count: 0,
+      measuredHz: 0,
+      peakLinearG: 0,
+      longestGapS: 0,
+    });
   });
 
   it("names the file by the UTC start", () => {
@@ -50,6 +56,11 @@ describe("sensor recording", () => {
       lines.some((l) => l.startsWith("# units: acceleration in g (1 g = 9.80665 m/s^2)")),
     ).toBe(true);
     expect(lines).toContain(
+      "# raw_* = as delivered by the phone, gravity included; lin_* = gravity removed by a first-order high-pass at 0.1 Hz",
+    );
+    expect(lines).toContain("# longest_gap_s: 0.02");
+    expect(lines.some((l) => l.startsWith("# stopped_early"))).toBe(false);
+    expect(lines).toContain(
       "# columns: t_s\tutc_iso\traw_x_g\traw_y_g\traw_z_g\tlin_x_g\tlin_y_g\tlin_z_g",
     );
     const rows = lines.filter((l) => !l.startsWith("#"));
@@ -58,5 +69,21 @@ describe("sensor recording", () => {
       "0.000\t2026-09-27T20:15:03.120Z\t0.00000\t0.00000\t1.00000\t0.00000\t0.00000\t0.00000",
     );
     expect(rows[4]?.startsWith("0.080\t2026-09-27T20:15:03.200Z\t0.04000")).toBe(true);
+  });
+
+  // Sensor review, 2026-12-27: ten seconds with a 4.3 s hole looked complete.
+  it("says in the file how long the longest hole is, and that it was cut short", () => {
+    const text = buildRecordingText(
+      {
+        ...recording,
+        stoppedByLeaving: true,
+        samples: recording.samples.map((sample, i) =>
+          i < 2 ? sample : { ...sample, t: sample.t + 4300 },
+        ),
+      },
+      { appVersion: "26.1.0", platform: "web", device: "test", locale: "en" },
+    );
+    expect(text).toContain("\n# longest_gap_s: 4.32\n");
+    expect(text).toContain("\n# stopped_early: the app or the Sensor screen was left\n");
   });
 });

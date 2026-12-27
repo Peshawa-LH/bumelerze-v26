@@ -408,7 +408,8 @@
       "save": "Tomar bike .txt",
       "saved": "Hat tomarkirin",
       "discard": "Bavêje",
-      "saveFailed": "Tomarkirin li ser vê cîhazê bi ser neket."
+      "saveFailed": "Tomarkirin li ser vê cîhazê bi ser neket.",
+      "stoppedByLeaving": "Dema tu ji vê ekranê derketî, tomarkirin bi dawî bû."
     }
   },
   "safety": {

@@ -1,79 +1,69 @@
 import type { AccelerometerVector, SensorSample } from "./types";
 
 /**
- * One-pole low-pass filter used to separate the slowly-changing gravity
- * component from the fast-changing linear-motion component of a raw
- * accelerometer reading — the standard approach from Android's own "Motion
- * sensors" developer guide (isolating gravity via a low-pass filter, and
- * linear acceleration as raw-minus-gravity). Each new gravity estimate is a
- * weighted blend of the previous estimate and the new raw sample:
+ * Takes gravity out of the phone's readings: a slow average of each axis is
+ * the gravity estimate, and what is left after subtracting it is the motion.
  *
- *   gravity[i] = alpha * gravity[i-1] + (1 - alpha) * raw[i]
- *   linear[i]  = raw[i] - gravity[i]
+ *   gravity = gravity + weight * (raw - gravity)
+ *   motion  = raw - gravity
  *
- * ALPHA = 0.8 is the constant used as a starting point in that guide; it
- * approximates a low cutoff so gravity (which changes slowly — only when
- * the phone's orientation changes) is tracked smoothly while faster shaking
- * mostly survives into the linear-acceleration remainder. It is a
- * well-documented default, not a value we've tuned against our own hardware
- * — "boring, well-documented" per the project gotcha about exotic signal
- * processing the owner would have to debug blind.
+ * As a filter this is a first-order high-pass. Its corner is 0.1 Hz (owner,
+ * 2026-12-27): shaking with periods up to several seconds passes nearly
+ * whole, so the response spectrum is right up to 4 s. The price is that the
+ * lines need about five seconds to settle after the phone is turned.
+ *
+ * Until then it was a fixed 0.8 per sample (the starting value in Android's
+ * sensor guide), which cut from about 2 Hz on a 50/s phone: only 44 % of
+ * 1 Hz shaking was left, and a different share on every phone. The weight
+ * therefore follows the time between two samples, not their number.
  */
-export const GRAVITY_LOW_PASS_ALPHA = 0.8;
+export const GRAVITY_CORNER_HZ = 0.1;
+const TIME_CONSTANT_S = 1 / (2 * Math.PI * GRAVITY_CORNER_HZ);
 
 export class GravityFilter {
   private gravity: AccelerometerVector | null = null;
-
-  constructor(private readonly alpha: number = GRAVITY_LOW_PASS_ALPHA) {}
+  private lastMs = 0;
+  /** Seconds the estimate rests on so far, up to the time constant. */
+  private heardS = 0;
 
   /**
-   * Feeds one raw sample, returns the linear-acceleration component (raw
-   * minus the current gravity estimate). The very first sample seeds the
-   * gravity estimate with itself (linear = 0) instead of starting from
-   * {0,0,0} — starting from zero would produce a large fake "shake" spike
-   * on the first few samples while the filter settles, since a phone at
-   * rest already reads ~1 g on whichever axis faces up.
+   * Feeds one raw sample taken at `atMs`, returns the motion. The first
+   * sample is the first gravity estimate (motion 0): a phone at rest already
+   * reads about 1 g. While the estimate rests on less than one time constant
+   * it is the plain average of what was heard, so a first sample taken in
+   * the middle of a shake is soon outweighed. Samples with the same time (a
+   * burst) add nothing until the clock moves on.
    */
-  apply(raw: AccelerometerVector): AccelerometerVector {
+  apply(raw: AccelerometerVector, atMs: number): AccelerometerVector {
     if (!this.gravity) {
-      this.gravity = { ...raw };
+      this.gravity = { x: raw.x, y: raw.y, z: raw.z };
+      this.lastMs = atMs;
       return { x: 0, y: 0, z: 0 };
     }
+    const stepS = Math.max(0, (atMs - this.lastMs) / 1000);
+    this.lastMs = atMs;
+    this.heardS += stepS;
+    const settled = 1 - Math.exp(-stepS / TIME_CONSTANT_S);
+    const average = this.heardS > 0 ? stepS / (this.heardS + stepS) : 0;
+    const weight = this.heardS < TIME_CONSTANT_S ? Math.max(settled, average) : settled;
 
-    this.gravity = {
-      x: this.alpha * this.gravity.x + (1 - this.alpha) * raw.x,
-      y: this.alpha * this.gravity.y + (1 - this.alpha) * raw.y,
-      z: this.alpha * this.gravity.z + (1 - this.alpha) * raw.z,
-    };
-
-    return {
-      x: raw.x - this.gravity.x,
-      y: raw.y - this.gravity.y,
-      z: raw.z - this.gravity.z,
-    };
+    const { gravity } = this;
+    gravity.x += weight * (raw.x - gravity.x);
+    gravity.y += weight * (raw.y - gravity.y);
+    gravity.z += weight * (raw.z - gravity.z);
+    return { x: raw.x - gravity.x, y: raw.y - gravity.y, z: raw.z - gravity.z };
   }
 
   reset(): void {
     this.gravity = null;
+    this.heardS = 0;
   }
 }
 
-/**
- * Runs a fresh `GravityFilter` across a chronological sample series and
- * returns the linear-acceleration trace. Re-seeding per call (rather than
- * keeping one filter alive across the sensor listener's whole lifetime)
- * keeps the "remove gravity" toggle a pure function of the currently
- * visible window: recomputed the same way on every render tick, with no
- * hidden state to reset when the toggle flips or the screen refocuses. The
- * first plotted point of the window is always exactly 0 g by construction —
- * a minor, honest artifact of that seeding, not a device reading.
- */
+/** The same filter over a finished series, each sample at its own time. */
 export function removeGravityFromSeries(
   samples: readonly SensorSample[],
 ): SensorSample[] {
   const filter = new GravityFilter();
-  return samples.map((sample) => {
-    const linear = filter.apply(sample);
-    return { ...linear, t: sample.t };
-  });
+  return samples.map((sample) => ({ ...filter.apply(sample, sample.t), t: sample.t }));
 }
