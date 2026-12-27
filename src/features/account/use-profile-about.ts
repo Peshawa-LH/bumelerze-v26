@@ -29,7 +29,9 @@ export function useProfileAbout(
   if (!isSupabaseConfigured() || userId === null) {
     return { status: "unavailable" };
   }
-  if (query.isLoading) {
+  // A repeat after a failure is not "loading": the form is open by then, and
+  // taking it away would lose what was typed.
+  if (query.isLoading && query.errorUpdateCount === 0) {
     return { status: "loading" };
   }
   return query.data ?? { status: "failed", retry: query.refetch };
