@@ -6,6 +6,14 @@ import {
 import type { PersistedClient, Persister } from "@tanstack/react-query-persist-client";
 
 /**
+ * Station readings: large (about 190,000 characters for ten minutes of one
+ * station; a browser gives the whole app about five million) and of no use
+ * once they are old. Named here by key instead of `meta`, because copies
+ * saved by an older version are read back without any `meta`.
+ */
+const NEVER_SAVED: readonly unknown[] = ["station-trace", "station-probe"];
+
+/**
  * Which queries the on-device React Query cache may write to storage: every
  * query that holds data, except queries marked `meta: { persist: false }`
  * (private data such as home tags with exact locations and join keys stays
@@ -20,7 +28,7 @@ import type { PersistedClient, Persister } from "@tanstack/react-query-persist-c
  * `keepLastGoodData` saves such a query as its last success.
  */
 export function shouldPersistQuery(query: Query): boolean {
-  if (query.meta?.persist === false) {
+  if (query.meta?.persist === false || NEVER_SAVED.includes(query.queryKey[0])) {
     return false;
   }
   return defaultShouldDehydrateQuery(query) || failedWithData(query.state);

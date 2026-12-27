@@ -53,6 +53,22 @@ describe("shouldPersistQuery", () => {
     client.clear();
   });
 
+  // Sensor review, 2026-12-27: ten minutes of one station are about 190,000
+  // characters; 18 opened stations took 3.5 of a browser's 5 million, the
+  // space waiting felt reports need. Old readings are of no use anyway.
+  it("never saves station readings, also not those an older version left behind", () => {
+    const client = new QueryClient();
+    // Restored from an older save: data without any `meta`.
+    client.setQueryData(["station-trace", "MP.KIR1"], { samples: [1, 2, 3] });
+    client.setQueryData(["station-probe", "MP.KIR1"], true);
+    client.setQueryData(REGION, [1]);
+
+    const state = dehydrate(client, { shouldDehydrateQuery: shouldPersistQuery });
+
+    expect(state.queries.map((query) => query.queryKey)).toEqual([REGION]);
+    client.clear();
+  });
+
   // A failed refresh used to drop the feed from the next save: reopened
   // offline, Home had nothing to show (2026-10-21).
   it("keeps a query whose latest refresh failed, with the data of its last success", async () => {

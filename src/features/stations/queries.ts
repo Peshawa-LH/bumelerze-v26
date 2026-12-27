@@ -1,6 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
+import { useClock } from "@/lib/use-clock";
 import { appendSegment, canStream, openStationStream } from "./datalink";
 
 import { classifyFreshness, freshnessFromCatalog, liveMaxAgeMs } from "./freshness";
@@ -21,36 +22,61 @@ export const STATION_TRACE_REFETCH_MS = 30_000;
 export const STATION_TRACE_REFETCH_LIVE_MS = 15_000;
 const NEAR_REAL_TIME_MS = 60_000;
 
+/** Ages on screen move on at least this often, with or without new data. */
+const AGE_STEP_MS = 5_000;
+/** A stream without a packet for this long is not called one: a lost
+ * connection closes nothing for minutes. */
+export const STREAM_QUIET_MS = 30_000;
+
+export interface StationQueryOptions {
+  transport?: StationTraceTransport;
+  /** False while the tab is not on screen: nothing is asked for then. */
+  active?: boolean;
+}
+
 export interface UseStationTraceResult {
-  status: "idle" | "loading" | "ready" | "empty" | "error";
+  /** "offline": nothing to show and no connection to ask with. */
+  status: "idle" | "loading" | "ready" | "empty" | "error" | "offline";
   trace: StationTrace | null;
   freshness: StationFreshness;
   /** Milliseconds between now and the last sample, when known. */
   lagMs: number | null;
-  /** True while a DataLink stream is feeding the trace (EarthScope ring
-   * on web); polling stays underneath as the fallback. */
+  /** True while a DataLink stream is feeding the trace (EarthScope ring);
+   * polling stays underneath as the fallback. */
   streaming: boolean;
+}
+
+function withoutTrace(
+  status: UseStationTraceResult["status"],
+  freshness: StationFreshness = "unknown",
+): UseStationTraceResult {
+  return { status, trace: null, freshness, lagMs: null, streaming: false };
 }
 
 export function useStationTrace(
   station: LiveStation | null,
-  transport: StationTraceTransport = FdsnStationTraceTransport,
+  {
+    transport = FdsnStationTraceTransport,
+    active = true,
+  }: StationQueryOptions = {},
 ): UseStationTraceResult {
   const queryClient = useQueryClient();
+  const clock = useClock(AGE_STEP_MS, active && station !== null);
   const queryKey = ["station-trace", station?.id ?? null] as const;
   const query = useQuery({
     queryKey,
     // The previous answer lets a delayed-archive station ask only for what
     // is new (trace-transport.ts); the others ignore it.
-    queryFn: () =>
+    queryFn: ({ signal }) =>
       station
         ? transport.fetchTrace(
             station,
             Date.now(),
             queryClient.getQueryData<StationTrace | null>(queryKey) ?? null,
+            signal,
           )
         : Promise.resolve(null),
-    enabled: station !== null,
+    enabled: station !== null && active,
     refetchInterval: (q) => {
       const data = q.state.data;
       const lag = data ? q.state.dataUpdatedAt - data.endMs : Infinity;
@@ -60,6 +86,7 @@ export function useStationTrace(
     },
     refetchIntervalInBackground: false,
     staleTime: STATION_TRACE_REFETCH_LIVE_MS,
+    gcTime: TRACE_WINDOW_MS,
     retry: 1,
   });
   // Live stream on top of the poll (datalink.ts): packets append to the
@@ -72,7 +99,7 @@ export function useStationTrace(
     polledRef.current = polled;
   }, [polled]);
   const [live, setLive] = useState<{ trace: StationTrace; at: number } | null>(null);
-  const streamable = station !== null && canStream(station);
+  const streamable = station !== null && active && canStream(station);
   const stationId = station?.id ?? null;
   useEffect(() => {
     if (!station || !streamable) return undefined;
@@ -97,98 +124,109 @@ export function useStationTrace(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stationId, streamable]);
 
-  if (!station)
-    return {
-      status: "idle",
-      trace: null,
-      freshness: "unknown",
-      lagMs: null,
-      streaming: false,
-    };
-  if (query.isPending)
-    return {
-      status: "loading",
-      trace: null,
-      freshness: "unknown",
-      lagMs: null,
-      streaming: false,
-    };
-  if (query.isError && !live)
-    return {
-      status: "error",
-      trace: null,
-      freshness: "unknown",
-      lagMs: null,
-      streaming: false,
-    };
+  if (!station) return withoutTrace("idle");
   const useLive = live !== null && (!polled || live.trace.endMs >= polled.endMs);
   const trace = useLive ? live.trace : polled;
-  if (!trace)
-    return {
-      status: "empty",
-      trace: null,
-      freshness: "silent",
-      lagMs: null,
-      streaming: false,
-    };
-  const fetchedAt = useLive ? live.at : query.dataUpdatedAt;
+  if (!trace) {
+    if (query.isError) return withoutTrace("error");
+    if (!query.isPending) return withoutTrace("empty", "silent");
+    return withoutTrace(query.fetchStatus === "paused" ? "offline" : "loading");
+  }
+  // The clock moves in steps; an answer that has just come in is newer.
+  const now = Math.max(clock, query.dataUpdatedAt, live?.at ?? 0);
   return {
     status: "ready",
     trace,
-    freshness: classifyFreshness(trace.endMs, fetchedAt, liveMaxAgeMs(station.service)),
-    lagMs: fetchedAt - trace.endMs,
-    streaming: useLive,
+    freshness: classifyFreshness(trace.endMs, now, liveMaxAgeMs(station.service)),
+    lagMs: now - trace.endMs,
+    streaming: useLive && now - live.at < STREAM_QUIET_MS,
   };
 }
 
-/** How often the whole catalogue is re-probed while the screen is open. */
+/** How often each station is checked again while the screen is open. */
 export const STATION_PROBE_REFETCH_MS = 120_000;
+/** A check older than this says nothing about now: two were missed. */
+const PROBE_VALID_MS = 2.5 * STATION_PROBE_REFETCH_MS;
 const PROBE_CONCURRENCY = 4;
 
+/** Lets `limit` jobs run at a time. A job whose signal is aborted while it
+ * still waits is never started. */
+function createLimiter(limit: number) {
+  let running = 0;
+  const waiting: (() => void)[] = [];
+  return async function run<T>(signal: AbortSignal, job: () => Promise<T>): Promise<T> {
+    if (running >= limit) {
+      await new Promise<void>((resolve) => waiting.push(resolve));
+    } else {
+      running += 1;
+    }
+    try {
+      if (signal.aborted) throw new Error("no longer needed");
+      return await job();
+    } finally {
+      // Hand the place straight to the next one, or give it back.
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
+    }
+  };
+}
+
+export interface UseStationFreshnessResult {
+  /** "unknown" for a station nobody has got an answer about yet. */
+  tiers: Record<string, StationFreshness>;
+  /** True while stations are being checked. */
+  checking: boolean;
+  /** True when checks are due but there is no connection. */
+  offline: boolean;
+}
+
 /**
- * Freshness of every station: probed live (a ten-minute request each, a
- * few at a time; a five-minute slice an hour back for a Raspberry Shake)
- * on top of the catalogue's day-old sighting. Until the
- * probe answers, the catalogue tier stands, so the map never shows a
- * station as live on a guess.
+ * Freshness of every station: each one checked on its own (one small request,
+ * a few at a time, nearest first), its answer shown as soon as it is there.
+ * Nothing is claimed about a station before its check, nor from a check that
+ * failed or has become old. For a station without current data the
+ * catalogue's last sighting decides between "Delayed" and "No data".
  */
 export function useStationFreshness(
-  stations: LiveStation[],
-  transport: StationTraceTransport = FdsnStationTraceTransport,
-): Record<string, StationFreshness> {
-  const ids = stations.map((s) => s.id).join(",");
-  const query = useQuery({
-    queryKey: ["station-probe", ids],
-    queryFn: async () => {
-      const live: Record<string, boolean> = {};
-      const queue = [...stations];
-      const worker = async () => {
-        for (let next = queue.shift(); next; next = queue.shift()) {
-          try {
-            live[next.id] = await transport.probeRecent(next);
-          } catch {
-            live[next.id] = false;
-          }
-        }
-      };
-      await Promise.all(Array.from({ length: PROBE_CONCURRENCY }, worker));
-      return { live, at: Date.now() };
-    },
-    enabled: stations.length > 0,
-    refetchInterval: STATION_PROBE_REFETCH_MS,
-    refetchIntervalInBackground: false,
-    staleTime: STATION_PROBE_REFETCH_MS,
-    retry: 0,
+  stations: readonly LiveStation[],
+  {
+    transport = FdsnStationTraceTransport,
+    active = true,
+  }: StationQueryOptions = {},
+): UseStationFreshnessResult {
+  const clock = useClock(AGE_STEP_MS, active);
+  const [limited] = useState(() => createLimiter(PROBE_CONCURRENCY));
+  // No observers while the tab is not on screen: React Query then also
+  // aborts the checks still under way. The answers stay in its memory.
+  const checks = useQueries({
+    queries: (active ? stations : []).map((station) => ({
+      queryKey: ["station-probe", station.id],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        limited(signal, () => transport.probeRecent(station, Date.now(), signal)),
+      refetchInterval: STATION_PROBE_REFETCH_MS,
+      refetchIntervalInBackground: false,
+      staleTime: STATION_PROBE_REFETCH_MS,
+      gcTime: TRACE_WINDOW_MS,
+      retry: 0,
+    })),
   });
-  const probe = query.data;
-  const out: Record<string, StationFreshness> = {};
-  for (const station of stations) {
-    if (probe?.live[station.id]) out[station.id] = "live";
-    else
-      out[station.id] = freshnessFromCatalog(
-        station.lastSeenAt,
-        (probe?.at ?? Date.parse(station.lastSeenAt ?? "")) || 0,
-      );
-  }
-  return out;
+
+  const tiers: Record<string, StationFreshness> = {};
+  stations.forEach((station, index) => {
+    const check = checks[index];
+    const at = check?.dataUpdatedAt ?? 0;
+    if (check?.data === undefined || clock - at > PROBE_VALID_MS) {
+      tiers[station.id] = "unknown";
+    } else {
+      tiers[station.id] = check.data
+        ? "live"
+        : freshnessFromCatalog(station.lastSeenAt, Math.max(clock, at));
+    }
+  });
+  return {
+    tiers,
+    checking: checks.some((check) => check.fetchStatus === "fetching"),
+    offline: checks.some((check) => check.fetchStatus === "paused"),
+  };
 }

@@ -12,10 +12,42 @@ import type { LiveStation, StationTrace } from "./types";
  * person is looking at. */
 export const TRACE_WINDOW_MS = 10 * 60 * 1000;
 
-/** The map probe of a delayed-archive service (`probeRecent`) asks for this
- * slice at the far edge of the station's live allowance, not for the whole
- * hour: ~60 KB instead of ~360 KB for a Raspberry Shake every two minutes. */
-export const DELAYED_PROBE_SLICE_MS = 5 * 60 * 1000;
+/** The map probe (`probeRecent`) asks for this slice at the far edge of the
+ * station's live allowance: data there mean the newest sample is younger
+ * than the allowance. On 2026-12-27 it gave the same answer as the whole
+ * window for all 38 stations, for 127 KB a round instead of 776 KB. */
+export const PROBE_SLICE_MS = 60_000;
+
+/** How long a service may take to answer. Generous: the slowest station that
+ * did answer needed about 20 s, and nobody else waits for it. */
+export const PROBE_TIME_LIMIT_MS = 25_000;
+export const TRACE_TIME_LIMIT_MS = 40_000;
+
+/** Runs `work`, and gives up after `limitMs` or when `outer` is aborted.
+ * Raced, not only aborted: the limit also has to hold for a request that
+ * ignores its signal. */
+async function withTimeLimit<T>(
+  limitMs: number,
+  outer: AbortSignal | undefined,
+  work: (signal: AbortSignal) => Promise<T>,
+): Promise<T> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  outer?.addEventListener("abort", abort);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const tooLate = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      abort();
+      reject(new Error("the station's service did not answer in time"));
+    }, limitMs);
+  });
+  try {
+    return await Promise.race([work(controller.signal), tooLate]);
+  } finally {
+    clearTimeout(timer);
+    outer?.removeEventListener("abort", abort);
+  }
+}
 
 export interface StationTraceTransport {
   /** The station's newest `TRACE_WINDOW_MS`. `previous` is the last answer
@@ -25,10 +57,16 @@ export interface StationTraceTransport {
     station: LiveStation,
     now?: number,
     previous?: StationTrace | null,
+    signal?: AbortSignal,
   ): Promise<StationTrace | null>;
   /** True when the station has any data within its live allowance — the
-   * map's "live" test, one small request per station, no decoding. */
-  probeRecent(station: LiveStation, now?: number): Promise<boolean>;
+   * map's "live" test, one small request per station, no decoding. Rejects
+   * when the service refuses or does not answer: that is not "no data". */
+  probeRecent(
+    station: LiveStation,
+    now?: number,
+    signal?: AbortSignal,
+  ): Promise<boolean>;
 }
 
 /**
@@ -148,22 +186,26 @@ export function mergeSegments(
   };
 }
 
+/** The body of a dataselect answer, or null when the service has nothing for
+ * the window (204, or 404 from some services). Throws on a refusal. */
+async function fetchRecords(url: string, signal: AbortSignal): Promise<ArrayBuffer | null> {
+  const response = await fetch(url, { signal });
+  if (response.status === 204 || response.status === 404) return null;
+  if (!response.ok) throw new Error(`dataselect ${response.status}`);
+  const buffer = await response.arrayBuffer();
+  return buffer.byteLength > 0 ? buffer : null;
+}
+
 export const FdsnStationTraceTransport: StationTraceTransport = {
-  async probeRecent(station, now = Date.now()) {
-    const lookback = traceLookbackMs(station.service);
-    // A delayed archive: data at the far edge of the allowance means the
-    // newest sample is younger than the allowance (for a station that ran
-    // the whole hour), without downloading the hour.
-    const [startMs, endMs] =
-      lookback > TRACE_WINDOW_MS
-        ? [now - lookback, now - lookback + DELAYED_PROBE_SLICE_MS]
-        : [now - TRACE_WINDOW_MS, now];
-    const response = await fetch(buildDataselectUrl(station, startMs, endMs));
-    if (response.status === 204 || !response.ok) return false;
-    const buffer = await response.arrayBuffer();
-    return buffer.byteLength > 0;
+  async probeRecent(station, now = Date.now(), signal) {
+    const startMs = now - traceLookbackMs(station.service);
+    const url = buildDataselectUrl(station, startMs, startMs + PROBE_SLICE_MS);
+    const records = await withTimeLimit(PROBE_TIME_LIMIT_MS, signal, (limited) =>
+      fetchRecords(url, limited),
+    );
+    return records !== null;
   },
-  async fetchTrace(station, now = Date.now(), previous = null) {
+  async fetchTrace(station, now = Date.now(), previous = null, signal) {
     const lookback = traceLookbackMs(station.service);
     const delayed = lookback > TRACE_WINDOW_MS;
     // Delayed archive, already showing a recent answer: ask only from its
@@ -176,11 +218,10 @@ export const FdsnStationTraceTransport: StationTraceTransport = {
         ? previous
         : null;
     const url = buildDataselectUrl(station, resume ? resume.endMs : now - lookback, now);
-    const response = await fetch(url);
-    if (response.status === 204) return resume;
-    if (!response.ok) throw new Error(`dataselect ${response.status}`);
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength === 0) return resume;
+    const buffer = await withTimeLimit(TRACE_TIME_LIMIT_MS, signal, (limited) =>
+      fetchRecords(url, limited),
+    );
+    if (!buffer) return resume;
     const segments = await decodeMiniSeed(buffer);
     if (resume) {
       let trace = resume;

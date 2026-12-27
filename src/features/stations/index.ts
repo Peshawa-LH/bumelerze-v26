@@ -21,9 +21,9 @@ export {
 } from "./queries";
 export {
   buildDataselectUrl,
-  DELAYED_PROBE_SLICE_MS,
   FdsnStationTraceTransport,
   mergeSegments,
+  PROBE_SLICE_MS,
   TRACE_WINDOW_MS,
   traceLookbackMs,
   trimTraceToWindow,

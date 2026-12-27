@@ -4,9 +4,11 @@ import { join } from "path";
 import { listLiveStations } from "../catalog";
 import {
   buildDataselectUrl,
-  DELAYED_PROBE_SLICE_MS,
   FdsnStationTraceTransport,
   mergeSegments,
+  PROBE_SLICE_MS,
+  PROBE_TIME_LIMIT_MS,
+  TRACE_TIME_LIMIT_MS,
   TRACE_WINDOW_MS,
   traceLookbackMs,
   trimTraceToWindow,
@@ -273,18 +275,50 @@ describe("Raspberry Shake (delayed archive) transport", () => {
     expect(param(calls[0], "start")).toBe(iso(NOW - TRACE_WINDOW_MS));
   });
 
-  it("probes a five-minute slice at the far edge of the hour, not the whole hour", async () => {
+  // Sensor review, 2026-12-27: whole ten-minute windows for all 38 stations
+  // were 0.7 MB every two minutes, only to learn whether there are data.
+  // One minute at the far edge gave the same answer for every station.
+  it("probes one minute at the far edge of the station's live allowance", async () => {
     answer({ status: 200, body: fixture }, { status: 204 });
     await expect(FdsnStationTraceTransport.probeRecent(shake, NOW)).resolves.toBe(true);
     await expect(FdsnStationTraceTransport.probeRecent(shake, NOW)).resolves.toBe(false);
-    expect(DELAYED_PROBE_SLICE_MS).toBe(5 * 60_000);
+    expect(PROBE_SLICE_MS).toBe(60_000);
     expect(param(calls[0], "starttime")).toBe(iso(NOW - 60 * 60_000));
-    expect(param(calls[0], "endtime")).toBe(iso(NOW - 55 * 60_000));
-    // The other services keep their ten-minute probe up to now.
+    expect(param(calls[0], "endtime")).toBe(iso(NOW - 59 * 60_000));
     const kir1 = listLiveStations().find((s) => s.id === "MP.KIR1")!;
     answer({ status: 204 });
     await FdsnStationTraceTransport.probeRecent(kir1, NOW);
     expect(param(calls[0], "start")).toBe(iso(NOW - TRACE_WINDOW_MS));
-    expect(param(calls[0], "end")).toBe(iso(NOW));
+    expect(param(calls[0], "end")).toBe(iso(NOW - 9 * 60_000));
   });
+
+  it("does not call a refused check 'no data'", async () => {
+    answer({ status: 503 }, { status: 404 });
+    await expect(FdsnStationTraceTransport.probeRecent(shake, NOW)).rejects.toThrow(
+      "503",
+    );
+    // Some FDSN services answer "nothing found" with 404.
+    await expect(FdsnStationTraceTransport.probeRecent(shake, NOW)).resolves.toBe(false);
+  });
+
+  it.each([
+    ["check", PROBE_TIME_LIMIT_MS, () => FdsnStationTraceTransport.probeRecent(shake)],
+    ["trace", TRACE_TIME_LIMIT_MS, () => FdsnStationTraceTransport.fetchTrace(shake)],
+  ] as const)(
+    "gives up on a %s a service never answers",
+    async (_name, limitMs, ask) => {
+      jest.useFakeTimers();
+      try {
+        global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
+        const outcome = ask().then(
+          () => "answered",
+          () => "gave up",
+        );
+        await jest.advanceTimersByTimeAsync(limitMs + 1);
+        await expect(outcome).resolves.toBe("gave up");
+      } finally {
+        jest.useRealTimers();
+      }
+    },
+  );
 });
