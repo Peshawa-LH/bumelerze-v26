@@ -3,7 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useCloseFeltFlow, useQueueItemState } from "@/features/felt";
+import { takeFlowTap, useCloseFeltFlow, useQueueItemState } from "@/features/felt";
 import { ReportPlaceRow } from "@/features/felt/components/ReportPlaceRow";
 import { FeltSafeCard } from "@/features/safe/components/FeltSafeCard";
 import { useHardwareBack } from "@/lib/use-hardware-back";
@@ -91,7 +91,12 @@ export default function FeltReportDoneScreen() {
         <ReportPlaceRow reportId={feltReportId ?? null} />
         <Pressable
           accessibilityRole="button"
-          onPress={handleClose}
+          onPress={() => {
+            // "Not felt" comes here in one tap: not a second one after it.
+            if (takeFlowTap()) {
+              handleClose();
+            }
+          }}
           style={[
             styles.primaryButton,
             { backgroundColor: colors.brand.primary, paddingVertical: spacing[3] },

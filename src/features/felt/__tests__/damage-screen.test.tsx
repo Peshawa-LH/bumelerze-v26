@@ -21,6 +21,9 @@ const mockDismiss = jest.fn();
 
 const mockCloseFlow = jest.fn();
 
+// The tests tap faster than a person; the guard has its own test.
+jest.mock("../tap-guard", () => ({ takeFlowTap: jest.fn(() => true) }));
+
 jest.mock("expo-router", () => ({
   // Android Back listener (useHardwareBack): not exercised here.
   useFocusEffect: () => undefined,
@@ -190,9 +193,13 @@ describe("Window 2 — damage picker screen", () => {
         renderWithProviders(<DamageReportScreen />);
       });
       const captions = screen.getAllByTestId("damage-tile-caption");
-      expect(captions).toHaveLength(DAMAGE_TYPOLOGIES.length * BUILDING_DAMAGE_GRADES.length);
+      expect(captions).toHaveLength(
+        DAMAGE_TYPOLOGIES.length * BUILDING_DAMAGE_GRADES.length,
+      );
       for (const caption of captions) {
-        expect(StyleSheet.flatten(caption.props.style).fontSize).toBeGreaterThanOrEqual(14);
+        expect(StyleSheet.flatten(caption.props.style).fontSize).toBeGreaterThanOrEqual(
+          14,
+        );
       }
     });
 

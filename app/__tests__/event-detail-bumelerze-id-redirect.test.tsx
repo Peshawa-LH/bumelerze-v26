@@ -10,15 +10,20 @@ import type { Event } from "@/features/events";
  * directive 2026-09-02: "we sometimes use the USGS ids and the
  * USGS-assigned name for events; we have to fix this... Example:
  * .../event/us6000jlqa uses the USGS id"). A visit via an old provider-id
- * url must `router.replace` to the bml-id url the moment one is known —
+ * url must switch to the bml-id url the moment one is known —
  * see `app/(tabs)/(home,map,sensor,profile,settings)/event/[id].tsx`'s own header doc comment for the two entry
  * shapes this proves.
  */
 const mockPush = jest.fn();
 const mockReplace = jest.fn();
+const mockSetParams = jest.fn();
+let mockFocused = true;
 const mockCanGoBack = jest.fn();
 const mockScreenOptions = jest.fn();
 let mockRouteId = "us2000bmcg";
+
+// On screen, or beneath the felt report opened from it.
+jest.mock("@/lib/use-screen-focused", () => ({ useScreenFocused: () => mockFocused }));
 
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router");
@@ -29,6 +34,7 @@ jest.mock("expo-router", () => {
       back: jest.fn(),
       replace: mockReplace,
       canGoBack: mockCanGoBack,
+      setParams: mockSetParams,
     }),
     useLocalSearchParams: () => ({ id: mockRouteId }),
     Stack: Object.assign(() => null, {
@@ -89,7 +95,7 @@ jest.mock("@/features/events", () => {
     useEventById: () => ({ event: null, isLoading: false, isError: false }),
     useEventByBumelerzeId: () => ({ event: null, isLoading: false, isError: false }),
     keepEventForBumelerzeId: (_client: unknown, event: Event, id: string) => {
-      mockKeepEvent(event.id, id, mockReplace.mock.calls.length);
+      mockKeepEvent(event.id, id, mockSetParams.mock.calls.length);
     },
     useBumelerzeId: (...args: unknown[]) => {
       mockUseBumelerzeId(...args);
@@ -121,6 +127,8 @@ function renderWithProviders(ui: ReactElement) {
 beforeEach(() => {
   mockPush.mockClear();
   mockReplace.mockClear();
+  mockSetParams.mockClear();
+  mockFocused = true;
   mockCanGoBack.mockReset().mockReturnValue(true);
   mockUseBumelerzeId.mockClear();
   mockResolvedBumelerzeId = null;
@@ -140,7 +148,7 @@ describe("Event Detail: provider-id -> bml-id redirect", () => {
     await renderWithProviders(<EventDetailScreen />);
 
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith("/event/bml20170001");
+      expect(mockSetParams).toHaveBeenCalledWith({ id: "bml20170001" });
     });
     // The static alias short-circuits `useBumelerzeId` entirely — no
     // Supabase round trip needed for a curated event.
@@ -165,10 +173,19 @@ describe("Event Detail: provider-id -> bml-id redirect", () => {
     await renderWithProviders(<EventDetailScreen />);
 
     await waitFor(() => {
-      expect(mockReplace).toHaveBeenCalledWith("/event/bml20260456");
+      expect(mockSetParams).toHaveBeenCalledWith({ id: "bml20260456" });
     });
     // Handed over before the switch, so the page keeps showing it.
     expect(mockKeepEvent).toHaveBeenCalledWith("us7000zzzz", "bml20260456", 0);
+  });
+
+  it("[FR-11] leaves the address alone while the felt report is open on top, so the tap that opened it counts", async () => {
+    mockFocused = false;
+    mockRegionEvents = [buildEvent()];
+    await renderWithProviders(<EventDetailScreen />);
+    expect(mockSetParams).not.toHaveBeenCalled();
+    // Never a new screen: a tap on the old one would be lost with it.
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it("never redirects when the route is already a bml id", async () => {
@@ -182,6 +199,7 @@ describe("Event Detail: provider-id -> bml-id redirect", () => {
       expect(mockRegionEvents.length).toBeGreaterThan(0);
     });
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockSetParams).not.toHaveBeenCalled();
   });
 
   it("does not redirect while no bml id has resolved for a provider-id route", async () => {
@@ -205,5 +223,6 @@ describe("Event Detail: provider-id -> bml-id redirect", () => {
       expect(mockUseBumelerzeId).toHaveBeenCalled();
     });
     expect(mockReplace).not.toHaveBeenCalled();
+    expect(mockSetParams).not.toHaveBeenCalled();
   });
 });

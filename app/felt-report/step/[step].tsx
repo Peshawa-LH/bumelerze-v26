@@ -5,6 +5,9 @@ import { useTranslation } from "react-i18next";
 
 import {
   enqueueTier2Report,
+  NOT_FELT_LEVEL,
+  takeFlowTap,
+  useTier2Draft,
   Tier2OptionButton,
   Tier2ScreenShell,
   TIER2_QUESTIONS,
@@ -18,14 +21,9 @@ import {
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme } from "@/theme";
 
-/**
- * The cartoon level that means "Not felt" (`felt.tier1.levels.1`). Window 1
- * already asked the person how strongly they felt it, so the questionnaire's
- * own "Did you feel the earthquake?" is answered from that pick instead of
- * being asked again seconds later (A-13).
- */
-const NOT_FELT_LEVEL: CartoonLevel = 1;
-
+/** Window 1 already asked the person how strongly they felt it, so the
+ * questionnaire's own "Did you feel the earthquake?" is answered from that
+ * pick instead of being asked again seconds later (A-13). */
 function feltAnswerFromLevel(level: CartoonLevel): FeltAnswer {
   return level === NOT_FELT_LEVEL ? "no" : "yes";
 }
@@ -33,7 +31,9 @@ function feltAnswerFromLevel(level: CartoonLevel): FeltAnswer {
 /** The questions actually shown: every tier-2 question, minus the "felt"
  * one when window 1 already answered it. Order is the science pack's. */
 function askedQuestions(feltKnown: boolean): readonly Tier2QuestionDef[] {
-  return feltKnown ? TIER2_QUESTIONS.filter((question) => question.field !== "felt") : TIER2_QUESTIONS;
+  return feltKnown
+    ? TIER2_QUESTIONS.filter((question) => question.field !== "felt")
+    : TIER2_QUESTIONS;
 }
 
 /**
@@ -67,20 +67,16 @@ export default function Tier2StepScreen() {
   const stepIndex = Number(step);
   const question = TIER2_QUESTIONS[stepIndex];
 
-  const initDraft = useTier2DraftStore((state) => state.initDraft);
   const setAnswer = useTier2DraftStore((state) => state.setAnswer);
   const tier1Level = useFeltQueueStore(
     (state) =>
-      state.items.find((item) => item.tier1.reportId === feltReportId)?.tier1.cartoonLevel ?? null,
+      state.items.find((item) => item.tier1.reportId === feltReportId)?.tier1
+        .cartoonLevel ?? null,
   );
   const feltKnown = tier1Level !== null;
   const asked = askedQuestions(feltKnown);
 
-  useEffect(() => {
-    if (feltReportId) {
-      initDraft(feltReportId, eventId || null);
-    }
-  }, [feltReportId, eventId, initDraft]);
+  useTier2Draft(feltReportId, eventId);
 
   // Landing on the pre-answered question (e.g. a stale link): record the
   // window-1 answer and move on without rendering it.
@@ -136,7 +132,7 @@ export default function Tier2StepScreen() {
       answers: draft.answers,
       photoUri: draft.photoUri,
     });
-    draft.reset();
+    // The draft stays until the next report (see details.tsx, FR-5).
     router.replace({
       pathname: "/felt-report/done",
       params: { feltReportId, eventId: eventId ?? "" },
@@ -150,10 +146,16 @@ export default function Tier2StepScreen() {
   }
 
   function handleSkip() {
+    if (!takeFlowTap()) {
+      return;
+    }
     void goToStep(stepIndex + 1);
   }
 
   function handleSelect(value: string | DamageLevel) {
+    if (!takeFlowTap()) {
+      return;
+    }
     // `field`/`value` pairing is enforced by TIER2_QUESTIONS' own shape —
     // the one remaining "damage" question (Q11, road damage) always
     // carries DamageLevel options, a "choice" question always carries its

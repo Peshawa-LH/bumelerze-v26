@@ -287,7 +287,11 @@ describe("survives an app restart", () => {
     let persistedRaw: string | null = null;
     await waitForAsync(async () => {
       persistedRaw = await AsyncStorage1.getItem("bumelerze.felt.queue");
-      return persistedRaw !== null && persistedRaw.includes(report.reportId);
+      return (
+        persistedRaw !== null &&
+        persistedRaw.includes(report.reportId) &&
+        persistedRaw.includes("awaiting-backend")
+      );
     });
     expect(persistedRaw).toBeTruthy();
 
@@ -976,14 +980,22 @@ describe("details added before the first part reached the server (review note 3.
 
 describe("refusals for good stop the resending (26.5.7)", () => {
   it("details the server refuses for good are not sent again; the report itself stays sent", async () => {
-    const { enqueueTier1Report, enqueueTier2Report, processQueue, useFeltQueueStore, isUnsentReport } =
-      loadQueue();
+    const {
+      enqueueTier1Report,
+      enqueueTier2Report,
+      processQueue,
+      useFeltQueueStore,
+      isUnsentReport,
+    } = loadQueue();
     const transport = {
       submitTier1: jest.fn(async (report: { reportId: string }) => ({
         outcome: "submitted" as const,
         serverReportId: report.reportId,
       })),
-      submitTier2: jest.fn(async () => ({ outcome: "failed" as const, retryable: false })),
+      submitTier2: jest.fn(async () => ({
+        outcome: "failed" as const,
+        retryable: false,
+      })),
       uploadPhoto: jest.fn(async () => ({ outcome: "uploaded" as const })),
     };
 
@@ -1020,7 +1032,10 @@ describe("refusals for good stop the resending (26.5.7)", () => {
     let currentTime = 1_700_000_000_000;
     jest.spyOn(Date, "now").mockImplementation(() => currentTime);
     const transport = {
-      submitTier1: jest.fn(async () => ({ outcome: "failed" as const, retryable: false })),
+      submitTier1: jest.fn(async () => ({
+        outcome: "failed" as const,
+        retryable: false,
+      })),
       submitTier2: jest.fn(async () => ({ outcome: "awaiting-backend" as const })),
     };
 
@@ -1035,7 +1050,9 @@ describe("refusals for good stop the resending (26.5.7)", () => {
     await processQueue(transport);
     await processQueue(transport);
     expect(transport.submitTier1).toHaveBeenCalledTimes(1);
-    expect(useFeltQueueStore.getState().items[0]?.nextRetryAt).toBe(currentTime + 10 * 60_000);
+    expect(useFeltQueueStore.getState().items[0]?.nextRetryAt).toBe(
+      currentTime + 10 * 60_000,
+    );
 
     currentTime += 10 * 60_000;
     await processQueue(transport);
@@ -1070,10 +1087,16 @@ describe("refusals for good stop the resending (26.5.7)", () => {
       transport,
     );
     await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "submitted");
-    await enqueueTier2Report({ feltReportId: tier1.reportId, answers: EMPTY_ANSWERS }, transport);
+    await enqueueTier2Report(
+      { feltReportId: tier1.reportId, answers: EMPTY_ANSWERS },
+      transport,
+    );
     await waitFor(() => tier2Calls === 1);
     await enqueueTier2Report(
-      { feltReportId: tier1.reportId, answers: { ...EMPTY_ANSWERS, felt: "yes" } as Tier2Answers },
+      {
+        feltReportId: tier1.reportId,
+        answers: { ...EMPTY_ANSWERS, felt: "yes" } as Tier2Answers,
+      },
       transport,
     );
 
@@ -1105,7 +1128,10 @@ describe("refusals for good stop the resending (26.5.7)", () => {
     );
     await waitFor(() => itemState(useFeltQueueStore, tier1.reportId) === "submitted");
     await enqueueTier2Report(
-      { feltReportId: tier1.reportId, answers: { ...EMPTY_ANSWERS, comment: "Shook hard." } },
+      {
+        feltReportId: tier1.reportId,
+        answers: { ...EMPTY_ANSWERS, comment: "Shook hard." },
+      },
       transport,
     );
     await waitFor(() => Boolean(useFeltQueueStore.getState().items[0]?.withdrawnAt));
@@ -1122,8 +1148,14 @@ describe("refusals for good stop the resending (26.5.7)", () => {
   it("a phone updated with details stuck in the old loop sends them once more, then stops", async () => {
     const { processQueue, useFeltQueueStore } = loadQueue();
     const transport = {
-      submitTier1: jest.fn(async () => ({ outcome: "submitted" as const, serverReportId: "x" })),
-      submitTier2: jest.fn(async () => ({ outcome: "failed" as const, retryable: false })),
+      submitTier1: jest.fn(async () => ({
+        outcome: "submitted" as const,
+        serverReportId: "x",
+      })),
+      submitTier2: jest.fn(async () => ({
+        outcome: "failed" as const,
+        retryable: false,
+      })),
     };
     // What 26.5.6 and earlier saved after a refusal for good: "failed" with
     // no retry time, which those versions read as "due now".

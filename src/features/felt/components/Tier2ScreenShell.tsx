@@ -59,7 +59,6 @@ export function Tier2ScreenShell({
           accessibilityRole="button"
           accessibilityLabel={t("felt.tier2.back")}
           onPress={onBack}
-          hitSlop={12}
           style={styles.backSlot}
         >
           <Text
@@ -141,7 +140,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   backSlot: {
-    minWidth: 40,
+    // A real 44 px box: the web ignores `hitSlop`.
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: "center",
   },
   scroll: {
     flex: 1,

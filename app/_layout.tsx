@@ -61,6 +61,7 @@ import {
 import { sendColdStartTelemetryPing } from "@/features/telemetry/ping";
 import { useTabBarStore } from "@/features/tab-bar/store";
 import { useLaunchPendingTour } from "@/features/tour/launch";
+import { keepRetrying } from "@/lib/queue-retry";
 import { useHardwareBackGoesHome } from "@/lib/use-back-home";
 import { subscribeToDeviceConnectivity } from "@/lib/device-connectivity";
 import { useDocumentTitle } from "@/lib/document-title";
@@ -120,6 +121,16 @@ const eventsQueryClient = createEventsQueryClient({
  * queue skips a call while it is already sending. */
 function drainOfflineQueues(): void {
   void processQueue().then(() => reconcileSubmittedReports());
+  sendWaitingExtras();
+}
+
+/** The same without the reconciling: for the retry every half minute. */
+function sendWaiting(): void {
+  void processQueue();
+  sendWaitingExtras();
+}
+
+function sendWaitingExtras(): void {
   void processFeedbackQueue();
   void processHomePhotoQueue();
   void processCheckInQueue();
@@ -240,7 +251,11 @@ export default function RootLayout() {
   // code in this session: "Enter your code" at start and on return to the
   // app (never for guests; never blocks the app).
   useTwoStepGate(
-    hasHydrated && localeReady && launchLanguageChecked && onboardingCompleted && !isRestarting,
+    hasHydrated &&
+      localeReady &&
+      launchLanguageChecked &&
+      onboardingCompleted &&
+      !isRestarting,
   );
 
   useEffect(() => {
@@ -295,15 +310,11 @@ export default function RootLayout() {
     drainOfflineQueues();
   }, []);
 
-  // iOS/Android: also the moment the phone's connection comes back (NetInfo),
-  // with the app open, instead of waiting for the next return to the
-  // foreground. The web keeps its two triggers.
-  useEffect(() => {
-    if (Platform.OS === "web") {
-      return;
-    }
-    return onConnectionRegained(drainOfflineQueues);
-  }, []);
+  // Also the moment the connection comes back with the app open (NetInfo on
+  // iOS/Android, the browser's own event on the web), and every half minute
+  // for a send whose next try is due.
+  useEffect(() => onConnectionRegained(drainOfflineQueues), []);
+  useEffect(() => keepRetrying(sendWaiting), []);
 
   // iOS/Android: the splash screen goes once the first screen can draw in
   // its final form: settings and the Appearance choice read from the phone,

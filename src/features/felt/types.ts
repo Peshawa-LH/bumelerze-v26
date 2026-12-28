@@ -11,6 +11,9 @@
 /** 1-of-12 IMS-25 cartoon pick (the felt-report method PART 1). */
 export type CartoonLevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
+/** The level that means "Not felt" (`felt.tier1.levels.1`). */
+export const NOT_FELT_LEVEL: CartoonLevel = 1;
+
 export const CARTOON_LEVELS: readonly CartoonLevel[] = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
 ];

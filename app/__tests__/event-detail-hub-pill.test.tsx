@@ -14,6 +14,7 @@ import { useFeltQueueStore } from "@/features/felt/queue";
  */
 const mockPush = jest.fn();
 const mockEventId = "hub-pill-event-1";
+jest.mock("@/lib/use-screen-focused", () => ({ useScreenFocused: () => true }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router");
   return {

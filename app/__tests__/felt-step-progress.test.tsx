@@ -28,6 +28,9 @@ const routeParams: { step: string; feltReportId: string; eventId?: string } = {
   eventId: "evt-1",
 };
 
+// The tests tap faster than a person; the guard has its own test.
+jest.mock("@/features/felt/tap-guard", () => ({ takeFlowTap: jest.fn(() => true) }));
+
 jest.mock("expo-router", () => ({
   useNavigation: () => ({
     getParent: () => ({ canGoBack: () => true, goBack: jest.fn() }),
@@ -117,7 +120,9 @@ describe("Questionnaire progress and the pre-answered felt question (A-13)", () 
       renderWithProviders(<Tier2StepScreen />);
     });
     await act(async () => {
-      fireEvent.press(screen.getByText(i18n.t("felt.tier2.questions.situation.options.inside")));
+      fireEvent.press(
+        screen.getByText(i18n.t("felt.tier2.questions.situation.options.inside")),
+      );
       await Promise.resolve();
     });
 
@@ -144,7 +149,9 @@ describe("Questionnaire progress and the pre-answered felt question (A-13)", () 
       renderWithProviders(<Tier2StepScreen />);
     });
     await act(async () => {
-      fireEvent.press(screen.getByText(i18n.t("felt.tier2.questions.situation.options.outside")));
+      fireEvent.press(
+        screen.getByText(i18n.t("felt.tier2.questions.situation.options.outside")),
+      );
       await Promise.resolve();
     });
 
@@ -170,7 +177,9 @@ describe("Questionnaire progress and the pre-answered felt question (A-13)", () 
     expect(screen.queryByText(i18n.t("felt.tier2.questions.felt.title"))).toBeNull();
     expect(useTier2DraftStore.getState().answers.felt).toBe("yes");
     expect(mockReplace).toHaveBeenCalledWith(
-      expect.objectContaining({ params: expect.objectContaining({ step: String(FELT_INDEX + 1) }) }),
+      expect.objectContaining({
+        params: expect.objectContaining({ step: String(FELT_INDEX + 1) }),
+      }),
     );
   });
 

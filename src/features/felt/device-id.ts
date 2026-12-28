@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 
+import { saveMakingRoom } from "@/lib/save-making-room";
+
 /**
  * Anonymous per-install device id (D8 identity model; the v1 spec §5.2:
  * "Identity: anonymous per-install device ID (required on every report)").
@@ -26,7 +28,9 @@ async function resolveDeviceId(): Promise<string> {
     return existing;
   }
   const generated = Crypto.randomUUID();
-  await AsyncStorage.setItem(DEVICE_ID_STORAGE_KEY, generated);
+  // Not saved (a full browser storage): it holds until the app closes; a
+  // report must never fail over it.
+  await saveMakingRoom(DEVICE_ID_STORAGE_KEY, generated);
   return generated;
 }
 

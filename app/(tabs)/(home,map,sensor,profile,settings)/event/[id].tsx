@@ -26,6 +26,7 @@ import {
 import {
   FELT_PILL_CLEARANCE,
   FeltReportPill,
+  NOT_FELT_LEVEL,
   useOwnQueueItemForEvent,
 } from "@/features/felt";
 // Deep imports: the eventhub index would also bring the whole hub screen.
@@ -42,6 +43,7 @@ import { ShareButton, shareIdFor } from "@/features/share";
 import { RiskSection, ShakeMapSection } from "@/features/shakemap";
 import { directionProps, directionStyle } from "@/i18n";
 import { localizeDigits } from "@/lib/format-numbers";
+import { useScreenFocused } from "@/lib/use-screen-focused";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { useTabBarScroll } from "@/features/tab-bar";
 
@@ -65,7 +67,7 @@ import { useTabBarScroll } from "@/features/tab-bar";
  *    normalize it (`supabase-event.ts`).
  *  - **A provider id** (old links, a notification payload, a feed row that
  *    still only carries one) — resolved the existing way (cache, else the
- *    USGS `byId` fetch), then `router.replace`d to `/event/<bml>` the
+ *    USGS `byId` fetch), then the address becomes `/event/<bml>` the
  *    moment a bml id is known for it, either instantly from the static
  *    curated-event alias (no network) or from `useBumelerzeId`'s Supabase
  *    lookup. The screen renders fully at the OLD url while that resolves —
@@ -162,14 +164,26 @@ export default function EventDetailScreen() {
   // URL hygiene only (this file's own header doc comment) — never a loading
   // gate; the screen already has everything it needs to render fully at
   // the OLD (provider-id) url the instant `displayBumelerzeId` is known.
+  // The same screen keeps running under its new address (`setParams`, not a
+  // replace: that made a new screen, and a tap on the old one was lost), and
+  // not while the felt report opened from here is in front (review FR-11).
+  const focused = useScreenFocused();
   useEffect(() => {
-    if (!routeIsBumelerzeId && displayBumelerzeId && gate.mode === "show") {
+    if (focused && !routeIsBumelerzeId && displayBumelerzeId && gate.mode === "show") {
       if (event) {
         keepEventForBumelerzeId(queryClient, event, displayBumelerzeId);
       }
-      router.replace(`/event/${displayBumelerzeId}`);
+      router.setParams({ id: displayBumelerzeId });
     }
-  }, [routeIsBumelerzeId, displayBumelerzeId, gate.mode, router, event, queryClient]);
+  }, [
+    focused,
+    routeIsBumelerzeId,
+    displayBumelerzeId,
+    gate.mode,
+    router,
+    event,
+    queryClient,
+  ]);
 
   // Local-only lookup (D8, brief point 4): this device's own queued
   // report for this event, if any — there is no backend to ask for a
@@ -315,8 +329,12 @@ export default function EventDetailScreen() {
                 // — not straight into the deeper questionnaire, which is
                 // reachable from window 3 itself if the user wants to go
                 // further.
+                // "Not felt" is not asked about damage (D-d): the comment.
                 router.push({
-                  pathname: "/felt-report/damage",
+                  pathname:
+                    ownReport.tier1.cartoonLevel === NOT_FELT_LEVEL
+                      ? "/felt-report/details"
+                      : "/felt-report/damage",
                   params: {
                     feltReportId: ownReport.tier1.reportId,
                     eventId: event.id,

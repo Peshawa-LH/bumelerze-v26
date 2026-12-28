@@ -15,6 +15,7 @@ import { AppState, Platform, type AppStateStatus } from "react-native";
 
 // Type only: the NetInfo adapter itself is handed in by app/_layout.tsx, so
 // importing this module never loads a native module (tests, web).
+import { QUERY_CACHE_KEY } from "@/lib/query-cache-key";
 import type { DeviceConnectivitySubscribe } from "@/lib/device-connectivity";
 import { keepLastGoodData, persistLastGoodData } from "@/lib/persist-filter";
 import { trackPersisterSaves, type TrackedPersister } from "@/lib/session-query-cache";
@@ -73,7 +74,6 @@ function ensureAppStateListenerAttached(): void {
   AppState.addEventListener("change", onAppStateChange);
 }
 
-const QUERY_CACHE_KEY = "bumelerze.react-query-cache";
 /** Cached data older than this is dropped on cold start rather than shown as
  * "fresh" — a week is generous for an earthquake feed cache and matches the
  * region feed's own 30-day query window loosely (stale-but-plausible). */

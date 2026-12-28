@@ -29,6 +29,7 @@ const mockReplace = jest.fn();
 const mockNavigate = jest.fn();
 let mockRouteId = "bml20260a02";
 
+jest.mock("@/lib/use-screen-focused", () => ({ useScreenFocused: () => true }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router");
   return {

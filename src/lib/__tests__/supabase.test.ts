@@ -167,7 +167,11 @@ describe("getSupabaseClient in a review-safe (read-only) build", () => {
       const init = { method: "POST" };
       const url = "https://example.supabase.co/auth/v1/signup";
       await expect(options.global.fetch(url, init)).resolves.toBe(answer);
-      expect(realFetch).toHaveBeenCalledWith(url, init);
+      // Unchanged, but for the time limit's own signal.
+      expect(realFetch).toHaveBeenCalledWith(url, {
+        ...init,
+        signal: expect.any(AbortSignal),
+      });
     } finally {
       global.fetch = originalFetch;
     }

@@ -146,6 +146,8 @@ async function attempt(step: () => unknown): Promise<void> {
 export async function clearPersonalDataOnDevice(): Promise<void> {
   await attempt(discardHandover);
   await attempt(clearFeltQueue);
+  // An unfinished or just sent report is kept in memory for the browser's Back.
+  await attempt(() => useTier2DraftStore.getState().reset());
   await attempt(clearFeedbackQueue);
   await attempt(clearCheckIns);
   await attempt(clearHomePhotoQueue);

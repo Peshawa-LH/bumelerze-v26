@@ -2,11 +2,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import { AppState, type AppStateStatus } from "react-native";
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
 import { releaseDurablePhoto } from "@/lib/durable-photo-uri";
-import { isSupabaseConfigured } from "@/lib/supabase";
 import { restoreQueue } from "@/lib/resume-interrupted";
+import { saveMakingRoom } from "@/lib/save-making-room";
+import { isSupabaseConfigured } from "@/lib/supabase";
+import { withTimeLimit } from "@/lib/time-limit";
 
 import { getDeviceId } from "./device-id";
 // A real (value) import, not `import type` — this IS the transport we want
@@ -218,6 +220,25 @@ function computeBackoffMs(attempts: number): number {
   return Math.min(INITIAL_BACKOFF_MS * 2 ** attempts, MAX_BACKOFF_MS);
 }
 
+/** Stands for a photo that is on the server ("My reports" says one was
+ * attached). */
+export const SENT_PHOTO_URI = "sent";
+
+/** On the web a photo is its own bytes (a `data:` uri): once it is on the
+ * server they only fill the browser's small storage. */
+function withoutSentPhotoBytes(item: QueueItem): QueueItem {
+  return item.photoState === "uploaded" && item.tier2?.photoUri?.startsWith("data:")
+    ? { ...item, tier2: { ...item.tier2, photoUri: SENT_PHOTO_URI } }
+    : item;
+}
+
+const queueStorage: StateStorage = {
+  getItem: (name) => AsyncStorage.getItem(name),
+  removeItem: (name) => AsyncStorage.removeItem(name),
+  // Not saved even so: the open app still has the report and sends it.
+  setItem: (name, value) => saveMakingRoom(name, value).then(() => undefined),
+};
+
 interface FeltQueueState {
   items: QueueItem[];
   hasHydrated: boolean;
@@ -259,7 +280,11 @@ export const useFeltQueueStore = create<FeltQueueState>()(
                   state: "queued",
                   attempts: 0,
                   nextRetryAt: null,
-                  photoState: tier2.photoUri ? "pending-upload" : null,
+                  photoState: !tier2.photoUri
+                    ? null
+                    : entry.photoState && entry.tier2?.photoUri === tier2.photoUri
+                      ? entry.photoState
+                      : "pending-upload",
                 }
               : entry,
           ),
@@ -267,8 +292,8 @@ export const useFeltQueueStore = create<FeltQueueState>()(
     }),
     {
       name: QUEUE_STORAGE_KEY,
-      storage: createJSONStorage(() => AsyncStorage),
-      partialize: (state) => ({ items: state.items }),
+      storage: createJSONStorage(() => queueStorage),
+      partialize: (state) => ({ items: state.items.map(withoutSentPhotoBytes) }),
       // A send cut off by the app closing goes again (it stayed unsent).
       merge: restoreQueue,
       onRehydrateStorage: () => (state) => {
@@ -383,15 +408,23 @@ export async function enqueueTier2Report(
     );
   }
 
+  // Sent a second time (the browser's Back after "Thank you"): the server
+  // replaces the answers, but the comment is a row of its own under this id,
+  // so an unchanged one keeps it and is not posted twice.
+  const before = tier1Item.tier2;
   const tier2: Tier2Report = {
-    detailId: Crypto.randomUUID(),
+    detailId:
+      before && before.answers.comment === input.answers.comment
+        ? before.detailId
+        : Crypto.randomUUID(),
     feltReportId: input.feltReportId,
     // Copied from the tier-1 record, not re-collected — felt_comments needs
     // its own device_id (2026-08-16 comment-upload-gap fix); see
     // Tier2Report.deviceId's own doc.
     deviceId: tier1Item.tier1.deviceId,
     answers: input.answers,
-    photoUri: input.photoUri ?? null,
+    photoUri:
+      input.photoUri ?? (before?.photoUri === SENT_PHOTO_URI ? SENT_PHOTO_URI : null),
     createdAt: Date.now(),
   };
 
@@ -404,6 +437,19 @@ export async function enqueueTier2Report(
 // ---------------------------------------------------------------------------
 // Processing (retry/backoff)
 // ---------------------------------------------------------------------------
+
+/**
+ * The most one report may take. Reports go one at a time, so one that never
+ * answered held every later one back (review finding FR-7). Longer than the
+ * limit of a single request (src/lib/fetch-time-limit.ts), since a send can
+ * be a sign-in and three requests; sending again is harmless, the server
+ * knows a report by its id.
+ */
+export const FELT_SEND_TIME_LIMIT_MS = 60_000;
+
+function limited(send: Promise<TransportResult>): Promise<TransportResult> {
+  return withTimeLimit(send, FELT_SEND_TIME_LIMIT_MS);
+}
 
 let isProcessing = false;
 /**
@@ -487,18 +533,20 @@ export async function processQueue(
             // server (offline at the tap, or its first try failed). Send the
             // first part FIRST: the details row needs it to exist, and only
             // the first part carries the event link (review note 3.1).
-            result = await transport.submitTier1(item.tier1);
+            result = await limited(transport.submitTier1(item.tier1));
             if (result.outcome === "submitted") {
               firstPartOnServer = true;
               _patchItem(reportId, {
                 tier1: { ...item.tier1, submittedAt: Date.now() },
               });
-              result = await transport.submitTier2(item.tier2);
+              result = await limited(transport.submitTier2(item.tier2));
             }
           } else {
-            result = item.tier2
-              ? await transport.submitTier2(item.tier2)
-              : await transport.submitTier1(item.tier1);
+            result = await limited(
+              item.tier2
+                ? transport.submitTier2(item.tier2)
+                : transport.submitTier1(item.tier1),
+            );
           }
 
           // Details attached WHILE this send was in flight must not be marked
@@ -559,7 +607,8 @@ export async function processQueue(
               state: "failed",
               attempts,
               nextRetryAt:
-                Date.now() + (result.retryable ? computeBackoffMs(attempts) : MAX_BACKOFF_MS),
+                Date.now() +
+                (result.retryable ? computeBackoffMs(attempts) : MAX_BACKOFF_MS),
             });
           }
         } catch {
@@ -739,10 +788,14 @@ export const WITHDRAW_WAIT_FOR_SEND_MS = 15_000;
 
 /** The item once no send is in flight for it (at once when none is);
  * still "syncing" if the send has not finished within `timeoutMs`. */
-function waitUntilNotSyncing(reportId: string, timeoutMs: number): Promise<QueueItem | null> {
+function waitUntilNotSyncing(
+  reportId: string,
+  timeoutMs: number,
+): Promise<QueueItem | null> {
   const read = () =>
-    useFeltQueueStore.getState().items.find((entry) => entry.tier1.reportId === reportId) ??
-    null;
+    useFeltQueueStore
+      .getState()
+      .items.find((entry) => entry.tier1.reportId === reportId) ?? null;
   const current = read();
   if (!current || current.state !== "syncing") {
     return Promise.resolve(current);

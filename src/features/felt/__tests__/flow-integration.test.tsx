@@ -62,6 +62,9 @@ jest.mock("expo-location", () => ({
   getCurrentPositionAsync: () => Promise.resolve(null),
 }));
 
+// The tests tap faster than a person; the guard has its own test.
+jest.mock("../tap-guard", () => ({ takeFlowTap: jest.fn(() => true) }));
+
 jest.mock("expo-crypto", () => ({
   randomUUID: () => {
     const g = globalThis as { __flowTestUuidCounter?: number };

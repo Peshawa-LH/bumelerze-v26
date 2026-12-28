@@ -42,9 +42,18 @@ it("[APP-04] registers the query cache, its device copy and the provider's save 
   );
   // The clean-up's save must match the provider's, or the restore drops it.
   expect(source).toMatch(/buster: PERSISTED_CACHE_BUSTER,/);
-  expect(source).toMatch(/dehydrateOptions: \{ shouldDehydrateQuery: shouldPersistQuery \}/);
+  expect(source).toMatch(
+    /dehydrateOptions: \{ shouldDehydrateQuery: shouldPersistQuery \}/,
+  );
 });
 
 it("[A2-7] mounts the Android Back fallback: nothing beneath the screen -> Home", () => {
   expect(source).toMatch(/^\s+useHardwareBackGoesHome\(\);$/m);
+});
+
+it("[FR-6] sends what waits when the connection returns, on the web too, and keeps trying while open", () => {
+  expect(source).toMatch(
+    /useEffect\(\(\) => onConnectionRegained\(drainOfflineQueues\), \[\]\);/,
+  );
+  expect(source).toMatch(/useEffect\(\(\) => keepRetrying\(sendWaiting\), \[\]\);/);
 });

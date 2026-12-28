@@ -21,6 +21,8 @@ import {
   columnsForWholeWords,
   useCloseFeltFlow,
   CARTOON_LEVELS,
+  NOT_FELT_LEVEL,
+  takeFlowTap,
   decodeEventRegistrationParam,
   enqueueTier1Report,
   LEVEL_ARTWORK,
@@ -91,6 +93,9 @@ export default function Tier1FeltReportScreen() {
   const eventRegistration = decodeEventRegistrationParam(eventReg);
 
   async function handleSelectLevel(level: CartoonLevel) {
+    if (!takeFlowTap()) {
+      return;
+    }
     const report = await enqueueTier1Report({
       cartoonLevel: level,
       location,
@@ -106,6 +111,14 @@ export default function Tier1FeltReportScreen() {
     // VoiceOver ignores).
     AccessibilityInfo.announceForAccessibility(t("felt.tier1.queuedAnnouncement"));
 
+    if (level === NOT_FELT_LEVEL) {
+      // Nothing was felt: no question about damage (review FR-10, D-d).
+      router.replace({
+        pathname: "/felt-report/done",
+        params: { feltReportId: report.reportId, eventId: associatedEventId ?? "" },
+      });
+      return;
+    }
     router.push({
       pathname: "/felt-report/damage",
       params: { feltReportId: report.reportId, eventId: associatedEventId ?? "" },

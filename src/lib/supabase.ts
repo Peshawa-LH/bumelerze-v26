@@ -3,6 +3,7 @@ import { AppState, Platform, type NativeEventSubscription } from "react-native";
 
 import { signInAnonymouslyWithCaptcha } from "@/features/captcha/auth";
 
+import { createTimeLimitedFetch } from "./fetch-time-limit";
 import { createReviewReadonlyFetch, isReviewReadonlyBuild } from "./review-readonly";
 import { createSessionRefreshFetch } from "./session-refresh-fetch";
 import { authStorage } from "./session-storage";
@@ -89,8 +90,9 @@ export function getSupabaseClient(): SupabaseClient | null {
   if (!cachedClient) {
     const url = readSupabaseUrl();
     const anonKey = readSupabaseAnonKey();
-    // Looked up at each call, like supabase-js's own default.
-    const plainFetch: typeof fetch = (input, init) => fetch(input, init);
+    // Looked up at each call, like supabase-js's own default; every request
+    // has a time limit (src/lib/fetch-time-limit.ts).
+    const plainFetch = createTimeLimitedFetch((input, init) => fetch(input, init));
     // isSupabaseConfigured() above already proved both are non-null; the
     // casts here just satisfy the compiler without re-deriving that.
     cachedClient = createClient(url as string, anonKey as string, {

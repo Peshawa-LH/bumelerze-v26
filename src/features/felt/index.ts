@@ -2,6 +2,7 @@ export {
   CARTOON_LEVELS,
   EMPTY_TIER2_ANSWERS,
   FELT_COMMENT_MAX_LENGTH,
+  NOT_FELT_LEVEL,
   SEVERE_DESTRUCTION_THRESHOLD,
   type BuildingDamageGrade,
   type CartoonLevel,
@@ -85,13 +86,14 @@ export {
   type FeltReportDetailInsert,
   type FeltReportInsert,
 } from "./supabase-transport";
+export { takeFlowTap } from "./tap-guard";
 export { LevelTile } from "./components/LevelTile";
 export { DamageTile } from "./components/DamageTile";
 export { DAMAGE_ARTWORK, LEVEL_ARTWORK } from "./artwork";
 export { FeltReportPill, FELT_PILL_CLEARANCE } from "./components/FeltReportPill";
 export { Tier2ScreenShell } from "./components/Tier2ScreenShell";
 export { Tier2OptionButton } from "./components/Tier2OptionButton";
-export { useTier2DraftStore } from "./tier2-draft-store";
+export { sendChosenDamage, useTier2Draft, useTier2DraftStore } from "./tier2-draft-store";
 export { useCloseFeltFlow } from "./use-close-felt-flow";
 export {
   ACCESSIBILITY_FONT_SCALE,

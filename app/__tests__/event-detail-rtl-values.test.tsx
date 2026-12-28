@@ -17,11 +17,17 @@ import { formatCoordinates, isolateNumeric, type Event } from "@/features/events
  * `event-detail-kurdistan-gate.test.tsx`.
  */
 const mockEventId = "rtl-values-event-1";
+jest.mock("@/lib/use-screen-focused", () => ({ useScreenFocused: () => true }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router");
   return {
     ...actual,
-    useRouter: () => ({ push: jest.fn(), replace: jest.fn(), back: jest.fn(), canGoBack: () => false }),
+    useRouter: () => ({
+      push: jest.fn(),
+      replace: jest.fn(),
+      back: jest.fn(),
+      canGoBack: () => false,
+    }),
     useLocalSearchParams: () => ({ id: mockEventId }),
     Stack: Object.assign(() => null, {
       ...actual.Stack,
@@ -74,7 +80,9 @@ jest.mock("@/features/events", () => {
 import EventDetailScreen from "../(tabs)/(home,map,sensor,profile,settings)/event/[id]";
 
 function renderWithProviders(ui: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
   return render(
     <QueryClientProvider client={client}>
       <SafeAreaProvider
@@ -108,17 +116,26 @@ describe("Event Detail: value direction and alignment (B-3)", () => {
     const coordinates = await screen.findByTestId("event-detail-coordinates");
     expect(coordinates.props.children).toBe(formatCoordinates(34.911, 45.959, "ckb"));
     expect(coordinates.props.children).toBe(isolateNumeric("٣٤.٩١١, ٤٥.٩٥٩"));
-    expect(flatStyle(coordinates)).toMatchObject({ writingDirection: "rtl", textAlign: "right" });
+    expect(flatStyle(coordinates)).toMatchObject({
+      writingDirection: "rtl",
+      textAlign: "right",
+    });
 
     const depth = screen.getByTestId("event-detail-depth");
     expect(depth.props.children).toBe(isolateNumeric("١٩.٠ کم"));
-    expect(flatStyle(depth)).toMatchObject({ writingDirection: "rtl", textAlign: "right" });
+    expect(flatStyle(depth)).toMatchObject({
+      writingDirection: "rtl",
+      textAlign: "right",
+    });
 
     const times = screen.getAllByTestId("event-detail-time-value");
     expect(times).toHaveLength(2);
     for (const time of times) {
       // A Sorani sentence ending in "UTC"/a period token, never forced LTR.
-      expect(flatStyle(time)).toMatchObject({ writingDirection: "rtl", textAlign: "right" });
+      expect(flatStyle(time)).toMatchObject({
+        writingDirection: "rtl",
+        textAlign: "right",
+      });
     }
     expect(times[0]?.props.children).toMatch(/UTC$/);
   });
@@ -146,9 +163,15 @@ describe("Event Detail: value direction and alignment (B-3)", () => {
 
     const coordinates = await screen.findByTestId("event-detail-coordinates");
     expect(coordinates.props.children).toBe(isolateNumeric("34.911, 45.959"));
-    expect(flatStyle(coordinates)).toMatchObject({ writingDirection: "ltr", textAlign: "left" });
+    expect(flatStyle(coordinates)).toMatchObject({
+      writingDirection: "ltr",
+      textAlign: "left",
+    });
     for (const time of screen.getAllByTestId("event-detail-time-value")) {
-      expect(flatStyle(time)).toMatchObject({ writingDirection: "ltr", textAlign: "left" });
+      expect(flatStyle(time)).toMatchObject({
+        writingDirection: "ltr",
+        textAlign: "left",
+      });
     }
   });
 });

@@ -1,5 +1,4 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -12,6 +11,9 @@ import {
   DAMAGE_ARTWORK,
   DAMAGE_TYPOLOGIES,
   DamageTile,
+  sendChosenDamage,
+  takeFlowTap,
+  useTier2Draft,
   useTier2DraftStore,
   useTileGridLayout,
   type BuildingDamageGrade,
@@ -42,7 +44,6 @@ export default function DamageReportScreen() {
   const router = useRouter();
   const closeFlow = useCloseFeltFlow();
 
-  const initDraft = useTier2DraftStore((state) => state.initDraft);
   const setAnswer = useTier2DraftStore((state) => state.setAnswer);
   // Both typology grids are 2-column grids at the same gap (`styles.grid`
   // below) and the same horizontal padding, so one measurement covers both
@@ -52,11 +53,7 @@ export default function DamageReportScreen() {
     DAMAGE_TILE_GAP,
   );
 
-  useEffect(() => {
-    if (feltReportId) {
-      initDraft(feltReportId, eventId || null);
-    }
-  }, [feltReportId, eventId, initDraft]);
+  useTier2Draft(feltReportId, eventId);
 
   function goToDetails() {
     router.push({
@@ -66,12 +63,18 @@ export default function DamageReportScreen() {
   }
 
   function handleSelectGrade(typology: DamageTypology, grade: BuildingDamageGrade) {
+    if (!takeFlowTap()) {
+      return;
+    }
     setAnswer("damageTypology", typology);
     setAnswer("buildingDamageLevel", grade);
     goToDetails();
   }
 
   function handleNoDamage() {
+    if (!takeFlowTap()) {
+      return;
+    }
     // Generic shortcut: grade 1 (no visible damage), no typology implied
     // (see `Tier2Answers.damageTypology`'s own doc for why this is distinct
     // from explicitly picking a row's DG1 tile).
@@ -81,6 +84,7 @@ export default function DamageReportScreen() {
   }
 
   function handleClose() {
+    void sendChosenDamage(feltReportId);
     closeFlow();
   }
 

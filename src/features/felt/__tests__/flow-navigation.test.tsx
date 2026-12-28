@@ -30,17 +30,24 @@ import {
 /** The route indices the questionnaire actually shows after window 1: the
  * science-pack order minus the "felt" question, which the window-1 level
  * answers (A-13) — nine screens at indices 0 and 2-9. */
-const ASKED_STEPS = TIER2_QUESTIONS.map((question, index) => (question.field === "felt" ? null : index)).filter(
-  (index): index is number => index !== null,
-);
+const ASKED_STEPS = TIER2_QUESTIONS.map((question, index) =>
+  question.field === "felt" ? null : index,
+).filter((index): index is number => index !== null);
 
 jest.mock("expo-location", () => ({
-  PermissionStatus: { GRANTED: "granted", DENIED: "denied", UNDETERMINED: "undetermined" },
+  PermissionStatus: {
+    GRANTED: "granted",
+    DENIED: "denied",
+    UNDETERMINED: "undetermined",
+  },
   Accuracy: { Balanced: 3 },
   getForegroundPermissionsAsync: () => Promise.resolve({ status: "denied" }),
   getLastKnownPositionAsync: () => Promise.resolve(null),
   getCurrentPositionAsync: () => Promise.resolve(null),
 }));
+// The tests tap faster than a person; the guard has its own test.
+jest.mock("../tap-guard", () => ({ takeFlowTap: jest.fn(() => true) }));
+
 jest.mock("expo-crypto", () => ({
   randomUUID: () => {
     const g = globalThis as { __flowNavUuid?: number };
@@ -54,7 +61,9 @@ jest.mock("expo-image-picker", () => ({
 }));
 // The "Are you safe?" card under "Thank you" has its own tests; it needs a
 // query client this harness does not provide.
-jest.mock("@/features/safe/components/FeltSafeCard", () => ({ FeltSafeCard: () => null }));
+jest.mock("@/features/safe/components/FeltSafeCard", () => ({
+  FeltSafeCard: () => null,
+}));
 
 /* eslint-disable import/first -- after the mocks above */
 import FeltReportLayout from "../../../../app/felt-report/_layout";
@@ -63,6 +72,7 @@ import DamageScreen from "../../../../app/felt-report/damage";
 import DetailsScreen from "../../../../app/felt-report/details";
 import StepScreen from "../../../../app/felt-report/step/[step]";
 import DoneScreen from "../../../../app/felt-report/done";
+import { takeFlowTap } from "../tap-guard";
 /* eslint-enable import/first */
 
 const EVENT_ID = "us7000urmia";
@@ -116,7 +126,9 @@ async function openFromEventPage() {
 
 async function tapLevel(level: number) {
   await fireEvent.press(
-    await screen.findByLabelText(`${level}. ${i18n.t(`felt.tier1.levels.${level}.label`)}`),
+    await screen.findByLabelText(
+      `${level}. ${i18n.t(`felt.tier1.levels.${level}.label`)}`,
+    ),
   );
 }
 
@@ -351,5 +363,40 @@ describe("felt-report flow and Android's Back button", () => {
     await pressHardwareBack();
     expect(app.getPathname()).toBe(`/event/${EVENT_ID}`);
     expect(items()).toHaveLength(1);
+  });
+
+  it("[FR-4] a double tap on a level opens the damage window and picks nothing there", async () => {
+    await openApp("/event/evt");
+    await openFromEventPage();
+    jest.mocked(takeFlowTap).mockReturnValueOnce(true).mockReturnValueOnce(false);
+    await tapLevel(6);
+    await pressButton(i18n.t("felt.damage.noDamage.label"));
+    expect(await screen.findByText(i18n.t("felt.damage.title"))).toBeTruthy();
+    expect(screen.queryByText(i18n.t("felt.details.title"))).toBeNull();
+    expect(useTier2DraftStore.getState().answers.buildingDamageLevel).toBeNull();
+  });
+
+  it("[FR-8] Close on the last window sends the chosen damage, not a comment that was never submitted", async () => {
+    await openApp("/event/evt");
+    await openFromEventPage();
+    await tapLevel(6);
+    await pressButton(i18n.t("felt.damage.noDamage.label"));
+    const input = await screen.findByPlaceholderText(
+      i18n.t("felt.details.commentPlaceholder"),
+    );
+    await fireEvent.changeText(input, "Not finished");
+    await fireEvent(input, "blur");
+    await pressButton(i18n.t("felt.tier1.close"));
+    expect(items()[0]?.tier2?.answers.buildingDamageLevel).toBe(1);
+    expect(items()[0]?.tier2?.answers.comment).toBeNull();
+  });
+
+  it("[FR-10] 'Not felt' is not asked about damage: straight to Thank you", async () => {
+    await openApp("/event/evt");
+    await openFromEventPage();
+    await tapLevel(1);
+    expect(await screen.findByText(i18n.t("felt.done.title"))).toBeTruthy();
+    expect(items()).toHaveLength(1);
+    expect(items()[0]?.tier2).toBeNull();
   });
 });

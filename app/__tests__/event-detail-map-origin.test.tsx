@@ -24,6 +24,7 @@ const mockScreenOptions = jest.fn();
 const mockEventId = "map-origin-test-event-1";
 let mockOrigin: string | undefined;
 
+jest.mock("@/lib/use-screen-focused", () => ({ useScreenFocused: () => true }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router");
   return {

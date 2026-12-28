@@ -36,6 +36,9 @@ const routeParams = { feltReportId: "unset", eventId: "evt-1" };
 
 const mockCloseFlow = jest.fn();
 
+// The tests tap faster than a person; the guard has its own test.
+jest.mock("../tap-guard", () => ({ takeFlowTap: jest.fn(() => true) }));
+
 jest.mock("expo-router", () => ({
   // The flow closes through its parent stack entry (useCloseFeltFlow).
   useNavigation: () => ({
@@ -248,9 +251,8 @@ describe("Window 3 — details screen (comment + photo + submit)", () => {
       }),
     );
 
-    // The draft is cleared after a successful submit, same as the old
-    // tier-2 comment screen used to do.
-    expect(useTier2DraftStore.getState().feltReportId).toBeNull();
+    // Kept for the browser's Back after "Thank you" (FR-5).
+    expect(useTier2DraftStore.getState().answers.comment).not.toBeNull();
   });
 
   it("the comment box stops at the server's limit (felt_comments.body, at most 2000 characters)", async () => {

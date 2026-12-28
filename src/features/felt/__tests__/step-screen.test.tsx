@@ -44,6 +44,9 @@ jest.mock("expo-router", () => ({
   }),
 }));
 
+// The tests tap faster than a person; the guard has its own test.
+jest.mock("../tap-guard", () => ({ takeFlowTap: jest.fn(() => true) }));
+
 jest.mock("expo-crypto", () => ({
   randomUUID: () => {
     const g = globalThis as { __stepTestUuidCounter?: number };
@@ -162,7 +165,8 @@ describe("Questionnaire step screen (Q1-Q9 + Q11, Q10 removed)", () => {
         params: expect.objectContaining({ feltReportId: routeParams.feltReportId }),
       }),
     );
-    expect(useTier2DraftStore.getState().feltReportId).toBeNull();
+    // Kept for the browser's Back after "Thank you" (FR-5).
+    expect(useTier2DraftStore.getState().feltReportId).toBe(routeParams.feltReportId);
   });
 
   it("Skip on the last question still submits (every question is independently skippable)", async () => {

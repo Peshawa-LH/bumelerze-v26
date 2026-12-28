@@ -31,6 +31,9 @@ let mockSearchParams: Record<string, string | undefined> = {};
 
 const mockCloseFlow = jest.fn();
 
+// The tests tap faster than a person; the guard has its own test.
+jest.mock("../tap-guard", () => ({ takeFlowTap: jest.fn(() => true) }));
+
 jest.mock("expo-router", () => ({
   // The flow closes through its parent stack entry (useCloseFeltFlow).
   useNavigation: () => ({

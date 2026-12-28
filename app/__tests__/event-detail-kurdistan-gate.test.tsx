@@ -17,6 +17,7 @@ import type { Event } from "@/features/events";
 const mockPush = jest.fn();
 const mockScreenOptions = jest.fn();
 const mockEventId = "gate-test-event-1";
+jest.mock("@/lib/use-screen-focused", () => ({ useScreenFocused: () => true }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router");
   return {

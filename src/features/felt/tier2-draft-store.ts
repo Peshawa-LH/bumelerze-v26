@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { create } from "zustand";
 
+import { enqueueTier2Report, SENT_PHOTO_URI, useFeltQueueStore } from "./queue";
 import { EMPTY_TIER2_ANSWERS, type Tier2Answers } from "./types";
 
 /**
@@ -24,7 +26,9 @@ interface Tier2DraftState {
   /** Starts (or resumes) a draft for a given tier-1 report. Re-entering
    * with the SAME `feltReportId` (e.g. the user pressed back mid-flow and
    * came forward again) keeps whatever answers are already collected; a
-   * different id always starts a fresh draft. */
+   * different id starts from what that report already sent (the browser's
+   * Back after "Thank you" and a reload), else empty: sending again replaces
+   * the answers on the server, so an empty start wiped them (FR-5). */
   initDraft: (feltReportId: string, eventId: string | null) => void;
   setAnswer: <K extends keyof Tier2Answers>(field: K, value: Tier2Answers[K]) => void;
   setPhotoUri: (photoUri: string | null) => void;
@@ -40,7 +44,15 @@ export const useTier2DraftStore = create<Tier2DraftState>((set, get) => ({
     if (get().feltReportId === feltReportId) {
       return;
     }
-    set({ feltReportId, eventId, answers: EMPTY_TIER2_ANSWERS, photoUri: null });
+    const sent = useFeltQueueStore
+      .getState()
+      .items.find((item) => item.tier1.reportId === feltReportId)?.tier2;
+    set({
+      feltReportId,
+      eventId,
+      answers: sent?.answers ?? EMPTY_TIER2_ANSWERS,
+      photoUri: sent && sent.photoUri !== SENT_PHOTO_URI ? sent.photoUri : null,
+    });
   },
   setAnswer: (field, value) =>
     set((state) => ({ answers: { ...state.answers, [field]: value } })),
@@ -53,3 +65,43 @@ export const useTier2DraftStore = create<Tier2DraftState>((set, get) => ({
       photoUri: null,
     }),
 }));
+
+/** The draft of the report a window belongs to, once the reports kept on the
+ * device have been read (after a reload that takes a moment). */
+export function useTier2Draft(
+  feltReportId: string | undefined,
+  eventId: string | undefined,
+): void {
+  const initDraft = useTier2DraftStore((state) => state.initDraft);
+  const ready = useFeltQueueStore((state) => state.hasHydrated);
+  useEffect(() => {
+    if (ready && feltReportId) {
+      initDraft(feltReportId, eventId || null);
+    }
+  }, [ready, feltReportId, eventId, initDraft]);
+}
+
+/**
+ * "Close" after the damage was chosen: the choice goes with the report, as
+ * the level already did (review finding FR-8, D-c). A comment or a photo goes
+ * only with "Submit": others can read those. Nothing to do when nothing was
+ * chosen, or when details were sent before (they would replace those).
+ */
+export async function sendChosenDamage(feltReportId: string | undefined): Promise<void> {
+  const draft = useTier2DraftStore.getState();
+  if (!feltReportId || draft.feltReportId !== feltReportId) {
+    return;
+  }
+  const { buildingDamageLevel, damageTypology } = draft.answers;
+  const item = useFeltQueueStore
+    .getState()
+    .items.find((entry) => entry.tier1.reportId === feltReportId);
+  draft.reset();
+  if (!item || item.tier2 || buildingDamageLevel === null) {
+    return;
+  }
+  await enqueueTier2Report({
+    feltReportId,
+    answers: { ...EMPTY_TIER2_ANSWERS, buildingDamageLevel, damageTypology },
+  });
+}

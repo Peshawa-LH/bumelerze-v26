@@ -41,6 +41,7 @@ const mockScreenOptions = jest.fn();
 // their name is `mock`-prefixed; a consistency test below asserts this
 // stays equal to the real fixture constant.
 const mockEventId = "fixture-chamchamal-20260813";
+jest.mock("@/lib/use-screen-focused", () => ({ useScreenFocused: () => true }));
 jest.mock("expo-router", () => {
   const actual = jest.requireActual("expo-router");
   return {

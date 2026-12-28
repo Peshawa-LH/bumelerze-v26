@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import * as ImagePicker from "expo-image-picker";
 
 import { KEYBOARD_AWARE_SCROLL } from "@/lib/keyboard-scroll";
@@ -18,6 +18,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   enqueueTier2Report,
+  sendChosenDamage,
+  takeFlowTap,
+  useTier2Draft,
   FELT_COMMENT_MAX_LENGTH,
   useCloseFeltFlow,
   useTier2DraftStore,
@@ -55,18 +58,14 @@ export default function DetailsReportScreen() {
   const setAnswer = useTier2DraftStore((state) => state.setAnswer);
   const photoUri = useTier2DraftStore((state) => state.photoUri);
   const setPhotoUri = useTier2DraftStore((state) => state.setPhotoUri);
-  const resetDraft = useTier2DraftStore((state) => state.reset);
-  const initDraft = useTier2DraftStore((state) => state.initDraft);
 
-  const [comment, setComment] = useState(answers.comment ?? "");
+  // What is being typed; until then what the draft holds.
+  const [typed, setComment] = useState<string | null>(null);
+  const comment = typed ?? answers.comment ?? "";
   // A photo that could not be re-saved without its location (audit APP-10).
   const [photoRefused, setPhotoRefused] = useState(false);
 
-  useEffect(() => {
-    if (feltReportId) {
-      initDraft(feltReportId, eventId || null);
-    }
-  }, [feltReportId, eventId, initDraft]);
+  useTier2Draft(feltReportId, eventId);
 
   function commitComment() {
     setAnswer("comment", comment.trim().length > 0 ? comment.trim() : null);
@@ -105,6 +104,9 @@ export default function DetailsReportScreen() {
   }
 
   function handleAddMoreDetail() {
+    if (!takeFlowTap()) {
+      return;
+    }
     commitComment();
     router.push({
       pathname: "/felt-report/step/[step]",
@@ -113,6 +115,9 @@ export default function DetailsReportScreen() {
   }
 
   async function handleSubmit() {
+    if (!takeFlowTap()) {
+      return;
+    }
     commitComment();
     const finalComment = comment.trim().length > 0 ? comment.trim() : null;
     await enqueueTier2Report({
@@ -120,7 +125,8 @@ export default function DetailsReportScreen() {
       answers: { ...answers, comment: finalComment },
       photoUri,
     });
-    resetDraft();
+    // The draft stays: the browser's Back after "Thank you" shows what was
+    // sent, not an empty form (FR-5). The next report starts its own.
     router.replace({
       pathname: "/felt-report/done",
       params: { feltReportId, eventId: eventId ?? "" },
@@ -128,7 +134,7 @@ export default function DetailsReportScreen() {
   }
 
   function handleClose() {
-    resetDraft();
+    void sendChosenDamage(feltReportId);
     closeFlow();
   }
 
