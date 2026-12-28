@@ -24,7 +24,15 @@ import { formatCount } from "../people/format";
 import { useSignedPhotos } from "../photos/queries";
 import type { PhotoQueueTransport } from "../photos/transport";
 import { useAdminAccess } from "../queries";
-import { ToolCard, ToolSectionTitle, ToolPage, useTextDir } from "../ui";
+import {
+  ToolCard,
+  ToolSectionTitle,
+  ToolPage,
+  useTextDir,
+  NoAccess,
+  loadFailed,
+  LoadError,
+} from "../ui";
 import { ExcludeSheet, feltReviewErrorText, needsRefetch } from "./ExcludeSheet";
 import { useAdminFeltReports, useFeltFind, useFeltReportActions } from "./queries";
 import {
@@ -100,13 +108,7 @@ export function FeltReportsContent({
   const alert = [typography.bodyMeta, dir, { color: colors.status.danger }];
 
   if (!allowed) {
-    return access.isLoading ? null : (
-      <ToolPage testID="felt-reports-page">
-        <Text style={meta} testID="felt-reports-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </ToolPage>
-    );
+    return <NoAccess access={access} testID="felt-reports-no-access" />;
   }
 
   function firstLine(row: AdminFeltReport): string {
@@ -298,14 +300,12 @@ export function FeltReportsContent({
           />
           {found.isLoading ? (
             <Text style={meta}>{t("eventDetail.loading")}</Text>
-          ) : found.isError ? (
-            <Text
-              accessibilityRole="alert"
-              style={alert}
+          ) : loadFailed(found) ? (
+            <LoadError
+              text={communityErrorText(t, found.error)}
+              onRetry={found.refetch}
               testID="felt-reports-find-error"
-            >
-              {communityErrorText(t, found.error)}
-            </Text>
+            />
           ) : found.data && found.data.length === 0 ? (
             <Text style={meta} testID="felt-reports-found-empty">
               {query.trim() === ""
@@ -367,7 +367,7 @@ export function FeltReportsContent({
         </Text>
       ) : null}
 
-      {list.isError ? (
+      {loadFailed(list) ? (
         <View style={{ gap: spacing[1] }}>
           <Text accessibilityRole="alert" style={alert} testID="felt-reports-list-error">
             {communityErrorText(t, list.error)}
@@ -696,6 +696,7 @@ const styles = StyleSheet.create({
   search: { minHeight: 48, borderWidth: 1, borderRadius: 10 },
   found: { borderWidth: 1, borderRadius: 12, minHeight: 48 },
   mark: {
+    maxWidth: "100%",
     alignSelf: "flex-start",
     minHeight: 32,
     borderWidth: 1,

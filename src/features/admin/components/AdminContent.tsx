@@ -1,10 +1,8 @@
 import { useRouter, type Href } from "expo-router";
 import type Ionicons from "@expo/vector-icons/Ionicons";
-import { Text } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import type { EventHubTransport } from "@/features/eventhub/transport";
-import { useTheme } from "@/theme";
 import { formatCount } from "../people/format";
 import { useAdminAccess } from "../queries";
 import { SourceStatusCard } from "../sources/SourceStatusCard";
@@ -13,7 +11,7 @@ import { useAdminHomeState } from "../home/queries";
 import { useToolCounts } from "../tools/queries";
 import type { HomeAdminTransport } from "../home/transport";
 import type { ToolCountsTransport } from "../tools/transport";
-import { ToolPage, ToolTile, ToolTileGrid } from "../ui";
+import { ToolPage, ToolTile, ToolTileGrid, NoAccess } from "../ui";
 
 interface Tile {
   key: string;
@@ -52,7 +50,6 @@ export function AdminContent({
   homeTransport?: HomeAdminTransport;
 }) {
   const { t, i18n } = useTranslation();
-  const { colors, typography } = useTheme();
   const router = useRouter();
   const access = useAdminAccess(hubTransport);
   const counts = useToolCounts(access.any, countsTransport).data;
@@ -258,14 +255,7 @@ export function AdminContent({
 
   return (
     <ToolPage testID="admin-launcher">
-      {access.any || access.isLoading ? null : (
-        <Text
-          testID="admin-no-access"
-          style={[typography.bodyDefault, { color: colors.text.secondary }]}
-        >
-          {t("community.errors.forbidden")}
-        </Text>
-      )}
+      {access.any ? null : <NoAccess access={access} testID="admin-no-access" />}
       {access.has("stats.read") ? (
         <SourceStatusCard transport={sourcesTransport} />
       ) : null}

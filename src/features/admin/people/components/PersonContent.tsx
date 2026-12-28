@@ -33,7 +33,7 @@ import type { PeopleTransport } from "../transport";
 import type { PersonDetail } from "../types";
 import { generateTempPassword } from "../../temp-password";
 import { GRANTABLE_RANKS, type GrantableRank } from "../../types";
-import { ActionGrid, GridButton, ToolCard, ToolSectionTitle } from "../../ui";
+import { ActionGrid, GridButton, ToolCard, ToolSectionTitle, NoAccess } from "../../ui";
 import { BadgeSheet } from "./BadgeSheet";
 import { PersonHistory } from "./PersonHistory";
 import { PersonNotes } from "./PersonNotes";
@@ -86,13 +86,7 @@ export function PersonContent({
   } as const;
 
   if (!access.canViewPeople) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="person-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="person-no-access" />;
   }
   if (person.isLoading) {
     return (
@@ -297,10 +291,17 @@ function PersonBody({
     });
   }
 
-  async function lift(restrictionId: string) {
-    await run(async () => {
-      await restrictionActions.lift(restrictionId);
-      snackbar.show({ message: t("snackbar.limitLifted") });
+  function askLift(restrictionId: string) {
+    confirmDialog({
+      title: t("restrictions.list.liftTitle", { name }),
+      message: t("restrictions.list.liftMessage"),
+      confirmLabel: t("restrictions.list.lift"),
+      cancelLabel: t("eventHub.thread.cancel"),
+      onConfirm: () =>
+        void run(async () => {
+          await restrictionActions.lift(restrictionId);
+          snackbar.show({ message: t("snackbar.limitLifted") });
+        }),
     });
   }
 
@@ -443,7 +444,7 @@ function PersonBody({
             icon="lock-open-outline"
             label={t("admin.person.actions.lift")}
             disabled={busy}
-            onPress={() => void lift((activeLimits[0] as { restrictionId: string }).restrictionId)}
+            onPress={() => askLift((activeLimits[0] as { restrictionId: string }).restrictionId)}
             testID="person-action-lift"
           />
         ) : null}
@@ -808,7 +809,7 @@ function PersonBody({
                     <ActionButton
                       label={t("restrictions.list.lift")}
                       disabled={busy}
-                      onPress={() => void lift(r.restrictionId)}
+                      onPress={() => askLift(r.restrictionId)}
                       testID={`person-limit-lift-${r.restrictionId}`}
                     />
                   ) : null}
@@ -855,9 +856,9 @@ const styles = StyleSheet.create({
   name: { flexShrink: 1 },
   badgeRow: { flexDirection: "row", alignItems: "center", minHeight: 44 },
   badgeName: { flex: 1 },
-  line: { gap: 2 },
+  line: { gap: 2, flexShrink: 1 },
   lineLabel: { fontWeight: "600" },
   lineValue: { flexShrink: 1 },
-  idRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  idRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 8 },
   card: { borderWidth: 1, borderRadius: 12 },
 });

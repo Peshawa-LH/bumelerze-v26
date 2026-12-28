@@ -391,6 +391,14 @@ describe("Admin > People > person", () => {
       await act(async () => {
         fireEvent.press(screen.getByTestId("person-action-lift"));
       });
+      // AD-6: it asks first.
+      expect(restrictions.lift).not.toHaveBeenCalled();
+      expect(mockConfirm).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "Lift the limit of Aso Kareem?" }),
+      );
+      await act(async () => {
+        (mockConfirm.mock.lastCall?.[0] as { onConfirm: () => void }).onConfirm();
+      });
       await waitFor(() => expect(restrictions.lift).toHaveBeenCalledWith("r1"));
       expect(await screen.findByText("Limit lifted")).toBeTruthy();
     });

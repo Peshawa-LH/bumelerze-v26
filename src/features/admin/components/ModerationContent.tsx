@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { SettingsGroup } from "@/features/account/components/SettingsGroup";
@@ -14,7 +14,7 @@ import type { InboxTransport } from "../inbox/transport";
 import { formatCount } from "../people/format";
 import { useAdminAccess } from "../queries";
 import type { AdminTransport } from "../transport";
-import { ToolPage } from "../ui";
+import { ToolPage, NoAccess } from "../ui";
 import { ModerationQueueSection } from "./ModerationQueueSection";
 import { PostCommentQueueSection } from "./PostCommentQueueSection";
 import { ReportedPostsSection } from "./ReportedPostsSection";
@@ -42,7 +42,7 @@ export function ModerationContent({
   postCommentsTransport?: PostCommentsTransport;
 }) {
   const { t, i18n } = useTranslation();
-  const { colors, typography, spacing } = useTheme();
+  const { spacing } = useTheme();
   const router = useRouter();
   const access = useAdminAccess(hubTransport);
   const counts = useInboxCounts(access.canModeratePhotos, inboxTransport);
@@ -55,16 +55,7 @@ export function ModerationContent({
   const allowed = access.canModerate || access.canModeratePhotos || access.canRestrict;
 
   if (!allowed) {
-    return access.isLoading ? null : (
-      <ToolPage testID="moderation-page">
-        <Text
-          testID="moderation-no-access"
-          style={[typography.bodyDefault, { color: colors.text.secondary }]}
-        >
-          {t("community.errors.forbidden")}
-        </Text>
-      </ToolPage>
-    );
+    return <NoAccess access={access} testID="moderation-no-access" />;
   }
 
   return (

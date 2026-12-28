@@ -26,6 +26,10 @@ jest.mock("@/lib/supabase", () => ({
   isSupabaseConfigured: () => true,
   getSupabaseClient: () => null,
 }));
+const mockConfirm = jest.fn();
+jest.mock("@/lib/dialogs", () => ({
+  confirmDialog: (options: { onConfirm: () => void }) => mockConfirm(options),
+}));
 jest.mock("@/features/account/use-account", () => ({
   useAccount: () => ({ status: "account", userId: "admin-1" }),
 }));
@@ -102,6 +106,45 @@ describe("Admin > Home screen (B2.6 stage 1)", () => {
     }
   });
 
+  it("[AD-3] says that it cannot see what is on Home, and posts nothing blindly", async () => {
+    const t = transport();
+    t.fetchState.mockRejectedValueOnce(new CommunityError("network", "x"));
+    await render(["home.manage"], t);
+    expect(
+      await screen.findByTestId("home-admin-state-failed", {}, FIRST_PAINT),
+    ).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId("home-admin-text-en"), "Hello");
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("home-admin-post"));
+    });
+    expect(t.postNotice).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("home-admin-state-failed-retry"));
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("home-admin-state-failed")).toBeNull(),
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("home-admin-post"));
+    });
+    expect(t.postNotice).toHaveBeenCalledTimes(1);
+  });
+
+  it("[AD-7] tries the earthquake search again", async () => {
+    const t = transport();
+    t.findEvents.mockRejectedValueOnce(new CommunityError("network", "x"));
+    await render(["home.manage"], t);
+    const again = await screen.findByTestId(
+      "home-admin-find-error-retry",
+      {},
+      FIRST_PAINT,
+    );
+    await act(async () => {
+      fireEvent.press(again);
+    });
+    await waitFor(() => expect(screen.queryByTestId("home-admin-find-error")).toBeNull());
+  });
+
   it("refuses to post with no text, before asking the server", async () => {
     const t = await render(["home.manage"]);
     await act(async () => {
@@ -166,6 +209,9 @@ describe("Admin > Home screen (B2.6 stage 1)", () => {
     await act(async () => {
       fireEvent.press(screen.getByTestId("home-admin-notice-remove"));
     });
+    // AD-6: gone for everyone, so it asks first.
+    expect(t.removeNotice).not.toHaveBeenCalled();
+    await act(async () => mockConfirm.mock.lastCall[0].onConfirm());
     expect(t.removeNotice).toHaveBeenCalled();
     expect(await screen.findByText("Message removed")).toBeTruthy();
   });

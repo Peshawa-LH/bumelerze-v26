@@ -131,6 +131,10 @@ export interface MyPermissions {
   legacy: boolean;
   /** The first answer has not arrived yet. */
   isLoading: boolean;
+  /** No answer, and none on its way (an error, or the phone is offline):
+   * nothing is known, which is not the same as "not allowed". */
+  isFailed: boolean;
+  refetch: () => Promise<unknown>;
 }
 
 const NO_PERMISSIONS: readonly Permission[] = [];
@@ -146,17 +150,18 @@ export function useMyPermissions(
   userId: string | null,
   transport: EventHubTransport = SupabaseEventHubTransport,
 ): MyPermissions {
+  const enabled = isSupabaseConfigured() && userId !== null;
   const query = useQuery({
     queryKey: eventHubKeys.permissions(userId ?? ""),
     queryFn: async (): Promise<{ permissions: Permission[]; legacy: boolean }> => {
-      try {
-        return { permissions: await transport.fetchMyPermissions(), legacy: false };
-      } catch {
-        const roles = await transport.fetchRoles([userId as string]);
-        return { permissions: legacyPermissions(roles[userId as string]), legacy: true };
+      const permissions = await transport.fetchMyPermissions();
+      if (permissions !== null) {
+        return { permissions, legacy: false };
       }
+      const roles = await transport.fetchRoles([userId as string]);
+      return { permissions: legacyPermissions(roles[userId as string]), legacy: true };
     },
-    enabled: isSupabaseConfigured() && userId !== null,
+    enabled,
     staleTime: 10 * 60_000,
   });
   const permissions = query.data?.permissions ?? NO_PERMISSIONS;
@@ -165,6 +170,8 @@ export function useMyPermissions(
     has: (permission) => permissions.includes(permission),
     legacy: query.data?.legacy ?? false,
     isLoading: query.isLoading,
+    isFailed: enabled && query.data === undefined && !query.isLoading,
+    refetch: query.refetch,
   };
 }
 

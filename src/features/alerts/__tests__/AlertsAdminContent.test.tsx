@@ -87,6 +87,14 @@ describe("Admin > Alerts", () => {
     expect(alerts.fetchOverview).not.toHaveBeenCalled();
   });
 
+  it("[AD-7] offers a new try when the page could not load", async () => {
+    const alerts = makeAlerts();
+    alerts.fetchOverview.mockRejectedValueOnce(new Error("offline"));
+    await renderScreen(["alerts.test"], alerts);
+    await fireEvent.press(await screen.findByTestId("alerts-admin-error-retry"));
+    expect(await screen.findByTestId("alerts-admin-mode-now")).toBeTruthy();
+  });
+
   it("shows the mode, testers (rank and allowlist), devices and the last runs", async () => {
     await renderScreen(["alerts.test", "alerts.manage"]);
     expect(await screen.findByTestId("alerts-admin-mode-now")).toBeTruthy();

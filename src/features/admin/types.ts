@@ -103,6 +103,7 @@ export const ACTIVITY_ACTIONS = [
   { action: "report_reopen", content: true },
   { action: "role_grant", content: false },
   { action: "role_revoke", content: false },
+  { action: "role_restore", content: false },
   { action: "password_reset", content: false },
   // Migration 0055: a moderator may reset a copied name or photo, so these
   // rows are readable with `audit.read` too.

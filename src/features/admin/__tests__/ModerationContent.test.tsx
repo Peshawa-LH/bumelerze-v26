@@ -111,7 +111,7 @@ function makeAdminTransport(
 
 function givePermissions(permissions: Permission[] | null) {
   if (permissions === null) {
-    mockHub.fetchMyPermissions.mockRejectedValue(new Error("my_permissions is missing"));
+    mockHub.fetchMyPermissions.mockResolvedValue(null);
   } else {
     mockHub.fetchMyPermissions.mockResolvedValue(permissions);
   }

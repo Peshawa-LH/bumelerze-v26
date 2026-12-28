@@ -15,6 +15,7 @@ import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { useAlertsAdminActions, useAlertsOverview } from "../queries";
 import { SupabaseAlertsTransport, toAlertsError, type AlertsTransport } from "../transport";
 import { ALERT_MODES, type AlertMode, type AlertsOverview } from "../types";
+import { LoadError, NoAccess, loadFailed } from "@/features/admin/ui";
 
 /**
  * Admin > Alerts (migration 0062). Seen with `alerts.test` (official and the
@@ -57,15 +58,7 @@ export function AlertsAdminContent({
   } as const;
 
   if (!allowed) {
-    return (
-      <View style={{ padding: spacing[4] }}>
-        {access.isLoading ? null : (
-          <Text style={meta} testID="alerts-admin-no-access">
-            {t("community.errors.forbidden")}
-          </Text>
-        )}
-      </View>
-    );
+    return <NoAccess access={access} testID="alerts-admin-no-access" />;
   }
 
   async function run(action: () => Promise<unknown>): Promise<boolean> {
@@ -130,7 +123,13 @@ export function AlertsAdminContent({
     >
       <Text style={meta}>{t("admin.alerts.hint")}</Text>
       {overview.isLoading ? <Text style={meta}>{t("eventDetail.loading")}</Text> : null}
-      {overview.isError ? <Text style={meta}>{t("alerts.device.failed")}</Text> : null}
+      {loadFailed(overview) ? (
+        <LoadError
+          text={t("alerts.device.failed")}
+          onRetry={overview.refetch}
+          testID="alerts-admin-error"
+        />
+      ) : null}
 
       {data ? (
         <>

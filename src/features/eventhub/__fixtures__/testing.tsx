@@ -118,10 +118,8 @@ export function makeTransport(
     deleteComment: jest.fn(async () => undefined),
     moderateComment: jest.fn(async () => undefined),
     fetchMyPermissions: jest.fn(async () => {
-      if (data.permissions === undefined) {
-        throw new Error("my_permissions is not available");
-      }
-      return data.permissions;
+      // undefined: a server without my_permissions
+      return data.permissions ?? null;
     }),
     fetchFollowingIds: jest.fn(async () => data.following ?? []),
     adminDeleteComment: jest.fn(async () => undefined),

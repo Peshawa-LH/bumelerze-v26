@@ -18,6 +18,7 @@ import { useAdminAccess, useAdminActions, useHiddenRemoved } from "../queries";
 import type { AdminTransport } from "../transport";
 import type { HiddenRemovedItem } from "../types";
 import { ltrValueStyle } from "@/i18n";
+import { NoAccess, loadFailed } from "@/features/admin/ui";
 
 /**
  * Admin > Hidden and removed (migration 0053): comments a moderator hid and
@@ -50,13 +51,7 @@ export function HiddenRemovedContent({
   } as const;
 
   if (!access.canModerate) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="hidden-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="hidden-no-access" />;
   }
 
   return (
@@ -78,7 +73,7 @@ export function HiddenRemovedContent({
         <Text style={meta} testID="hidden-loading">
           {t("eventDetail.loading")}
         </Text>
-      ) : list.isError ? (
+      ) : loadFailed(list) ? (
         <View style={{ gap: spacing[1] }}>
           <Text
             accessibilityRole="alert"

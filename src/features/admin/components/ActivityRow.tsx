@@ -9,6 +9,7 @@ import { FLAG_REASONS } from "@/features/eventhub/types";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import type { ActivityEntry } from "../types";
 import { ltrValueStyle } from "@/i18n";
+import { reasonLabel } from "@/features/reporting/reasons";
 
 /** One line of the activity log: what was done, by whom, to whom, when, why.
  * `renderAction` is where the next batch puts its Undo / Restore button. */
@@ -91,7 +92,7 @@ export function ActivityRow({
           accessibilityLabel={t("admin.activity.filterPerson", { name: target })}
           disabled={!onFilterPerson}
           onPress={() => onFilterPerson?.(entry)}
-          hitSlop={6}
+          style={styles.person}
           testID={`activity-target-${entry.id}`}
         >
           <Text style={meta}>{t("admin.activity.to", { name: target })}</Text>
@@ -123,15 +124,25 @@ function reasonText(entry: ActivityEntry, t: TFunction): string | null {
   if (entry.action === "felt_report_exclude" || entry.action === "felt_report_include") {
     return t(`admin.feltReports.reasons.${reason}`, { defaultValue: reason });
   }
-  if (entry.action === "role_grant" || entry.action === "role_revoke") {
+  if (entry.action === "event_hide" || entry.action === "event_unhide") {
+    return t(`admin.hiddenEvents.reasons.${reason}`, { defaultValue: reason });
+  }
+  if (
+    entry.action === "role_grant" ||
+    entry.action === "role_revoke" ||
+    entry.action === "role_restore"
+  ) {
     return t(`eventHub.roles.${reason}`, { defaultValue: reason });
   }
   if ((FLAG_REASONS as readonly string[]).includes(reason)) {
     return t(`eventHub.reasons.${reason}`);
   }
-  return t(`admin.activity.reasons.${reason}`, { defaultValue: reason });
+  // The reasons of the report sheet (migration 0056).
+  return t(`admin.activity.reasons.${reason}`, { defaultValue: reasonLabel(t, reason) });
 }
 
 const styles = StyleSheet.create({
   item: { borderWidth: 1, borderRadius: 12 },
+  // A finger-sized line; negative margins keep the card as compact as before.
+  person: { minHeight: 44, justifyContent: "center", marginVertical: -8 },
 });

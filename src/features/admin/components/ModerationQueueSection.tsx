@@ -20,6 +20,7 @@ import { useAdminActions, useModerationQueue, type AdminActions } from "../queri
 import type { EventHubTransport } from "@/features/eventhub/transport";
 import type { AdminTransport } from "../transport";
 import type { QueueComment } from "../types";
+import { LoadError, loadFailed } from "../ui";
 
 /** Comments waiting for review (new from anonymous installs, held by the word
  * filter or busy-time review, or flagged by readers): Approve, Hide, and for
@@ -60,8 +61,12 @@ export function ModerationQueueSection({
       </Text>
       {queue.isLoading ? (
         <Text style={meta}>{t("eventDetail.loading")}</Text>
-      ) : queue.isError ? (
-        <Text style={meta}>{communityErrorText(t, queue.error)}</Text>
+      ) : loadFailed(queue) ? (
+        <LoadError
+          text={communityErrorText(t, queue.error)}
+          onRetry={queue.refetch}
+          testID="admin-queue-error"
+        />
       ) : (queue.data ?? []).length === 0 ? (
         <Text style={meta} testID="admin-queue-empty">
           {t("admin.queue.empty")}

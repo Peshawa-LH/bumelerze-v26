@@ -10,6 +10,7 @@ import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { usePeopleActions, usePersonNotes } from "../queries";
 import type { PeopleTransport } from "../transport";
 import { NOTE_MAX_LENGTH } from "../types";
+import { LoadError, loadFailed } from "../../ui";
 
 /** Private notes about a person: only admins with `people.view` read them. */
 export function PersonNotes({
@@ -88,7 +89,15 @@ export function PersonNotes({
           {errorText}
         </Text>
       ) : null}
-      {(notes.data ?? []).length === 0 ? (
+      {notes.isLoading ? (
+        <Text style={meta}>{t("eventDetail.loading")}</Text>
+      ) : loadFailed(notes) ? (
+        <LoadError
+          text={communityErrorText(t, notes.error)}
+          onRetry={notes.refetch}
+          testID="person-notes-error"
+        />
+      ) : (notes.data ?? []).length === 0 ? (
         <Text style={meta} testID="person-notes-empty">
           {t("admin.person.notes.empty")}
         </Text>

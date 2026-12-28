@@ -64,7 +64,9 @@ export interface EventHubTransport {
   ): Promise<void>;
   /** The signed-in viewer's permissions (`my_permissions()`, migration 0043).
    * Rejects when the function is missing, so callers can fall back. */
-  fetchMyPermissions(): Promise<Permission[]>;
+  /** Null when the server has no `my_permissions()` yet; rejects when the
+   * answer did not arrive. */
+  fetchMyPermissions(): Promise<Permission[] | null>;
   /** Ids of the people the viewer follows (`my_following_ids()`, 0047);
    * empty when the function is missing or the viewer is not an account. */
   fetchFollowingIds(): Promise<string[]>;
@@ -653,6 +655,9 @@ export const SupabaseEventHubTransport: EventHubTransport = {
     const client = requireClient();
     const { data, error } = await client.rpc("my_permissions");
     if (error) {
+      if (isMissingFunction(error)) {
+        return null;
+      }
       throw toHubError(error);
     }
     return parsePermissions(data);

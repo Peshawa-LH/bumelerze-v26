@@ -26,6 +26,7 @@ import { PeopleFilterSheet } from "./PeopleFilterSheet";
 import { PeopleStatsHeader } from "./PeopleStatsHeader";
 import { PersonRowItem } from "./PersonRowItem";
 import { ltrValueInputStyle } from "@/i18n";
+import { NoAccess, loadFailed } from "@/features/admin/ui";
 
 const DEBOUNCE_MS = 350;
 
@@ -71,13 +72,7 @@ export function PeopleContent({
   } as const;
 
   if (!access.canViewPeople) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="people-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="people-no-access" />;
   }
 
   const tabs: PeopleTab[] = access.canViewGuests
@@ -180,7 +175,7 @@ export function PeopleContent({
         <Text style={meta} testID="people-loading">
           {t("eventDetail.loading")}
         </Text>
-      ) : search.isError ? (
+      ) : loadFailed(search) ? (
         <View style={{ gap: spacing[1] }}>
           <Text
             accessibilityRole="alert"

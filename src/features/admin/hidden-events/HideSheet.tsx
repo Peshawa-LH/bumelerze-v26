@@ -8,7 +8,7 @@ import { AccountButton } from "@/features/account/components/AccountButton";
 import { communityErrorText } from "@/features/community/error-text";
 import { formatCount } from "../people/format";
 import { Sheet } from "../people/components/Sheet";
-import { useTextDir } from "../ui";
+import { useTextDir, LoadError, loadFailed } from "../ui";
 import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 import { useCandidateLine } from "./event-line";
@@ -252,14 +252,12 @@ export function HideSheet({
           <Text style={meta}>{t("admin.hiddenEvents.keptHint")}</Text>
           {candidates.isLoading ? (
             <Text style={meta}>{t("eventDetail.loading")}</Text>
-          ) : candidates.isError ? (
-            <Text
-              accessibilityRole="alert"
-              style={[meta, { color: colors.status.danger }]}
+          ) : loadFailed(candidates) ? (
+            <LoadError
+              text={communityErrorText(t, candidates.error)}
+              onRetry={candidates.refetch}
               testID="hide-kept-error"
-            >
-              {communityErrorText(t, candidates.error)}
-            </Text>
+            />
           ) : candidates.data && candidates.data.length === 0 ? (
             <Text style={meta} testID="hide-kept-none">
               {t("admin.hiddenEvents.keptNone")}

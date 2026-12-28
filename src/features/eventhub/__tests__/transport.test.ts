@@ -486,10 +486,15 @@ describe("permissions and ranks", () => {
     expect(mockRpc).toHaveBeenCalledWith("my_permissions", undefined);
   });
 
-  it("rejects when my_permissions is missing, so callers can fall back", async () => {
+  it("answers null when my_permissions is missing, so callers can fall back; rejects otherwise", async () => {
     mockRpc.mockResolvedValueOnce({
       data: null,
       error: { code: "PGRST202", message: "not found" },
+    });
+    await expect(SupabaseEventHubTransport.fetchMyPermissions()).resolves.toBeNull();
+    mockRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "", message: "TypeError: Failed to fetch" },
     });
     await expect(SupabaseEventHubTransport.fetchMyPermissions()).rejects.toBeInstanceOf(
       HubError,

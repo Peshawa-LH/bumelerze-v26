@@ -26,6 +26,8 @@ import { useAdminActions, useReportedPosts } from "../queries";
 import type { AdminTransport } from "../transport";
 import type { ReportedPost } from "../types";
 import { ltrValueStyle } from "@/i18n";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
+import { loadFailed } from "../ui/load-failed";
 
 /** Profile posts to review: posts held by the word filter or busy-time review
  * (migration 0059; Approve, with the word that matched) and posts readers
@@ -62,7 +64,18 @@ export function ReportedPostsSection({
     .map((row) => row.postId);
   const holds = useHolds("post", pendingIds, true, filterTransport);
   if (rows.length === 0) {
-    return null;
+    // Not known is not the same as nothing to review.
+    return loadFailed(reports) ? (
+      <View style={{ gap: spacing[2] }}>
+        <Text
+          accessibilityRole="header"
+          style={[typography.h3, { color: colors.text.primary }]}
+        >
+          {t("admin.posts.title")}
+        </Text>
+        <LoadFailedNote onRetry={reports.refetch} testID="admin-posts-failed" />
+      </View>
+    ) : null;
   }
   return (
     <View style={{ gap: spacing[2] }} testID="admin-posts">

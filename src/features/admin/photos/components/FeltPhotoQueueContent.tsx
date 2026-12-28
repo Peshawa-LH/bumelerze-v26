@@ -22,6 +22,7 @@ import {
   type PhotoStatus,
   type QueuePhoto,
 } from "../transport";
+import { NoAccess, loadFailed } from "@/features/admin/ui";
 
 /**
  * Admin > Felt photos (migration 0060, decision D15): photos attached to felt
@@ -58,13 +59,7 @@ export function FeltPhotoQueueContent({
   } as const;
 
   if (!access.canModeratePhotos) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="photos-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="photos-no-access" />;
   }
 
   return (
@@ -96,7 +91,7 @@ export function FeltPhotoQueueContent({
         <Text style={meta} testID="photos-loading">
           {t("eventDetail.loading")}
         </Text>
-      ) : queue.isError ? (
+      ) : loadFailed(queue) ? (
         <View style={{ gap: spacing[1] }}>
           <Text
             accessibilityRole="alert"
@@ -121,6 +116,8 @@ export function FeltPhotoQueueContent({
             key={photo.id}
             photo={photo}
             url={signed.data?.get(photo.storagePath) ?? null}
+            linkPending={signed.isLoading}
+            onNewLink={signed.refetch}
             {...(transport ? { transport } : {})}
           />
         ))
@@ -145,10 +142,15 @@ export function FeltPhotoQueueContent({
 function PhotoCard({
   photo,
   url,
+  linkPending,
+  onNewLink,
   transport,
 }: {
   photo: QueuePhoto;
   url: string | null;
+  linkPending: boolean;
+  /** Asks for fresh links (they end after ten minutes). */
+  onNewLink: () => Promise<unknown>;
   transport?: PhotoQueueTransport;
 }) {
   const { t, i18n } = useTranslation();
@@ -158,6 +160,9 @@ function PhotoCard({
   const actions = usePhotoActions(transport);
   const [busy, setBusy] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
+  // Only a picture that was seen may go public (review 2026-12-28).
+  const [seen, setSeen] = useState(false);
+  const [broken, setBroken] = useState(false);
   const language = i18n.language;
   const meta = {
     color: colors.text.secondary,
@@ -252,12 +257,17 @@ function PhotoCard({
         },
       ]}
     >
-      {url ? (
+      {url && !broken ? (
         <Image
           source={{ uri: url }}
           contentFit="contain"
           accessibilityLabel={t("admin.photos.photoLabel")}
           style={[styles.photo, { backgroundColor: colors.surface.sunken }]}
+          onLoad={() => setSeen(true)}
+          onError={() => {
+            setSeen(false);
+            setBroken(true);
+          }}
           testID={`photo-image-${photo.id}`}
         />
       ) : (
@@ -267,9 +277,20 @@ function PhotoCard({
         >
           {photo.status === "rejected"
             ? t("admin.photos.fileRemoved")
-            : t("admin.photos.noImage")}
+            : linkPending
+              ? t("eventDetail.loading")
+              : t("admin.photos.noImage")}
         </Text>
       )}
+      {photo.status !== "rejected" && !linkPending && (!url || broken) ? (
+        <View style={styles.row}>
+          <ActionButton
+            label={t("events.retry")}
+            onPress={() => void onNewLink().finally(() => setBroken(false))}
+            testID={`photo-again-${photo.id}`}
+          />
+        </View>
+      ) : null}
       {event ? (
         <Text
           style={{
@@ -309,7 +330,7 @@ function PhotoCard({
         {photo.status === "pending" ? (
           <ActionButton
             label={t("admin.photos.approve")}
-            disabled={busy}
+            disabled={busy || !seen}
             onPress={() => void approve()}
             testID={`photo-approve-${photo.id}`}
           />

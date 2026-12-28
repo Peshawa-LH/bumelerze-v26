@@ -13,6 +13,7 @@ import {
   ToolPage,
   ToolSectionTitle,
   useTextDir,
+  NoAccess,
 } from "@/features/admin/ui";
 import { VC_COLORS } from "@/features/building/components/VcBadge";
 import { VULNERABILITY_CLASSES } from "@/features/building/ims25";
@@ -63,13 +64,7 @@ export function OfficialsContent({
   const meta = [typography.bodyMeta, dir, { color: colors.text.secondary }];
 
   if (!allowed) {
-    return access.isLoading ? null : (
-      <ToolPage testID="officials-page">
-        <Text style={meta} testID="officials-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </ToolPage>
-    );
+    return <NoAccess access={access} testID="officials-no-access" />;
   }
 
   return (

@@ -157,9 +157,28 @@ describe("Admin > Felt photos", () => {
     hub.fetchMyPermissions.mockResolvedValue(MODERATOR);
     const t = fakePhotos();
     await renderWithProviders(<FeltPhotoQueueContent transport={t} hubTransport={hub} />);
+    // AD-5: only a picture that was seen can go public.
     await fireEvent.press(await screen.findByTestId("photo-approve-p1"));
+    expect(t.moderate).not.toHaveBeenCalled();
+    await fireEvent(screen.getByTestId("photo-image-p1"), "load", { nativeEvent: {} });
+    await fireEvent.press(screen.getByTestId("photo-approve-p1"));
     await waitFor(() => expect(t.moderate).toHaveBeenCalledWith("p1", "approve", null));
     expect(t.removeFile).not.toHaveBeenCalled();
+  });
+
+  it("[AD-5] offers no Approve for a picture that failed, and a new try", async () => {
+    hub.fetchMyPermissions.mockResolvedValue(MODERATOR);
+    const t = fakePhotos();
+    await renderWithProviders(<FeltPhotoQueueContent transport={t} hubTransport={hub} />);
+    await fireEvent(await screen.findByTestId("photo-image-p1"), "error", {
+      nativeEvent: { error: "x" },
+    });
+    expect(screen.getByTestId("photo-no-image-p1")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("photo-approve-p1"));
+    expect(t.moderate).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId("photo-again-p1"));
+    expect(await screen.findByTestId("photo-image-p1")).toBeTruthy();
+    expect(t.sign).toHaveBeenCalledTimes(2);
   });
 
   it("rejects only after confirming, then deletes the file", async () => {

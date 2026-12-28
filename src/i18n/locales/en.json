@@ -2655,7 +2655,8 @@
         "rumour": "Fake earthquake prediction or rumour",
         "harassment": "Harassment",
         "impersonation": "Impersonation",
-        "explicit": "Sexual or violent content"
+        "explicit": "Sexual or violent content",
+        "author_deleted_posts": "Old deleted posts cleaned up"
       },
       "actions": {
         "comment_approve": "Approved a comment",
@@ -3298,7 +3299,9 @@
       "pin": "Show on Home",
       "pinned": "Shown on Home",
       "unpin": "Remove from Home",
-      "unpinned": "Removed from Home"
+      "unpinned": "Removed from Home",
+      "removeTitle": "Remove the message from Home?",
+      "removeMessage": "It disappears for everyone within about 2 minutes."
     },
     "hiddenEvents": {
       "hint": "A hidden earthquake disappears from Home, Map and Significant for everyone within about 2 minutes. Its magnitude and location are never changed.",
@@ -3464,7 +3467,9 @@
       "ended": "Ended",
       "note": "Note: {{note}}",
       "appeal": "Asked for review",
-      "lift": "Lift"
+      "lift": "Lift",
+      "liftTitle": "Lift the limit of {{name}}?",
+      "liftMessage": "Their account works normally again right away."
     }
   },
   "posts": {

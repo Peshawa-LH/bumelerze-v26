@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, screen, waitFor } from "@testing-library/react-native";
 
 import { CommunityError } from "@/features/community/types";
 import {
@@ -18,6 +18,10 @@ jest.mock("expo-router", () => ({
 jest.mock("@/lib/supabase", () => ({
   isSupabaseConfigured: () => true,
   getSupabaseClient: () => null,
+}));
+const mockConfirm = jest.fn();
+jest.mock("@/lib/dialogs", () => ({
+  confirmDialog: (options: { onConfirm: () => void }) => mockConfirm(options),
 }));
 jest.mock("@/features/account/use-account", () => ({
   useAccount: () => ({ status: "account", userId: "admin-1" }),
@@ -90,10 +94,12 @@ describe("Admin > Limited accounts", () => {
     );
   });
 
-  it("Lift calls the server and confirms in a snackbar", async () => {
+  it("Lift asks first, then calls the server and confirms in a snackbar", async () => {
     const transport = fakeTransport({ rows: [adminRow()] });
     await render(MODERATOR, transport);
     await fireEvent.press(await screen.findByTestId("limited-lift-r1"));
+    expect(transport.lift).not.toHaveBeenCalled();
+    await act(async () => mockConfirm.mock.lastCall[0].onConfirm());
     await waitFor(() => expect(transport.lift).toHaveBeenCalledWith("r1"));
     expect(await screen.findByTestId("snackbar-message")).toHaveTextContent(
       "Limit lifted",
@@ -164,6 +170,7 @@ describe("Admin > Limited accounts", () => {
     transport.lift.mockRejectedValueOnce(new CommunityError("forbidden"));
     await render(MODERATOR, transport);
     await fireEvent.press(await screen.findByTestId("limited-lift-r1"));
+    await act(async () => mockConfirm.mock.lastCall[0].onConfirm());
     expect(await screen.findByText("Not allowed.")).toBeTruthy();
   });
 

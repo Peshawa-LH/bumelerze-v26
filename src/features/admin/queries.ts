@@ -70,6 +70,9 @@ export interface AdminAccess {
   any: boolean;
   /** Permissions still loading: show nothing yet rather than "not allowed". */
   isLoading: boolean;
+  /** The permissions did not arrive: offer a new try, not "not allowed". */
+  isFailed: boolean;
+  refetch: () => Promise<unknown>;
   has: (permission: Permission) => boolean;
 }
 
@@ -127,6 +130,8 @@ export function useAdminAccess(hubTransport?: EventHubTransport): AdminAccess {
       (server && perms.has("events.hide")) ||
       (server && perms.has("felt.review")),
     isLoading: perms.isLoading,
+    isFailed: perms.isFailed,
+    refetch: perms.refetch,
     has: (permission) => server && perms.has(permission),
   };
 }

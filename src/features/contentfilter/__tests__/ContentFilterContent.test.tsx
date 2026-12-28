@@ -79,6 +79,19 @@ describe("Admin > Word filter and busy times", () => {
     expect(screen.queryByTestId("filter-term-keep-t2")).toBeNull();
   });
 
+  it("[AD-7] claims nothing about busy times it could not read, and tries again", async () => {
+    const filter = makeFilterTransport({ terms: [STARTER] });
+    filter.fetchSurgeStatus.mockRejectedValueOnce(new Error("offline"));
+    filter.fetchTerms.mockRejectedValueOnce(new Error("offline"));
+    await renderScreen(["filter.manage"], filter);
+    expect(await screen.findByTestId("filter-surge-failed")).toBeTruthy();
+    expect(screen.queryByTestId("filter-surge-now")).toBeNull();
+    await fireEvent.press(screen.getByTestId("filter-surge-failed-retry"));
+    expect(await screen.findByTestId("filter-surge-now")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("filter-list-error-retry"));
+    expect(await screen.findByText("quake tomorrow")).toBeTruthy();
+  });
+
   it("keeps a starter term, switches a term off and on", async () => {
     const filter = await renderScreen(["filter.manage"]);
     await fireEvent.press(await screen.findByTestId("filter-term-keep-t1"));

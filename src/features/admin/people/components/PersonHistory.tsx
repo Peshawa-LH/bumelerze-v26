@@ -12,6 +12,7 @@ import { useAdminAccess, useAdminActions, useAdminActivity } from "../../queries
 import type { AdminTransport } from "../../transport";
 import { UNDOABLE_ACTIONS, type ActivityEntry, type UndoableAction } from "../../types";
 import { ActivityRow } from "../../components/ActivityRow";
+import { LoadError, loadFailed } from "../../ui";
 
 /** Every audit row about this person (what admins did to them, and who looked
  * at their record), newest first, with Undo where the action can be undone.
@@ -79,10 +80,12 @@ export function PersonHistory({
       </Text>
       {activity.isLoading ? (
         <Text style={meta}>{t("eventDetail.loading")}</Text>
-      ) : activity.isError ? (
-        <Text accessibilityRole="alert" style={[meta, { color: colors.status.danger }]}>
-          {communityErrorText(t, activity.error)}
-        </Text>
+      ) : loadFailed(activity) ? (
+        <LoadError
+          text={communityErrorText(t, activity.error)}
+          onRetry={activity.refetch}
+          testID="person-history-error"
+        />
       ) : rows.length === 0 ? (
         <Text style={meta} testID="person-history-empty">
           {t("admin.person.history.empty")}

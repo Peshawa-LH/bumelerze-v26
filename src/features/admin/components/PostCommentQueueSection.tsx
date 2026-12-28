@@ -26,6 +26,8 @@ import { confirmDialog } from "@/lib/dialogs";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily } from "@/theme";
 import { ltrValueStyle } from "@/i18n";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
+import { loadFailed } from "../ui/load-failed";
 
 /** Comments under profile posts to review (migration 0063): held by the word
  * filter or busy-time review (Approve, with the word that matched) and
@@ -51,7 +53,18 @@ export function PostCommentQueueSection({
     .map((row) => row.commentId);
   const holds = useHolds("post_comment", pendingIds, true, filterTransport);
   if (rows.length === 0) {
-    return null;
+    // Not known is not the same as nothing to review.
+    return loadFailed(queue) ? (
+      <View style={{ gap: spacing[2] }}>
+        <Text
+          accessibilityRole="header"
+          style={[typography.h3, { color: colors.text.primary }]}
+        >
+          {t("admin.postComments.title")}
+        </Text>
+        <LoadFailedNote onRetry={queue.refetch} testID="admin-post-comments-failed" />
+      </View>
+    ) : null;
   }
   return (
     <View style={{ gap: spacing[2] }} testID="admin-post-comments">

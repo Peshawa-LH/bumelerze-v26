@@ -18,6 +18,8 @@ import { useAdminActions, useReportedProfiles } from "../queries";
 import type { EventHubTransport } from "@/features/eventhub/transport";
 import type { AdminTransport } from "../transport";
 import { ltrValueStyle } from "@/i18n";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
+import { loadFailed } from "../ui/load-failed";
 
 /** Profiles readers reported, grouped by person. Hidden when there are none. */
 export function ReportedProfilesSection({
@@ -49,7 +51,18 @@ export function ReportedProfilesSection({
 
   const rows = reports.data ?? [];
   if (rows.length === 0) {
-    return null;
+    // Not known is not the same as nothing to review.
+    return loadFailed(reports) ? (
+      <View style={{ gap: spacing[2] }}>
+        <Text
+          accessibilityRole="header"
+          style={[typography.h3, { color: colors.text.primary }]}
+        >
+          {t("admin.reports.title")}
+        </Text>
+        <LoadFailedNote onRetry={reports.refetch} testID="admin-reports-failed" />
+      </View>
+    ) : null;
   }
   const meta = {
     color: colors.text.secondary,

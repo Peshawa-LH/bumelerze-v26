@@ -235,7 +235,7 @@ describe("Admin > Feedback > message", () => {
     );
     expect(screen.getByTestId("feedback-contact")).toHaveTextContent(/aso@example\.org/);
     expect(screen.getByTestId("feedback-device")).toHaveTextContent(
-      /Android · Version 1\.2\.3 · Language: ckb/,
+      /Android · Version 1\.2\.3 · Language: کوردیی ناوەندی/,
     );
     expect(await screen.findByTestId("feedback-screenshot-0")).toBeTruthy();
     expect(inbox.signScreenshots).toHaveBeenCalledWith(["u1/f1/p1.jpg"]);

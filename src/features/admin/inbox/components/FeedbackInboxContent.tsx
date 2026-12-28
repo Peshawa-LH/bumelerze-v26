@@ -24,6 +24,7 @@ import {
   type FeedbackRow,
   type FeedbackStatusFilter,
 } from "../types";
+import { NoAccess, loadFailed } from "@/features/admin/ui";
 
 const DEBOUNCE_MS = 350;
 
@@ -64,13 +65,7 @@ export function FeedbackInboxContent({
   } as const;
 
   if (!access.canManageFeedback) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="inbox-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="inbox-no-access" />;
   }
 
   const c = counts.data?.feedback ?? null;
@@ -179,7 +174,7 @@ export function FeedbackInboxContent({
         <Text style={meta} testID="inbox-loading">
           {t("eventDetail.loading")}
         </Text>
-      ) : list.isError ? (
+      ) : loadFailed(list) ? (
         <View style={{ gap: spacing[1] }}>
           <Text
             accessibilityRole="alert"

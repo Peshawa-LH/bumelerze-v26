@@ -25,7 +25,16 @@ import { isRTLLocale } from "@/i18n";
 import { useTheme } from "@/theme";
 import { Sheet } from "../people/components/Sheet";
 import { useAdminAccess } from "../queries";
-import { ChoiceChips, ToolCard, ToolPage, ToolSectionTitle, useTextDir } from "../ui";
+import {
+  ChoiceChips,
+  ToolCard,
+  ToolPage,
+  ToolSectionTitle,
+  useTextDir,
+  NoAccess,
+  loadFailed,
+  LoadError,
+} from "../ui";
 import { useAdminHomeActions, useAdminHomeFind, useAdminHomeState } from "./queries";
 import {
   MAX_PINS,
@@ -37,6 +46,8 @@ import {
   type NoticeHours,
   type PinDays,
 } from "./transport";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
+import { confirmDialog } from "@/lib/dialogs";
 
 /** The words for the errors only this tool can meet; the rest are shared. */
 export function homeErrorText(t: TFunction, error: unknown): string {
@@ -130,13 +141,7 @@ export function HomeScreenContent({
   const alert = [typography.bodyMeta, dir, { color: colors.status.danger }];
 
   if (!allowed) {
-    return access.isLoading ? null : (
-      <ToolPage testID="home-admin-page">
-        <Text style={meta} testID="home-admin-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </ToolPage>
-    );
+    return <NoAccess access={access} testID="home-admin-no-access" />;
   }
 
   const notice = state.data?.notice ?? null;
@@ -170,6 +175,17 @@ export function HomeScreenContent({
     } finally {
       setBusy(null);
     }
+  }
+
+  function askRemoveNotice() {
+    confirmDialog({
+      title: t("admin.home.removeTitle"),
+      message: t("admin.home.removeMessage"),
+      confirmLabel: t("admin.home.remove"),
+      cancelLabel: t("eventHub.thread.cancel"),
+      destructive: true,
+      onConfirm: () => void removeNotice(),
+    });
   }
 
   async function removeNotice() {
@@ -208,6 +224,9 @@ export function HomeScreenContent({
 
   return (
     <ToolPage testID="home-admin-page" hint={t("admin.home.hint")}>
+      {state.data === undefined && loadFailed(state) ? (
+        <LoadFailedNote onRetry={state.refetch} testID="home-admin-state-failed" />
+      ) : null}
       <ToolSectionTitle
         title={t("admin.home.messageTitle")}
         testID="home-admin-message-title"
@@ -243,7 +262,7 @@ export function HomeScreenContent({
           <ActionButton
             label={t("admin.home.remove")}
             disabled={busy !== null}
-            onPress={() => void removeNotice()}
+            onPress={askRemoveNotice}
             testID="home-admin-notice-remove"
           />
         </ToolCard>
@@ -303,7 +322,8 @@ export function HomeScreenContent({
         <AccountButton
           label={t("admin.home.post")}
           tone="primary"
-          disabled={busy !== null}
+          // What is on Home now is not known yet: a post could replace it unseen.
+          disabled={busy !== null || state.data === undefined}
           onPress={() => void post()}
           testID="home-admin-post"
         />
@@ -365,10 +385,12 @@ export function HomeScreenContent({
       ) : null}
       {found.isLoading ? (
         <Text style={meta}>{t("eventDetail.loading")}</Text>
-      ) : found.isError ? (
-        <Text accessibilityRole="alert" style={alert} testID="home-admin-find-error">
-          {communityErrorText(t, found.error)}
-        </Text>
+      ) : loadFailed(found) ? (
+        <LoadError
+          text={communityErrorText(t, found.error)}
+          onRetry={found.refetch}
+          testID="home-admin-find-error"
+        />
       ) : found.data && found.data.length === 0 ? (
         <Text style={meta} testID="home-admin-found-empty">
           {query.trim() === "" ? t("admin.hubs.recentEmpty") : t("admin.hubs.noMatch")}

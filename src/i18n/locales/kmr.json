@@ -2655,7 +2655,8 @@
         "rumour": "Pêşbîniya erdhejê ya derewîn an gotegot",
         "harassment": "Tacîz",
         "impersonation": "Xwe wekî kesekî din dike",
-        "explicit": "Naveroka zayendî an tund"
+        "explicit": "Naveroka zayendî an tund",
+        "author_deleted_posts": "Şandiyên jêbirî yên kevn hatin paqijkirin"
       },
       "actions": {
         "comment_approve": "Şîroveyek pejirand",
@@ -3298,7 +3299,9 @@
       "pin": "Li Destpêkê nîşan bide",
       "pinned": "Li Destpêkê hate nîşandan",
       "unpin": "Ji Destpêkê rake",
-      "unpinned": "Ji Destpêkê hate rakirin"
+      "unpinned": "Ji Destpêkê hate rakirin",
+      "removeTitle": "Peyam ji Destpêkê were rakirin?",
+      "removeMessage": "Di nav nêzîkî 2 deqeyan de ji bo her kesî winda dibe."
     },
     "hiddenEvents": {
       "hint": "Erdhejeke veşartî di nav nêzîkî 2 deqeyan de ji bo her kesî ji Destpêk, Nexşe û Girîng winda dibe. Mezinahî û cihê wê qet nayên guhertin.",
@@ -3464,7 +3467,9 @@
       "ended": "Qediya",
       "note": "Nîşe: {{note}}",
       "appeal": "Nirxandin xwestiye",
-      "lift": "Rake"
+      "lift": "Rake",
+      "liftTitle": "Sînorê {{name}} were rakirin?",
+      "liftMessage": "Hesab tavilê dîsa bi awayekî asayî dixebite."
     }
   },
   "posts": {

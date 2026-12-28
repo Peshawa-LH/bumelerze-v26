@@ -16,7 +16,15 @@ import {
 import { useTheme } from "@/theme";
 import { Sheet } from "../people/components/Sheet";
 import { useAdminAccess } from "../queries";
-import { ToolCard, ToolPage, ToolSectionTitle, useTextDir } from "../ui";
+import {
+  ToolCard,
+  ToolPage,
+  ToolSectionTitle,
+  useTextDir,
+  NoAccess,
+  loadFailed,
+  LoadError,
+} from "../ui";
 import { useHubAdminActions, useHubEvents } from "./queries";
 import type { HubAdminTransport, HubEvent } from "./transport";
 
@@ -69,13 +77,7 @@ export function HubsContent({
   const meta = [typography.bodyMeta, dir, { color: colors.text.secondary }];
 
   if (!allowed) {
-    return access.isLoading ? null : (
-      <ToolPage testID="hubs-page">
-        <Text style={meta} testID="hubs-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </ToolPage>
-    );
+    return <NoAccess access={access} testID="hubs-no-access" />;
   }
 
   async function toggle(event: HubEvent, open: boolean) {
@@ -136,14 +138,12 @@ export function HubsContent({
         <Text style={meta} testID="hubs-loading">
           {t("eventDetail.loading")}
         </Text>
-      ) : list.isError ? (
-        <Text
-          accessibilityRole="alert"
-          style={[meta, { color: colors.status.danger }]}
+      ) : loadFailed(list) ? (
+        <LoadError
+          text={communityErrorText(t, list.error)}
+          onRetry={list.refetch}
           testID="hubs-error"
-        >
-          {communityErrorText(t, list.error)}
-        </Text>
+        />
       ) : data && data.events.length === 0 ? (
         <Text style={meta} testID="hubs-found-empty">
           {query.trim() === "" ? t("admin.hubs.recentEmpty") : t("admin.hubs.noMatch")}

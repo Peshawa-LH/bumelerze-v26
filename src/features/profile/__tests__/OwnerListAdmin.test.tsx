@@ -55,7 +55,7 @@ function signedIn(username: string | null) {
 
 function setPermissions(permissions: Permission[] | null) {
   if (permissions === null) {
-    mockFetchPermissions.mockRejectedValue(new Error("missing"));
+    mockFetchPermissions.mockResolvedValue(null);
   } else {
     mockFetchPermissions.mockResolvedValue(permissions);
   }

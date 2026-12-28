@@ -34,6 +34,8 @@ import {
   type SurgeMode,
   type SurgeStatus,
 } from "../types";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
+import { LoadError, NoAccess, loadFailed } from "@/features/admin/ui";
 
 /** Longest word or phrase the server accepts. */
 export const FILTER_TERM_MAX_LENGTH = 100;
@@ -68,15 +70,7 @@ export function ContentFilterContent({
   } as const;
 
   if (!allowed) {
-    return (
-      <View style={{ padding: spacing[4] }}>
-        {access.isLoading ? null : (
-          <Text style={meta} testID="filter-no-access">
-            {t("community.errors.forbidden")}
-          </Text>
-        )}
-      </View>
-    );
+    return <NoAccess access={access} testID="filter-no-access" />;
   }
 
   return (
@@ -94,7 +88,12 @@ export function ContentFilterContent({
       testID="filter-screen"
     >
       <Text style={meta}>{t("contentFilter.hint")}</Text>
-      <SurgeCard status={surge.data ?? null} actions={actions} />
+      <SurgeCard
+        status={surge.data ?? null}
+        failed={surge.data === undefined && loadFailed(surge)}
+        onRetry={surge.refetch}
+        actions={actions}
+      />
       <TestBox transport={transport} />
       <AddTermForm actions={actions} />
       <View style={{ gap: spacing[2] }} testID="filter-list">
@@ -106,8 +105,12 @@ export function ContentFilterContent({
         </Text>
         {terms.isLoading ? (
           <Text style={meta}>{t("eventDetail.loading")}</Text>
-        ) : terms.isError ? (
-          <Text style={meta}>{communityErrorText(t, terms.error)}</Text>
+        ) : loadFailed(terms) ? (
+          <LoadError
+            text={communityErrorText(t, terms.error)}
+            onRetry={terms.refetch}
+            testID="filter-list-error"
+          />
         ) : (terms.data ?? []).length === 0 ? (
           <Text style={meta}>{t("contentFilter.list.empty")}</Text>
         ) : (
@@ -187,9 +190,14 @@ function ErrorLine({ text }: { text: string | null }) {
 /** What busy-time review is doing now, and the three-way switch. */
 function SurgeCard({
   status,
+  failed,
+  onRetry,
   actions,
 }: {
+  /** Null until it is known. */
   status: SurgeStatus | null;
+  failed: boolean;
+  onRetry: () => Promise<unknown>;
   actions: ContentFilterActions;
 }) {
   const { t, i18n } = useTranslation();
@@ -254,10 +262,16 @@ function SurgeCard({
         {t("contentFilter.surge.title")}
       </Text>
       <Text style={meta}>{explain}</Text>
-      <Text style={[body, { fontWeight: "600" }]} testID="filter-surge-now">
-        {now}
-        {until ? ` ${until}` : ""}
-      </Text>
+      {status ? (
+        <Text style={[body, { fontWeight: "600" }]} testID="filter-surge-now">
+          {now}
+          {until ? ` ${until}` : ""}
+        </Text>
+      ) : failed ? (
+        <LoadFailedNote onRetry={onRetry} testID="filter-surge-failed" />
+      ) : (
+        <Text style={meta}>{t("eventDetail.loading")}</Text>
+      )}
       <View style={styles.row}>
         {modes.map((mode) => (
           <ActionButton

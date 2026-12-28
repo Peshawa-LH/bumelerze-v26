@@ -31,6 +31,7 @@ import {
 } from "../types";
 import { ActivityRow } from "./ActivityRow";
 import { ltrValueInputStyle } from "@/i18n";
+import { NoAccess, loadFailed } from "@/features/admin/ui";
 
 interface PersonFilter {
   userId: string;
@@ -137,13 +138,7 @@ export function ActivityContent({
   }
 
   if (!access.canAudit) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="activity-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="activity-no-access" />;
   }
 
   return (
@@ -235,7 +230,7 @@ export function ActivityContent({
         <Text style={meta} testID="activity-loading">
           {t("eventDetail.loading")}
         </Text>
-      ) : activity.isError ? (
+      ) : loadFailed(activity) ? (
         <View style={{ gap: spacing[1] }}>
           <Text
             accessibilityRole="alert"

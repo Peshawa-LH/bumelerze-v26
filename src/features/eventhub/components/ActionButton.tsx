@@ -59,6 +59,8 @@ const styles = StyleSheet.create({
   action: {
     minHeight: 44,
     minWidth: 44,
+    // A long label wraps on a small phone instead of leaving the screen.
+    maxWidth: "100%",
     justifyContent: "center",
     alignItems: "center",
   },

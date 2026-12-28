@@ -27,6 +27,8 @@ import {
   type FeedbackStatus,
 } from "../types";
 import { ltrValueStyle } from "@/i18n";
+import { NoAccess, loadFailed } from "@/features/admin/ui";
+import { localizeDigits } from "@/lib/format-numbers";
 
 /**
  * One feedback message (Admin > Feedback > message, migration 0060): the text,
@@ -58,13 +60,7 @@ export function FeedbackDetailContent({
   } as const;
 
   if (!access.canManageFeedback) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="feedback-detail-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="feedback-detail-no-access" />;
   }
   if (detail.isLoading) {
     return (
@@ -235,7 +231,13 @@ function DetailBody({
             data.appVersion
               ? t("admin.feedback.version", { version: data.appVersion })
               : null,
-            data.locale ? t("admin.feedback.language", { language: data.locale }) : null,
+            data.locale
+              ? t("admin.feedback.language", {
+                  language: t(`settings.languageNative.${data.locale}`, {
+                    defaultValue: data.locale,
+                  }),
+                })
+              : null,
           ]
             .filter(Boolean)
             .join(" · ") || t("admin.feedback.noDevice")}
@@ -254,7 +256,7 @@ function DetailBody({
       {/* screenshots */}
       {data.photos.length > 0 ? (
         <Block title={t("admin.feedback.screenshots")} testID="feedback-screenshots">
-          {screenshots.isError ? (
+          {loadFailed(screenshots) ? (
             <Text style={[meta, { color: colors.status.danger }]}>
               {inboxErrorText(t, screenshots.error)}
             </Text>
@@ -266,7 +268,7 @@ function DetailBody({
                   source={{ uri: shot.url }}
                   contentFit="contain"
                   accessibilityLabel={t("admin.feedback.screenshotLabel", {
-                    number: index + 1,
+                    number: localizeDigits(String(index + 1), language),
                   })}
                   style={[styles.shot, { backgroundColor: colors.surface.sunken }]}
                   testID={`feedback-screenshot-${index}`}

@@ -12,7 +12,15 @@ import { formatDateOnly, isolateLocalizedTime } from "@/features/events/format";
 import { confirmDialog } from "@/lib/dialogs";
 import { useTheme } from "@/theme";
 import { useAdminAccess } from "../queries";
-import { ToolCard, ToolPage, ToolSectionTitle, useTextDir } from "../ui";
+import {
+  ToolCard,
+  ToolPage,
+  ToolSectionTitle,
+  useTextDir,
+  NoAccess,
+  loadFailed,
+  LoadError,
+} from "../ui";
 import { useEventLine } from "./event-line";
 import { hideErrorText, HideSheet } from "./HideSheet";
 import { useAdminHiddenEvents, useHiddenEventActions, useHideFind } from "./queries";
@@ -65,13 +73,7 @@ export function HiddenEventsContent({
   const alert = [typography.bodyMeta, dir, { color: colors.status.danger }];
 
   if (!allowed) {
-    return access.isLoading ? null : (
-      <ToolPage testID="hidden-events-page">
-        <Text style={meta} testID="hidden-events-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </ToolPage>
-    );
+    return <NoAccess access={access} testID="hidden-events-no-access" />;
   }
 
   const rows = list.data ?? [];
@@ -126,10 +128,12 @@ export function HiddenEventsContent({
       />
       {list.isLoading ? (
         <Text style={meta}>{t("eventDetail.loading")}</Text>
-      ) : list.isError ? (
-        <Text accessibilityRole="alert" style={alert} testID="hidden-events-list-error">
-          {communityErrorText(t, list.error)}
-        </Text>
+      ) : loadFailed(list) ? (
+        <LoadError
+          text={communityErrorText(t, list.error)}
+          onRetry={list.refetch}
+          testID="hidden-events-list-error"
+        />
       ) : rows.length === 0 ? (
         <Text style={meta} testID="hidden-events-empty">
           {t("admin.hiddenEvents.empty")}
@@ -173,10 +177,12 @@ export function HiddenEventsContent({
       />
       {found.isLoading ? (
         <Text style={meta}>{t("eventDetail.loading")}</Text>
-      ) : found.isError ? (
-        <Text accessibilityRole="alert" style={alert} testID="hidden-events-find-error">
-          {communityErrorText(t, found.error)}
-        </Text>
+      ) : loadFailed(found) ? (
+        <LoadError
+          text={communityErrorText(t, found.error)}
+          onRetry={found.refetch}
+          testID="hidden-events-find-error"
+        />
       ) : found.data && found.data.length === 0 ? (
         <Text style={meta} testID="hidden-events-found-empty">
           {query.trim() === "" ? t("admin.hubs.recentEmpty") : t("admin.hubs.noMatch")}

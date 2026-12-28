@@ -16,6 +16,8 @@ import { levelText, reasonText, untilText } from "../labels";
 import { useAdminRestrictions, useRestrictionActions } from "../queries";
 import type { RestrictionsTransport } from "../transport";
 import type { AdminRestriction } from "../types";
+import { NoAccess, loadFailed } from "@/features/admin/ui";
+import { confirmDialog } from "@/lib/dialogs";
 
 /** Admin > Limited accounts: the limits in force first, then those made in the
  * last 30 days, each with who, why, until when and a Lift button (a suspension
@@ -43,13 +45,7 @@ export function LimitedAccountsContent({
   } as const;
 
   if (!canRestrict) {
-    return access.isLoading ? null : (
-      <View style={{ padding: spacing[4] }}>
-        <Text style={meta} testID="limited-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </View>
-    );
+    return <NoAccess access={access} testID="limited-no-access" />;
   }
   const rows = list.data ?? [];
   return (
@@ -70,7 +66,7 @@ export function LimitedAccountsContent({
         <Text style={meta} testID="limited-loading">
           {t("eventDetail.loading")}
         </Text>
-      ) : list.isError ? (
+      ) : loadFailed(list) ? (
         <View style={{ gap: spacing[1] }}>
           <Text
             accessibilityRole="alert"
@@ -143,6 +139,16 @@ function LimitedRow({
       : t("restrictions.list.ended");
   const canLift = row.active && (row.level !== "suspend" || canSuspend);
 
+  function askLift() {
+    confirmDialog({
+      title: t("restrictions.list.liftTitle", { name }),
+      message: t("restrictions.list.liftMessage"),
+      confirmLabel: t("restrictions.list.lift"),
+      cancelLabel: t("eventHub.thread.cancel"),
+      onConfirm: () => void lift(),
+    });
+  }
+
   async function lift() {
     setBusy(true);
     setErrorText(null);
@@ -213,7 +219,7 @@ function LimitedRow({
           <ActionButton
             label={t("restrictions.list.lift")}
             disabled={busy}
-            onPress={() => void lift()}
+            onPress={askLift}
             testID={`limited-lift-${row.id}`}
           />
         ) : null}

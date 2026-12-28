@@ -7,7 +7,7 @@ import { ActionButton } from "@/features/eventhub/components/ActionButton";
 import type { EventHubTransport } from "@/features/eventhub/transport";
 import { useTheme } from "@/theme";
 import { useAdminAccess } from "../queries";
-import { ChoiceChips, ToolCard, ToolPage, useTextDir } from "../ui";
+import { ChoiceChips, ToolCard, ToolPage, useTextDir, NoAccess } from "../ui";
 import { areaName } from "./area-name";
 import { TimeChart, VcRows, dayMonth, useNumber } from "./charts";
 import { useAdminStats } from "./queries";
@@ -36,13 +36,7 @@ export function StatsContent({
   const meta = [typography.bodyMeta, { color: colors.text.secondary }];
 
   if (!allowed) {
-    return access.isLoading ? null : (
-      <ToolPage testID="stats-page">
-        <Text style={meta} testID="stats-no-access">
-          {t("community.errors.forbidden")}
-        </Text>
-      </ToolPage>
-    );
+    return <NoAccess access={access} testID="stats-no-access" />;
   }
 
   const rangeLabel = (r: StatsRange) =>
