@@ -4,6 +4,7 @@ export {
   type FeedbackPlatform,
   type FeedbackSubmission,
 } from "./types";
+export { keepFeedbackDraft, readFeedbackDraft, type FeedbackDraft } from "./draft";
 export { buildFeedbackContext } from "./context";
 export {
   FEEDBACK_PHOTO_MAX_COUNT,

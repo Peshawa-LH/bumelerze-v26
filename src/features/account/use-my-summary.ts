@@ -28,6 +28,9 @@ export interface MySummary {
   statsLoading: boolean;
   /** Server-only numbers could not be read and none are cached. */
   statsUnavailable: boolean;
+  /** The server was asked for the numbers and did not answer. */
+  statsFailed: boolean;
+  refetchStats: () => Promise<unknown>;
   badges: BadgeEntry[];
   badgesEarned: number;
   badgesTotal: number;
@@ -37,7 +40,7 @@ export interface MySummary {
  * queue merged with the cached/fresh server numbers. */
 export function useMySummary(): MySummary {
   const items = useFeltQueueItems();
-  const { stats, isLoading, isUnavailable } = useMyStats();
+  const { stats, isLoading, isUnavailable, isFailed, refetch } = useMyStats();
   const roles = useMyRoles();
   const homes = useMyHomes().data?.homes ?? null;
 
@@ -62,9 +65,11 @@ export function useMySummary(): MySummary {
       memberSince: stats?.memberSince ?? null,
       statsLoading: isLoading,
       statsUnavailable: isUnavailable,
+      statsFailed: isFailed,
+      refetchStats: refetch,
       badges,
       badgesEarned: earned,
       badgesTotal: total,
     };
-  }, [items, stats, roles, homes, isLoading, isUnavailable]);
+  }, [items, stats, roles, homes, isLoading, isUnavailable, isFailed, refetch]);
 }

@@ -8,9 +8,23 @@ import i18n from "@/i18n";
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 const mockPush = jest.fn();
+const mockRedirect = jest.fn();
+let mockStatus = "anonymous";
+jest.mock("@/features/account/use-account", () => ({
+  useAccount: () => ({ status: mockStatus }),
+}));
 let mockParams: { mode?: string } = {};
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, replace: mockReplace, push: mockPush }),
+  useRouter: () => ({
+    back: mockBack,
+    replace: mockReplace,
+    push: mockPush,
+    canGoBack: () => true,
+  }),
+  Redirect: ({ href }: { href: string }) => {
+    mockRedirect(href);
+    return null;
+  },
   useLocalSearchParams: () => mockParams,
   Stack: Object.assign(() => null, { Screen: () => null }),
 }));
@@ -87,6 +101,7 @@ describe("Create account (sign-in screen, default mode)", () => {
     jest.clearAllMocks();
     mockParams = {};
     mockProfile = null;
+    mockStatus = "anonymous";
     mockCreate.mockResolvedValue(undefined);
     mockSignIn.mockResolvedValue({ userId: "u1", claimed: 0 });
     mockSync.mockResolvedValue(undefined);
@@ -97,6 +112,25 @@ describe("Create account (sign-in screen, default mode)", () => {
     }
   });
   afterEach(cleanup);
+
+  it("[PS-9] sends somebody who is already signed in to their profile", async () => {
+    mockStatus = "account";
+    await renderScreen(<SignInScreen />);
+    expect(mockRedirect).toHaveBeenCalledWith("/profile");
+    expect(screen.queryByTestId("account-email-input")).toBeNull();
+  });
+
+  it("[PS-9] never cuts short the sign-in that is happening on the page", async () => {
+    const view = await renderScreen(<SignInScreen />);
+    mockStatus = "account";
+    await view.rerender(
+      <SafeAreaProvider initialMetrics={metrics}>
+        <SignInScreen />
+      </SafeAreaProvider>,
+    );
+    expect(mockRedirect).not.toHaveBeenCalled();
+    expect(screen.getByTestId("account-email-input")).toBeTruthy();
+  });
 
   it("asks for email twice and a password; no code or link wording anywhere", async () => {
     await renderScreen(<SignInScreen />);
@@ -347,7 +381,9 @@ describe("Sign in with two-step sign-in on (security checklist A0.1)", () => {
     expect(screen.queryByTestId("account-signin-submit")).toBeNull();
     expect(screen.queryByTestId("account-switch-mode")).toBeNull();
     expect(
-      screen.getByText("Open your authenticator app and enter the 6-digit code for Bumelerze."),
+      screen.getByText(
+        "Open your authenticator app and enter the 6-digit code for Bumelerze.",
+      ),
     ).toBeTruthy();
     expect(screen.getByText("6-digit code")).toBeTruthy();
     expect(screen.getByText("Verify")).toBeTruthy();

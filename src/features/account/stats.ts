@@ -76,6 +76,9 @@ export interface UseMyStatsResult {
   isLoading: boolean;
   /** Failed and nothing cached: show "–" for server-only numbers. */
   isUnavailable: boolean;
+  /** Asked, and no answer: worth a Retry (`isUnavailable` also covers "not asked"). */
+  isFailed: boolean;
+  refetch: () => Promise<unknown>;
 }
 
 export function useMyStats(): UseMyStatsResult {
@@ -97,6 +100,8 @@ export function useMyStats(): UseMyStatsResult {
     stats,
     isLoading: enabled && query.isLoading,
     isUnavailable: stats === null && (!enabled || query.isError),
+    isFailed: stats === null && enabled && query.isError,
+    refetch: query.refetch,
   };
 }
 

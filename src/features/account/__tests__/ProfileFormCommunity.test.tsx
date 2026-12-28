@@ -5,7 +5,10 @@ import { ProfileForm } from "../components/ProfileForm";
 import { TERMS_VERSION } from "../constants";
 import type { PrivateProfile, Profile } from "../types";
 
-jest.mock("expo-router", () => ({ useRouter: () => ({ back: jest.fn() }) }));
+const mockReplace = jest.fn();
+jest.mock("expo-router", () => ({
+  useRouter: () => ({ back: jest.fn(), canGoBack: () => false, replace: mockReplace }),
+}));
 
 const mockSave = jest.fn();
 jest.mock("../service", () => ({
@@ -179,5 +182,44 @@ describe("ProfileForm: username and privacy", () => {
     expect(input).not.toHaveProperty("username");
     expect(input).not.toHaveProperty("isPrivate");
     expect(input).not.toHaveProperty("hideBadges");
+  });
+
+  it("[PS-7] stops saying Checking when the server cannot be asked", async () => {
+    jest.useFakeTimers();
+    try {
+      mockAvailable.mockRejectedValue(new Error("offline"));
+      await render(<ProfileForm profile={PROFILE} privateProfile={PRIVATE} />);
+      await type("profile-username-input", "shilan");
+      expect(screen.getByTestId("profile-username-status").props.children).toBe(
+        i18n.t("account.profile.usernameChecking"),
+      );
+      await act(async () => jest.advanceTimersByTimeAsync(500));
+      expect(screen.getByTestId("profile-username-status").props.children).toBe(
+        i18n.t("account.profile.usernameHint"),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("[PS-7] gives up after 8 seconds without an answer", async () => {
+    jest.useFakeTimers();
+    try {
+      mockAvailable.mockReturnValue(new Promise(() => undefined));
+      await render(<ProfileForm profile={PROFILE} privateProfile={PRIVATE} />);
+      await type("profile-username-input", "shilan");
+      await act(async () => jest.advanceTimersByTimeAsync(8_500));
+      expect(screen.getByTestId("profile-username-status").props.children).toBe(
+        i18n.t("account.profile.usernameHint"),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("[PS-8] opens the profile after Save when there is nothing to go back to", async () => {
+    await render(<ProfileForm profile={PROFILE} privateProfile={PRIVATE} />);
+    await press("profile-save");
+    expect(mockReplace).toHaveBeenCalledWith("/profile");
   });
 });

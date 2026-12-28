@@ -8,10 +8,18 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { QueryClient } from "@tanstack/react-query";
 import type { PersistedClient, Persister } from "@tanstack/react-query-persist-client";
 
-import { useHomePhotoQueueStore, type QueuedPhoto } from "@/features/building/photo-queue";
+import {
+  useHomePhotoQueueStore,
+  type QueuedPhoto,
+} from "@/features/building/photo-queue";
+import { keepFeedbackDraft, readFeedbackDraft } from "@/features/feedback/draft";
 import { useFeedbackQueueStore, type FeedbackQueueItem } from "@/features/feedback/queue";
 import { __resetDeviceIdCacheForTests, getDeviceId } from "@/features/felt/device-id";
-import { useFeltQueueStore, type FeltTransport, type QueueItem } from "@/features/felt/queue";
+import {
+  useFeltQueueStore,
+  type FeltTransport,
+  type QueueItem,
+} from "@/features/felt/queue";
 import { useTier2DraftStore } from "@/features/felt/tier2-draft-store";
 import { useArrivedLinkStore, usePendingLinkStore } from "@/features/links/pending-link";
 import { useCheckInStore, type CheckInItem } from "@/features/safe/queue";
@@ -20,12 +28,12 @@ import {
   registerSessionQueryCache,
 } from "@/lib/session-query-cache";
 
+import { __resetHandoverForTests, hasHandoverToken, prepareHandover } from "../handover";
 import {
-  __resetHandoverForTests,
-  hasHandoverToken,
-  prepareHandover,
-} from "../handover";
-import { clearPersonalDataOnDevice, countUnsentItems, sendWaitingItems } from "../sign-out-data";
+  clearPersonalDataOnDevice,
+  countUnsentItems,
+  sendWaitingItems,
+} from "../sign-out-data";
 
 jest.mock("expo-crypto", () => ({
   randomUUID: () => {
@@ -78,7 +86,10 @@ function report(id: string, overrides: Partial<QueueItem> = {}): QueueItem {
   } as QueueItem;
 }
 
-function feedback(id: string, overrides: Partial<FeedbackQueueItem> = {}): FeedbackQueueItem {
+function feedback(
+  id: string,
+  overrides: Partial<FeedbackQueueItem> = {},
+): FeedbackQueueItem {
   return {
     submission: {
       feedbackId: id,
@@ -172,9 +183,13 @@ describe("clearPersonalDataOnDevice", () => {
     useFeltQueueStore.setState({
       items: [
         report("queued-1"),
-        report("sent-1", { state: "submitted", tier1: { ...report("x").tier1, reportId: "sent-1", submittedAt: 2 } }),
+        report("sent-1", {
+          state: "submitted",
+          tier1: { ...report("x").tier1, reportId: "sent-1", submittedAt: 2 },
+        }),
       ],
     });
+    keepFeedbackDraft({ message: "Mine", contact: "", badgeRequest: false, photos: [] });
     useFeedbackQueueStore.setState({
       items: [feedback("fb-1"), feedback("fb-2", { state: "submitted" })],
     });
@@ -190,7 +205,9 @@ describe("clearPersonalDataOnDevice", () => {
     useTier2DraftStore.getState().setPhotoUri("file:///docs/photos/draft.jpg");
 
     const client = {
-      auth: { getSession: async () => ({ data: { session: { user: { is_anonymous: true } } } }) },
+      auth: {
+        getSession: async () => ({ data: { session: { user: { is_anonymous: true } } } }),
+      },
       rpc: async () => ({ data: "cd".repeat(32), error: null }),
     };
     await prepareHandover(client as never);
@@ -199,7 +216,10 @@ describe("clearPersonalDataOnDevice", () => {
     // This device's settings: must survive.
     await AsyncStorage.multiSet([
       ["bumelerze.language", "ckb"],
-      ["bumelerze.prefs", JSON.stringify({ state: { onboardingCompleted: true }, version: 3 })],
+      [
+        "bumelerze.prefs",
+        JSON.stringify({ state: { onboardingCompleted: true }, version: 3 }),
+      ],
       ["bumelerze.theme-preferences", JSON.stringify({ state: { mode: "dark" } })],
       ["bumelerze.map-preferences", JSON.stringify({ state: { layer: "sat" } })],
       ["bumelerze-alert-device", JSON.stringify({ state: { deviceOn: true } })],
@@ -215,13 +235,20 @@ describe("clearPersonalDataOnDevice", () => {
 
     expect(useFeltQueueStore.getState().items).toEqual([]);
     expect(useFeedbackQueueStore.getState().items).toEqual([]);
-    expect(useCheckInStore.getState()).toMatchObject({ items: [], handled: {}, lastAction: null });
+    expect(useCheckInStore.getState()).toMatchObject({
+      items: [],
+      handled: {},
+      lastAction: null,
+    });
     expect(useHomePhotoQueueStore.getState().items).toEqual([]);
 
     const stored = async (key: string) =>
-      JSON.parse((await AsyncStorage.getItem(key)) ?? "{}") as { state?: Record<string, unknown> };
+      JSON.parse((await AsyncStorage.getItem(key)) ?? "{}") as {
+        state?: Record<string, unknown>;
+      };
     expect((await stored("bumelerze.felt.queue")).state?.items).toEqual([]);
     expect((await stored("bumelerze.feedback.queue")).state?.items).toEqual([]);
+    expect(readFeedbackDraft()).toBeNull();
     expect((await stored("bumelerze.safe.checkins")).state).toMatchObject({
       items: [],
       handled: {},
@@ -236,11 +263,19 @@ describe("clearPersonalDataOnDevice", () => {
     await settle();
 
     expect(mockReleaseAllPhotos).toHaveBeenCalledTimes(1);
-    expect(usePendingLinkStore.getState()).toMatchObject({ pending: null, savedAt: null });
+    expect(usePendingLinkStore.getState()).toMatchObject({
+      pending: null,
+      savedAt: null,
+    });
     expect(useArrivedLinkStore.getState().arrived).toBeNull();
-    expect(useTier2DraftStore.getState()).toMatchObject({ feltReportId: null, photoUri: null });
+    expect(useTier2DraftStore.getState()).toMatchObject({
+      feltReportId: null,
+      photoUri: null,
+    });
     expect(hasHandoverToken()).toBe(false);
-    const link = JSON.parse((await AsyncStorage.getItem("bumelerze.pending-link")) ?? "{}");
+    const link = JSON.parse(
+      (await AsyncStorage.getItem("bumelerze.pending-link")) ?? "{}",
+    );
     expect(link.state).toMatchObject({ pending: null, savedAt: null });
   });
 
@@ -385,7 +420,10 @@ describe("sendWaitingItems", () => {
   it("tries once more now, retry delays skipped, and answers what is still unsent", async () => {
     const later = Date.now() + 10 * 60_000;
     useFeltQueueStore.setState({
-      items: [report("a"), report("b", { state: "failed", attempts: 3, nextRetryAt: later })],
+      items: [
+        report("a"),
+        report("b", { state: "failed", attempts: 3, nextRetryAt: later }),
+      ],
     });
     let dueAtSend: (number | null)[] = [];
     mockProcessQueue.mockImplementation(async () => {

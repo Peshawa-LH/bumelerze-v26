@@ -1,5 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as Crypto from "expo-crypto";
 import * as ImagePicker from "expo-image-picker";
 
@@ -23,10 +23,14 @@ import {
   FEEDBACK_PHOTO_MAX_COUNT,
   FeedbackNotSavedError,
   enqueueFeedback,
+  keepFeedbackDraft,
+  readFeedbackDraft,
   useFeedbackQueueItemState,
 } from "@/features/feedback";
 import { isRequestableRank } from "@/features/badges";
 import { a11yState } from "@/lib/a11y-state";
+import { localizeDigits } from "@/lib/format-numbers";
+import { leaveScreen } from "@/lib/leave-screen";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 const MESSAGE_MAX_LENGTH = 4000; // matches feedback.message's CHECK constraint, migration 0020
@@ -57,7 +61,8 @@ interface PickedPhoto {
  * bare import).
  */
 export default function FeedbackScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const digits = (value: number) => localizeDigits(String(value), i18n.language);
   const { colors, typography, spacing } = useTheme();
   // Only the bottom inset: the stack header (shown on both views) already
   // sits below the status bar, so adding the top inset again left an empty
@@ -84,13 +89,24 @@ export default function FeedbackScreen() {
         ? t("feedback.passwordReset.prefill")
         : "",
   );
-  const [message, setMessage] = useState(prefill);
-  const [contact, setContact] = useState("");
+  // What was typed before a step back is still here (review PS-15). A request
+  // opened from a badge or "Forgot your password?" starts with its own text.
+  const ownDraft = prefill === "" && params?.badgeRequest !== "1";
+  const [draft] = useState(() => (ownDraft ? readFeedbackDraft() : null));
+  const [message, setMessage] = useState(draft?.message ?? prefill);
+  const [contact, setContact] = useState(draft?.contact ?? "");
   const [badgeRequest, setBadgeRequest] = useState(
-    params?.badgeRequest === "1" || requestedRank !== null,
+    draft?.badgeRequest ?? (params?.badgeRequest === "1" || requestedRank !== null),
   );
-  const [photos, setPhotos] = useState<PickedPhoto[]>([]);
+  const [photos, setPhotos] = useState<PickedPhoto[]>(draft?.photos ?? []);
   const [submittedId, setSubmittedId] = useState<string | null>(null);
+  useEffect(() => {
+    if (ownDraft) {
+      keepFeedbackDraft(
+        submittedId === null ? { message, contact, badgeRequest, photos } : null,
+      );
+    }
+  }, [ownDraft, message, contact, badgeRequest, photos, submittedId]);
   const [submitFailed, setSubmitFailed] = useState<"storage" | "other" | null>(null);
   const [sending, setSending] = useState(false);
   // Set at once, so a second tap in the same moment finds it (review PS-4).
@@ -196,7 +212,7 @@ export default function FeedbackScreen() {
     if (router.canDismiss()) {
       router.dismiss();
     } else {
-      router.back();
+      leaveScreen(router, "/settings");
     }
   }
 
@@ -467,37 +483,40 @@ export default function FeedbackScreen() {
                     style={styles.thumbnail}
                     accessibilityIgnoresInvertColors
                     accessibilityLabel={t("feedback.photo.thumbnailLabel", {
-                      index: index + 1,
-                      count: photos.length,
+                      index: digits(index + 1),
+                      count: digits(photos.length),
                     })}
                   />
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t("feedback.photo.removeThumbnailLabel", {
-                      index: index + 1,
+                      index: digits(index + 1),
                     })}
                     onPress={() => handleRemovePhoto(photo.id)}
-                    hitSlop={8}
-                    style={[
-                      styles.removeBadge,
-                      {
-                        backgroundColor: colors.surface.base,
-                        borderColor: colors.border.default,
-                      },
-                    ]}
+                    style={styles.removeButton}
                   >
-                    <Text
-                      style={{
-                        color: colors.text.primary,
-                        fontSize: typography.labelCaption.fontSize,
-                        fontFamily: nativeFontFamily(typography.labelCaption, "400"),
-                        ...READING_START,
-                      }}
-                      accessibilityElementsHidden
-                      importantForAccessibility="no-hide-descendants"
+                    <View
+                      style={[
+                        styles.removeBadge,
+                        {
+                          backgroundColor: colors.surface.base,
+                          borderColor: colors.border.default,
+                        },
+                      ]}
                     >
-                      {t("feedback.photo.removeSymbol")}
-                    </Text>
+                      <Text
+                        style={{
+                          color: colors.text.primary,
+                          fontSize: typography.labelCaption.fontSize,
+                          fontFamily: nativeFontFamily(typography.labelCaption, "400"),
+                          ...READING_START,
+                        }}
+                        accessibilityElementsHidden
+                        importantForAccessibility="no-hide-descendants"
+                      >
+                        {t("feedback.photo.removeSymbol")}
+                      </Text>
+                    </View>
                   </Pressable>
                 </View>
               ))}
@@ -515,7 +534,10 @@ export default function FeedbackScreen() {
                 lineHeight: typography.bodyMeta.lineHeight,
               }}
             >
-              {t("feedback.photo.unreadable", { count: unreadablePhotoCount })}
+              {t("feedback.photo.unreadable", {
+                count: unreadablePhotoCount,
+                number: digits(unreadablePhotoCount),
+              })}
             </Text>
           ) : null}
 
@@ -530,13 +552,15 @@ export default function FeedbackScreen() {
                 lineHeight: typography.bodyMeta.lineHeight,
               }}
             >
-              {t("feedback.photo.limitReached", { count: FEEDBACK_PHOTO_MAX_COUNT })}
+              {t("feedback.photo.limitReached", {
+                count: digits(FEEDBACK_PHOTO_MAX_COUNT),
+              })}
             </Text>
           ) : (
             <Pressable
               accessibilityRole="button"
               accessibilityHint={t("feedback.photo.hint", {
-                max: FEEDBACK_PHOTO_MAX_COUNT,
+                max: digits(FEEDBACK_PHOTO_MAX_COUNT),
               })}
               onPress={() => void handleAddPhoto()}
               style={[styles.photoButton, { borderColor: colors.border.default }]}
@@ -653,10 +677,16 @@ const styles = StyleSheet.create({
     height: "100%",
     borderRadius: 10,
   },
-  removeBadge: {
+  // 44 px to tap, the small cross in its corner (review PS-10).
+  removeButton: {
     position: "absolute",
     top: -6,
     end: -6,
+    width: 44,
+    height: 44,
+    alignItems: "flex-end",
+  },
+  removeBadge: {
     width: 24,
     height: 24,
     borderRadius: 12,

@@ -1,4 +1,4 @@
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
@@ -12,8 +12,10 @@ import { TwoStepCodeForm } from "@/features/account/components/TwoStepCodeForm";
 import { claimThisDevicesReports, signOutAccount } from "@/features/account/service";
 import { readyToSignOut } from "@/features/account/sign-out-check";
 import { syncAccountNow, useAccountStore } from "@/features/account/store";
+import { useAccount } from "@/features/account/use-account";
 import { useRefreshTwoStep } from "@/features/account/use-two-step";
 import { KEYBOARD_AWARE_SCROLL } from "@/lib/keyboard-scroll";
+import { leaveScreen } from "@/lib/leave-screen";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
@@ -40,6 +42,15 @@ export default function SignInScreen() {
   const [claimed, setClaimed] = useState(0);
   const refreshTwoStep = useRefreshTwoStep();
 
+  // Somebody who opens this page already signed in goes to their profile: a
+  // second account cannot be created on top (review PS-9). Decided once, when
+  // the session is first known, so a sign-in done here is never cut short.
+  const { status } = useAccount();
+  const [statusAtOpen, setStatusAtOpen] = useState(status);
+  if (statusAtOpen === "loading" && status !== "loading") {
+    setStatusAtOpen(status);
+  }
+
   /** Reads the fresh session, then sends a new account to the profile form
    * and everyone else back where they came from. */
   async function afterAuth(movedItems: number) {
@@ -52,7 +63,7 @@ export default function SignInScreen() {
       setClaimed(movedItems);
       setStep("welcome");
     } else {
-      router.back();
+      leaveScreen(router, "/profile");
     }
   }
 
@@ -60,6 +71,10 @@ export default function SignInScreen() {
   async function afterCode() {
     const moved = await claimThisDevicesReports().catch(() => 0);
     await afterAuth(moved);
+  }
+
+  if (statusAtOpen === "account") {
+    return <Redirect href="/profile" />;
   }
 
   const title =
@@ -114,7 +129,7 @@ export default function SignInScreen() {
             <AccountButton
               tone="primary"
               label={t("account.signIn.done")}
-              onPress={() => router.back()}
+              onPress={() => leaveScreen(router, "/profile")}
               testID="account-done"
             />
           </>

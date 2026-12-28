@@ -44,6 +44,7 @@ export default function PeopleScreen() {
           people={list.data}
           isLoading={list.isLoading}
           isError={list.isError}
+          onRetry={list.refetch}
           emptyText={t("community.people.empty")}
           testID="people-list"
         />

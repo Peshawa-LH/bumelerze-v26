@@ -8,7 +8,7 @@ import { ProfileForm } from "../components/ProfileForm";
 
 const mockBack = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => true }),
 }));
 
 const mockSave = jest.fn();

@@ -8,6 +8,7 @@ import { getDeviceId } from "@/features/felt";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import { restoreQueue } from "@/lib/resume-interrupted";
 
+import { keepFeedbackDraft } from "./draft";
 import { buildFeedbackContext } from "./context";
 // A real (value) import, not `import type` — this IS the transport selected
 // at runtime below, same reasoning `src/features/felt/queue.ts` documents
@@ -527,6 +528,7 @@ export function makeWaitingFeedbackDueNow(now: number = Date.now()): void {
 /** Forgets every message on this device, sent or not (it may hold a
  * contact address): a sign-out leaves nothing of the previous person. */
 export function clearFeedbackQueue(): void {
+  keepFeedbackDraft(null);
   useFeedbackQueueStore.setState({ items: [] });
 }
 

@@ -1757,6 +1757,7 @@
       "finishProfile": "Profîla xwe temam bike",
       "editProfile": "Profîlê biguherîne",
       "signOut": "Derkeve",
+      "signOutNote": "Ji hemû cîhazên te",
       "signOutUnsent": {
         "title": "Hîn nehatiye şandin",
         "body": "Hin raporên te an peyamên te hîn nehatine şandin. Heke tu niha derkevî, ew ê ji vê cîhazê bên jêbirin.",
@@ -1809,7 +1810,7 @@
       "removeSymbol": "✕",
       "limitReached": "Tu gihîştî sînorê {{count}} wêneyan. Yekê rake da ku tu yekî din zêde bikî.",
       "unreadable_one": "Wêneyek ekranê nehat xwendin û hate derxistin.",
-      "unreadable_other": "{{count}} wêneyên ekranê nehatin xwendin û hatin derxistin."
+      "unreadable_other": "{{number}} wêneyên ekranê nehatin xwendin û hatin derxistin."
     },
     "submit": "Nêrînê bişîne",
     "confirmation": {

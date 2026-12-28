@@ -9,7 +9,7 @@ import type { PrivateProfile, Profile } from "../types";
 
 const mockBack = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack }),
+  useRouter: () => ({ back: mockBack, canGoBack: () => true }),
 }));
 const mockSave = jest.fn();
 jest.mock("../service", () => ({

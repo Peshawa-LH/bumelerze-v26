@@ -10,6 +10,7 @@ import { PlaceSearch } from "@/features/geo/components/PlaceSearch";
 import { usePrefsStore } from "@/features/onboarding";
 import { localizeDigits } from "@/lib/format-numbers";
 import { isPhotoUnusableError } from "@/lib/photo-unusable";
+import { leaveScreen } from "@/lib/leave-screen";
 import { useTheme } from "@/theme";
 import {
   HOME_PHOTO_MAX_COUNT,
@@ -116,7 +117,7 @@ export function TagFlow({ retake }: TagFlowProps) {
     if (previous) {
       setState(previous);
     } else {
-      router.back();
+      leaveScreen(router, "/profile");
     }
   }
 

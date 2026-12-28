@@ -1757,6 +1757,7 @@
       "finishProfile": "Finish your profile",
       "editProfile": "Edit profile",
       "signOut": "Sign out",
+      "signOutNote": "On all your devices",
       "signOutUnsent": {
         "title": "Not sent yet",
         "body": "Some of your reports or messages haven't been sent yet. If you sign out now, they will be deleted from this device.",
@@ -1809,7 +1810,7 @@
       "removeSymbol": "✕",
       "limitReached": "You've reached the limit of {{count}} photos. Remove one to add a different one.",
       "unreadable_one": "One screenshot couldn't be read and was left out.",
-      "unreadable_other": "{{count}} screenshots couldn't be read and were left out."
+      "unreadable_other": "{{number}} screenshots couldn't be read and were left out."
     },
     "submit": "Send feedback",
     "confirmation": {

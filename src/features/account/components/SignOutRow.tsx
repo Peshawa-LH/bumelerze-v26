@@ -52,6 +52,8 @@ export function SignOutRow() {
       <SettingsRow
         icon="log-out-outline"
         label={t("myData.account.signOut")}
+        value={t("myData.account.signOutNote")}
+        valueLayout="stacked"
         trailing="none"
         disabled={busy || sending}
         onPress={() => void onPress()}

@@ -1,6 +1,7 @@
 import { ActivityIndicator, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { LoadFailedNote } from "@/components/LoadFailedNote";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import type { Person } from "../types";
 import { PersonRow } from "./PersonRow";
@@ -12,6 +13,7 @@ export function PeopleList({
   isError,
   emptyText,
   renderTrailing,
+  onRetry,
   testID,
 }: {
   people: readonly Person[] | undefined;
@@ -19,6 +21,8 @@ export function PeopleList({
   isError: boolean;
   emptyText: string;
   renderTrailing?: (person: Person) => React.ReactNode;
+  /** Offered with a Retry button when the list could not be read. */
+  onRetry?: (() => Promise<unknown>) | undefined;
   testID?: string;
 }) {
   const { t } = useTranslation();
@@ -33,6 +37,9 @@ export function PeopleList({
 
   if (isLoading) {
     return <ActivityIndicator accessibilityLabel={t("eventDetail.loading")} />;
+  }
+  if (isError && onRetry) {
+    return <LoadFailedNote onRetry={onRetry} testID="people-failed" />;
   }
   if (isError) {
     return <Text style={meta}>{t("eventHub.loadError")}</Text>;

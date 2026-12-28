@@ -150,6 +150,7 @@ describe("community sections", () => {
   });
 
   it("PeopleList says so when empty, loading or failed", async () => {
+    const onRetry = jest.fn(async () => undefined);
     const view = await renderWith(
       <PeopleList
         people={[]}
@@ -161,9 +162,20 @@ describe("community sections", () => {
     expect(screen.getByText("No one yet.")).toBeTruthy();
     await view.rerender(
       <QueryClientProvider client={new QueryClient()}>
-        <PeopleList people={undefined} isLoading={false} isError emptyText="x" />
+        <PeopleList
+          people={undefined}
+          isLoading={false}
+          isError
+          emptyText="x"
+          onRetry={onRetry}
+        />
       </QueryClientProvider>,
     );
     expect(screen.getByText("Couldn't load. Check your connection.")).toBeTruthy();
+    // [PS-12]
+    await act(async () => {
+      fireEvent.press(screen.getByTestId("people-failed-retry"));
+    });
+    expect(onRetry).toHaveBeenCalled();
   });
 });

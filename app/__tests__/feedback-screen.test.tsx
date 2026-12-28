@@ -13,7 +13,11 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
 import { PhotoUnusableError } from "@/lib/photo-unusable";
-import { FEEDBACK_PHOTO_MAX_COUNT, useFeedbackQueueStore } from "@/features/feedback";
+import {
+  FEEDBACK_PHOTO_MAX_COUNT,
+  keepFeedbackDraft,
+  useFeedbackQueueStore,
+} from "@/features/feedback";
 
 /**
  * Feedback screen (owner directive, see `src/features/feedback/queue.ts`'s
@@ -43,6 +47,8 @@ import { FEEDBACK_PHOTO_MAX_COUNT, useFeedbackQueueStore } from "@/features/feed
 
 const mockPush = jest.fn();
 const mockBack = jest.fn();
+const mockReplace = jest.fn();
+const mockCanGoBack = jest.fn(() => true);
 const mockCanDismiss = jest.fn(() => false);
 const mockDismiss = jest.fn();
 let mockSearchParams: Record<string, string> = {};
@@ -52,6 +58,8 @@ jest.mock("expo-router", () => ({
   useRouter: () => ({
     push: mockPush,
     back: mockBack,
+    canGoBack: () => mockCanGoBack(),
+    replace: mockReplace,
     canDismiss: mockCanDismiss,
     dismiss: mockDismiss,
   }),
@@ -153,6 +161,7 @@ describe("Feedback screen", () => {
   const originalLanguage = i18n.language;
 
   beforeEach(async () => {
+    keepFeedbackDraft(null);
     mockPush.mockClear();
     mockSearchParams = {};
     mockBack.mockClear();
@@ -193,6 +202,68 @@ describe("Feedback screen", () => {
       screen.getByRole("button", { name: i18n.t("feedback.submit") }).props
         .accessibilityState?.disabled,
     ).toBe(false);
+  });
+
+  it("[PS-15] keeps what was typed when the person goes back and returns, until it is sent", async () => {
+    await renderWithProviders(<FeedbackScreen />);
+    await act(async () => {
+      fireEvent.changeText(
+        screen.getByLabelText(i18n.t("feedback.messageLabel")),
+        "The map is slow",
+      );
+    });
+    await cleanup();
+    await renderWithProviders(<FeedbackScreen />);
+    expect(screen.getByLabelText(i18n.t("feedback.messageLabel")).props.value).toBe(
+      "The map is slow",
+    );
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: i18n.t("feedback.submit") }));
+      await flush();
+    });
+    await cleanup();
+    await renderWithProviders(<FeedbackScreen />);
+    expect(screen.getByLabelText(i18n.t("feedback.messageLabel")).props.value).toBe("");
+  });
+
+  it("[PS-8] Close opens Settings when there is nothing to go back to", async () => {
+    mockCanGoBack.mockReturnValue(false);
+    await renderWithProviders(<FeedbackScreen />);
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText(i18n.t("feedback.messageLabel")), "Hi");
+    });
+    await act(async () => {
+      fireEvent.press(screen.getByRole("button", { name: i18n.t("feedback.submit") }));
+      await flush();
+    });
+    fireEvent.press(
+      screen.getByRole("button", { name: i18n.t("feedback.confirmation.close") }),
+    );
+    expect(mockReplace).toHaveBeenCalledWith("/settings");
+    mockCanGoBack.mockReturnValue(true);
+  });
+
+  it("[PS-10, PS-11] the remove cross is 44 px, and Sorani reads Sorani digits", async () => {
+    await act(async () => {
+      await i18n.changeLanguage("ckb");
+    });
+    mockPickerAssets(["file:///tmp/screenshot.jpg"]);
+    await renderWithProviders(<FeedbackScreen />);
+    expect(
+      screen.getByRole("button", { name: i18n.t("feedback.photo.addLabel") }).props
+        .accessibilityHint,
+    ).toBe(i18n.t("feedback.photo.hint", { max: "٥" }));
+    await addScreenshots();
+    const cross = screen.getByRole("button", {
+      name: i18n.t("feedback.photo.removeThumbnailLabel", { index: "١" }),
+    });
+    expect(StyleSheet.flatten(cross.props.style as ViewStyle)).toMatchObject({
+      width: 44,
+      height: 44,
+    });
+    await act(async () => {
+      await i18n.changeLanguage("en");
+    });
   });
 
   it("adding one screenshot shows a thumbnail with a remove control; removing it clears the set", async () => {

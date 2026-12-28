@@ -7,7 +7,11 @@ import i18n from "@/i18n";
 const mockBack = jest.fn();
 const mockReplace = jest.fn();
 jest.mock("expo-router", () => ({
-  useRouter: () => ({ back: mockBack, replace: mockReplace }),
+  useRouter: () => ({
+    back: mockBack,
+    replace: mockReplace,
+    canGoBack: () => true,
+  }),
   Stack: Object.assign(() => null, { Screen: () => null }),
 }));
 
@@ -147,7 +151,9 @@ describe("Set / change password screen", () => {
       await type("password-confirm-input", "a brand new one");
       await press("password-save");
       expect(
-        screen.getByText("For safety, sign out, sign in again, then change your password."),
+        screen.getByText(
+          "For safety, sign out, sign in again, then change your password.",
+        ),
       ).toBeTruthy();
       expect(screen.getByTestId("password-new-input")).toBeTruthy();
     });
@@ -212,7 +218,9 @@ describe("Set / change password screen", () => {
     });
 
     it("says so when the current password is wrong, and changes nothing", async () => {
-      mockChangePassword.mockRejectedValueOnce(new AccountError("current_password_wrong"));
+      mockChangePassword.mockRejectedValueOnce(
+        new AccountError("current_password_wrong"),
+      );
       await renderScreen(<PasswordScreen />);
       await fill("not the old one");
       await press("password-save");

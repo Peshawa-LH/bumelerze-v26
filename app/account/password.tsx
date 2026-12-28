@@ -10,6 +10,7 @@ import { accountErrorText } from "@/features/account/error-text";
 import { useAccount } from "@/features/account/use-account";
 import { useAccountHasPassword } from "@/features/account/use-two-step";
 import { KEYBOARD_AWARE_SCROLL } from "@/lib/keyboard-scroll";
+import { leaveScreen } from "@/lib/leave-screen";
 import { useTheme } from "@/theme";
 
 /** Set or change the password. Needs a signed-in account; accounts made
@@ -60,7 +61,7 @@ export default function PasswordScreen() {
         ) : account.status === "account" && hasPassword.isSuccess ? (
           <PasswordForm
             hasPassword={hasPassword.data === true}
-            onDone={() => router.back()}
+            onDone={() => leaveScreen(router, "/settings")}
           />
         ) : account.status === "loading" || account.status === "account" ? (
           <Text style={[typography.bodyDefault, { color: colors.text.secondary }]}>

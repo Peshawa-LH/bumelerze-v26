@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderBackButton } from "@/components/HeaderBackButton";
+import { LoadFailedNote } from "@/components/LoadFailedNote";
 import { useMySummary } from "@/features/account/use-my-summary";
 import { useTheme } from "@/theme";
 import { useTabBarScroll } from "@/features/tab-bar";
@@ -50,12 +51,16 @@ export default function BadgesScreen() {
           },
         ]}
       >
-        <BadgesSection
-          entries={summary.badges}
-          earned={summary.badgesEarned}
-          total={summary.badgesTotal}
-          full
-        />
+        {summary.statsFailed ? (
+          <LoadFailedNote onRetry={summary.refetchStats} testID="badges-failed" />
+        ) : (
+          <BadgesSection
+            entries={summary.badges}
+            earned={summary.badgesEarned}
+            total={summary.badgesTotal}
+            full
+          />
+        )}
       </ScrollView>
     </View>
   );

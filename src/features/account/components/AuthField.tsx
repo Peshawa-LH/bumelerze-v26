@@ -74,9 +74,14 @@ export function AuthField({
           {
             borderColor: colors.border.default,
             backgroundColor: colors.surface.raised,
-            paddingStart: spacing[3],
+            // The text is on the physical left in every language: space on
+            // both sides unless the show/hide button fills one (PS-13).
+            ...(isPassword
+              ? { paddingStart: spacing[3] }
+              : { paddingHorizontal: spacing[3] }),
           },
         ]}
+        testID={`${testID}-box`}
       >
         <TextInput
           value={value}

@@ -42,6 +42,24 @@ const mockAccount: UseAccountResult = {
   refreshProfile: async () => undefined,
 };
 jest.mock("@/features/account/use-account", () => ({ useAccount: () => mockAccount }));
+const mockStatsFailed = { current: false };
+const mockRefetchStats = jest.fn(async () => undefined);
+jest.mock("@/features/account/stats", () => {
+  const actual = jest.requireActual("@/features/account/stats");
+  return {
+    ...actual,
+    useMyStats: () =>
+      mockStatsFailed.current
+        ? {
+            stats: null,
+            isLoading: false,
+            isUnavailable: true,
+            isFailed: true,
+            refetch: mockRefetchStats,
+          }
+        : actual.useMyStats(),
+  };
+});
 jest.mock("@/features/building/transport", () => ({
   ...jest.requireActual("@/features/building/transport"),
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require inside a jest.mock factory
@@ -96,5 +114,17 @@ describe("All badges screen", () => {
       pathname: "/feedback",
       params: { badgeRequest: "1", rank: "engineer" },
     });
+  });
+
+  it("[PS-12] says that the numbers could not be read, with Retry, instead of 0/14", async () => {
+    mockStatsFailed.current = true;
+    try {
+      await renderWithProviders(<BadgesScreen />);
+      expect(screen.queryByTestId("badges-counter")).toBeNull();
+      await fireEvent.press(await screen.findByTestId("badges-failed-retry"));
+      expect(mockRefetchStats).toHaveBeenCalled();
+    } finally {
+      mockStatsFailed.current = false;
+    }
   });
 });

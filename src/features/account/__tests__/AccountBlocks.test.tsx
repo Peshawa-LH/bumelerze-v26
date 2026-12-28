@@ -221,9 +221,14 @@ describe("account blocks", () => {
       });
       expect(mockSignOut).not.toHaveBeenCalled();
       expect(mockRefreshTwoStep).not.toHaveBeenCalled();
-      expect(screen.getByTestId("account-sign-out").props.accessibilityState.disabled).toBe(
-        false,
-      );
+      expect(
+        screen.getByTestId("account-sign-out").props.accessibilityState.disabled,
+      ).toBe(false);
+    });
+
+    it("[D-n] says that it signs out everywhere", async () => {
+      await render(<SignOutRow />);
+      expect(screen.getByText("On all your devices")).toBeTruthy();
     });
 
     it("asks rather than deletes when it cannot tell what is unsent", async () => {
@@ -235,7 +240,8 @@ describe("account blocks", () => {
     });
 
     it("on the web asks with the browser's confirm: Cancel keeps the session, OK signs out", async () => {
-      const { Platform } = jest.requireActual<typeof import("react-native")>("react-native");
+      const { Platform } =
+        jest.requireActual<typeof import("react-native")>("react-native");
       const originalOS = Platform.OS;
       const confirmSpy = jest.fn();
       const hadConfirm = "confirm" in globalThis;
@@ -329,7 +335,9 @@ describe("account blocks", () => {
         ),
       ).toBeTruthy();
       expect(
-        within(stays).getByText(/Feedback you sent stays for up to a year, without your name, contact details or screenshots/),
+        within(stays).getByText(
+          /Feedback you sent stays for up to a year, without your name, contact details or screenshots/,
+        ),
       ).toBeTruthy();
       expect(within(stays).getByText(/up to 90 days/)).toBeTruthy();
       expect(mockDelete).not.toHaveBeenCalled();

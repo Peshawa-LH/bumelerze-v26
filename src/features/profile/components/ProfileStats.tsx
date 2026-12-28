@@ -102,7 +102,17 @@ export function ProfileStats({
 
 const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: "row" },
-  cell: { flex: 1, minHeight: 56, alignItems: "center", justifyContent: "center" },
+  // By the length of the word: equal columns cut the long Sorani ones to the
+  // same few letters at 320 px (review PS-14).
+  cell: {
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
+    paddingHorizontal: 2,
+    minHeight: 56,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   number: { fontVariant: ["tabular-nums"], textAlign: "center" },
   label: { textAlign: "center" },
 });

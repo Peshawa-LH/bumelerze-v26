@@ -18,6 +18,7 @@ import { PlaceSearch } from "@/features/geo/components/PlaceSearch";
 import { placeDisplayName, type Place } from "@/features/geo/place-search";
 import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
+import { leaveScreen } from "@/lib/leave-screen";
 import { openLink } from "@/lib/open-link";
 import { isPhotoUnusableError } from "@/lib/photo-unusable";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
@@ -44,6 +45,8 @@ import { validateProfileForm } from "../validation";
 import { AccountButton } from "./AccountButton";
 import { Avatar } from "./Avatar";
 import { ltrValueInputStyle } from "@/i18n";
+
+const USERNAME_CHECK_LIMIT_MS = 8_000;
 
 interface ProfileFormProps {
   profile: Profile | null;
@@ -121,6 +124,7 @@ export function ProfileForm({
   const [isPrivate, setIsPrivate] = useState(profile?.isPrivate ?? false);
   const [showBadges, setShowBadges] = useState(!(privateProfile?.hideBadges ?? false));
   const [checked, setChecked] = useState<{ name: string; free: boolean } | null>(null);
+  const [unanswered, setUnanswered] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<AvatarChange>({ kind: "keep" });
   const [saving, setSaving] = useState(false);
   const [errorText, setErrorText] = useState<string | null>(null);
@@ -137,23 +141,30 @@ export function ProfileForm({
   );
 
   // Ask the server whether the name is free, a moment after typing stops.
-  // A failed check just shows nothing: saving still enforces uniqueness.
+  // Without an answer (or none within 8 s) the hint comes back instead of an
+  // endless "Checking…" (review PS-7): saving still enforces uniqueness.
   const shouldCheck = communityReady && usernameChanged && isValidUsername(typedUsername);
   useEffect(() => {
     if (!shouldCheck) {
       return undefined;
     }
     let cancelled = false;
+    const giveUp = () => {
+      if (!cancelled) setUnanswered(typedUsername);
+    };
+    const limit = setTimeout(giveUp, USERNAME_CHECK_LIMIT_MS);
     const timer = setTimeout(() => {
+      setUnanswered(null);
       SupabaseCommunityTransport.isUsernameAvailable(typedUsername)
         .then((free) => {
           if (!cancelled) setChecked({ name: typedUsername, free });
         })
-        .catch(() => undefined);
+        .catch(giveUp);
     }, 400);
     return () => {
       cancelled = true;
       clearTimeout(timer);
+      clearTimeout(limit);
     };
   }, [shouldCheck, typedUsername]);
   const usernameState: "idle" | "checking" | "available" | "taken" = !shouldCheck
@@ -162,7 +173,9 @@ export function ProfileForm({
       ? checked.free
         ? "available"
         : "taken"
-      : "checking";
+      : unanswered === typedUsername
+        ? "idle"
+        : "checking";
 
   const avatarUri =
     avatar.kind === "new"
@@ -212,7 +225,7 @@ export function ProfileForm({
       });
       await refreshProfile();
       onSaved?.();
-      router.back();
+      leaveScreen(router, "/profile");
     } catch (error) {
       setErrorText(accountErrorText(t, error));
     } finally {
