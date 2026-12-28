@@ -228,6 +228,10 @@ export const GEOFON_REGION_TIMEOUT_MS = 8_000;
  * the page says it could not load. */
 export const EVENT_LOOKUP_TIMEOUT_MS = 8_000;
 
+/** The world list (World, Significant): some hundred kilobytes, so longer
+ * than a single earthquake, but never without an end (review HE-6). */
+export const WORLD_TIMEOUT_MS = 20_000;
+
 /** First load only (no list on screen yet): once one source has answered,
  * the others get this much longer before Home shows what it has — then the
  * feed asks again at once with the full budgets above. Keeps a hanging

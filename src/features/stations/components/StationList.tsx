@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { isolateNumeric } from "@/features/events";
 import { isolateName } from "@/features/geo";
 import { directionProps, directionStyle } from "@/i18n";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily } from "@/theme";
 import type { LiveStation, StationFreshness } from "../types";
 import { freshnessColor } from "./colors";
@@ -58,7 +59,7 @@ export function StationList({
           <Pressable
             key={station.id}
             accessibilityRole="button"
-            accessibilityState={{ selected }}
+            {...a11yState({ selected })}
             onPress={() => onSelect(station.id)}
             style={[
               styles.row,

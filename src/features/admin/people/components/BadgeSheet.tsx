@@ -10,6 +10,7 @@ import { toneColor } from "@/features/badges/tones";
 import { communityErrorText } from "@/features/community/error-text";
 import { ActionButton } from "@/features/eventhub/components/ActionButton";
 import type { EventHubTransport } from "@/features/eventhub/transport";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 import { useAdminActions } from "../../queries";
 import type { AdminTransport } from "../../transport";
@@ -91,8 +92,7 @@ export function BadgeSheet({
   ];
 
   const isAuthority = rank === "authority";
-  const reasonMissing =
-    isAuthority && note.trim().length < AUTHORITY_REASON_MIN;
+  const reasonMissing = isAuthority && note.trim().length < AUTHORITY_REASON_MIN;
 
   async function give() {
     if (!rank || reasonMissing) return;
@@ -136,7 +136,7 @@ export function BadgeSheet({
             <Pressable
               key={value}
               accessibilityRole="radio"
-              accessibilityState={{ checked: selected, selected, disabled: has }}
+              {...a11yState({ checked: selected, selected, disabled: has })}
               accessibilityLabel={[
                 name,
                 value === "authority" ? t("admin.person.badge.newTag") : null,

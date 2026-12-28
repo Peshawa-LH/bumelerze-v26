@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { formatDateOnly, formatMagnitudeValue, isolateNumeric } from "@/features/events";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, READING_START } from "@/theme";
 import {
@@ -107,7 +108,7 @@ export function NativeMapFilterPanel({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        {...a11yState({ expanded })}
         accessibilityLabel={t(
           expanded ? "map.filters.collapseA11yHint" : "map.filters.expandA11yHint",
         )}
@@ -199,7 +200,7 @@ export function NativeMapFilterPanel({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t("map.filters.reset")}
-            accessibilityState={{ disabled: !isFiltered }}
+            {...a11yState({ disabled: !isFiltered })}
             disabled={!isFiltered}
             onPress={onReset}
             style={[styles.resetButton, { opacity: isFiltered ? 1 : 0.4 }]}

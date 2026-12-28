@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -422,6 +422,22 @@ describe("Home screen (region feed) under the Sorani (RTL) locale", () => {
       expect(announceSpy).toHaveBeenCalledTimes(1);
       expect(announceSpy).toHaveBeenCalledWith("بوومەلەرزەیەکی نوێ لە لیستەکەدایە");
       announceSpy.mockRestore();
+    });
+
+    it("[HE-8] the age of an earthquake keeps counting without a new answer", async () => {
+      jest.useFakeTimers();
+      try {
+        await i18n.changeLanguage("en");
+        feed([{ ...sampleEvent, originTime: Date.now() - 3 * 3_600_000 }], 1_000);
+        const view = await renderWithProviders(<HomeScreen />);
+        expect(view.getByText(/3h ago/)).toBeTruthy();
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(2 * 3_600_000);
+        });
+        expect(view.getByText(/5h ago/)).toBeTruthy();
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("says nothing when a refresh adds no event, or when the list changes without a fetch", async () => {

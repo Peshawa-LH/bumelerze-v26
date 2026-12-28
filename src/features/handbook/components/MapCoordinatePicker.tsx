@@ -19,6 +19,7 @@ import { NativeMapZoomControls } from "@/features/map/components/NativeMapZoomCo
 import { MAP_FIT_BOUNDS_PADDING_PX } from "@/features/map/config";
 import { loadNativeMapLibre, type MapLibreModule } from "@/features/map/native-maplibre";
 import { useNativeBasemap } from "@/features/map/use-native-basemap";
+import { a11yState } from "@/lib/a11y-state";
 import { formatFixedLocalized } from "@/lib/format-numbers";
 import { useTheme, READING_START } from "@/theme";
 
@@ -216,7 +217,7 @@ function NativeMapCoordinatePicker({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !selected }}
+                {...a11yState({ disabled: !selected })}
                 disabled={!selected}
                 onPress={handleConfirm}
                 style={[

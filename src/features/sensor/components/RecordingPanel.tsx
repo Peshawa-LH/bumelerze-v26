@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 import {
@@ -211,7 +212,7 @@ export function RecordingPanel({
                 <Pressable
                   key={ms}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected, checked: selected }}
+                  {...a11yState({ selected, checked: selected })}
                   onPress={() => setDurationMs(ms)}
                   style={[
                     styles.chip,
@@ -261,5 +262,5 @@ const styles = StyleSheet.create({
     minHeight: 44,
     justifyContent: "center",
   },
-  chip: { borderWidth: 1.5, borderRadius: 999, minHeight: 36, justifyContent: "center" },
+  chip: { borderWidth: 1.5, borderRadius: 999, minHeight: 44, justifyContent: "center" },
 });

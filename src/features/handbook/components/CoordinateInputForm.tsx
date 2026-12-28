@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { GAZETTEER_CITIES, pickLocalizedName } from "@/features/geo";
 import { useUserDistanceAnchor } from "@/features/location";
 import { directionProps, inputDirectionStyle } from "@/i18n";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import {
@@ -167,7 +168,14 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
       </Text>
 
       <View style={{ gap: spacing[2] }}>
-        <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+        <Text
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
+        >
           {t("handbook.coordinates.latLabel")}
         </Text>
         <TextInput
@@ -189,14 +197,29 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
           ]}
         />
         {latError ? (
-          <Text accessibilityRole="alert" style={{ color: colors.status.danger, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+          <Text
+            accessibilityRole="alert"
+            style={{
+              color: colors.status.danger,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...READING_START,
+            }}
+          >
             {t(fieldErrorKey(latError))}
           </Text>
         ) : null}
       </View>
 
       <View style={{ gap: spacing[2] }}>
-        <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+        <Text
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
+        >
           {t("handbook.coordinates.lonLabel")}
         </Text>
         <TextInput
@@ -218,7 +241,15 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
           ]}
         />
         {lonError ? (
-          <Text accessibilityRole="alert" style={{ color: colors.status.danger, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+          <Text
+            accessibilityRole="alert"
+            style={{
+              color: colors.status.danger,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...READING_START,
+            }}
+          >
             {t(fieldErrorKey(lonError))}
           </Text>
         ) : null}
@@ -227,7 +258,7 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ busy: locationRequest === "asking" }}
+          {...a11yState({ busy: locationRequest === "asking" })}
           disabled={locationRequest === "asking"}
           onPress={() => void handleUseMyLocation()}
           hitSlop={8}
@@ -235,7 +266,8 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
         >
           <Text
             style={{
-              color: locationRequest === "asking" ? colors.text.tertiary : colors.text.link,
+              color:
+                locationRequest === "asking" ? colors.text.tertiary : colors.text.link,
               fontSize: typography.labelButton.fontSize,
               fontFamily: nativeFontFamily(typography.labelButton),
               ...READING_START,
@@ -247,7 +279,7 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
         </Pressable>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: isPickingTown }}
+          {...a11yState({ expanded: isPickingTown })}
           onPress={() => setIsPickingTown((value) => !value)}
           hitSlop={8}
           style={styles.textLink}
@@ -261,7 +293,9 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
               fontWeight: typography.labelButton.fontWeight,
             }}
           >
-            {isPickingTown ? t("handbook.coordinates.hidePickTown") : t("handbook.coordinates.pickTown")}
+            {isPickingTown
+              ? t("handbook.coordinates.hidePickTown")
+              : t("handbook.coordinates.pickTown")}
           </Text>
         </Pressable>
         <MapCoordinatePicker
@@ -274,7 +308,12 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
         <Text
           accessibilityLiveRegion="polite"
           testID="handbook-location-denied"
-          style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}
+          style={{
+            color: colors.text.tertiary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
         >
           {t("handbook.coordinates.locationUnavailable")}
         </Text>
@@ -289,7 +328,14 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
               onPress={() => handleSelectTown(city.lat, city.lon)}
               style={[styles.townRow, { borderColor: colors.border.default }]}
             >
-              <Text style={{ color: colors.text.primary, fontSize: typography.bodyDefault.fontSize, fontFamily: nativeFontFamily(typography.bodyDefault), ...READING_START }}>
+              <Text
+                style={{
+                  color: colors.text.primary,
+                  fontSize: typography.bodyDefault.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyDefault),
+                  ...READING_START,
+                }}
+              >
                 {pickLocalizedName(city.names, i18n.language)}
               </Text>
             </Pressable>
@@ -300,7 +346,10 @@ export function CoordinateInputForm({ onSubmit }: CoordinateInputFormProps) {
       <Pressable
         accessibilityRole="button"
         onPress={handleSubmit}
-        style={[styles.primaryButton, { backgroundColor: colors.brand.primary, paddingVertical: spacing[3] }]}
+        style={[
+          styles.primaryButton,
+          { backgroundColor: colors.brand.primary, paddingVertical: spacing[3] },
+        ]}
       >
         <Text
           style={{

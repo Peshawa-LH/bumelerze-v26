@@ -597,7 +597,7 @@ export default function FeedbackScreen() {
 
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ disabled: !canSubmit }}
+        {...a11yState({ disabled: !canSubmit })}
         disabled={!canSubmit}
         onPress={() => void handleSubmit()}
         style={[

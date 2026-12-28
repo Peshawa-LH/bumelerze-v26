@@ -1,18 +1,34 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { formatDateOnly } from "@/features/events";
 import { openNotificationSettings } from "@/features/notifications/open-notification-settings";
+import { a11yState } from "@/lib/a11y-state";
 import { formatIntegerLocalized } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 import { useMyAlertDevices } from "../queries";
-import { SupabaseAlertsTransport, toAlertsError, type AlertsTransport } from "../transport";
+import {
+  SupabaseAlertsTransport,
+  toAlertsError,
+  type AlertsTransport,
+} from "../transport";
 import type { AlertAccess, AlertDevice, AlertsErrorCode } from "../types";
-import { useExpoPushDevice, type PhoneDeviceOptions, type PushDevice } from "../use-expo-push-device";
+import {
+  useExpoPushDevice,
+  type PhoneDeviceOptions,
+  type PushDevice,
+} from "../use-expo-push-device";
 import { useWebPushDevice } from "../use-web-push-device";
 import {
   browserEnv,
@@ -80,7 +96,10 @@ export function AlertsTesterPanel({
           <View style={styles.row}>
             <View
               testID="alerts-tester-chip"
-              style={[styles.chip, { borderColor: colors.brand.primary, paddingHorizontal: spacing[2] }]}
+              style={[
+                styles.chip,
+                { borderColor: colors.brand.primary, paddingHorizontal: spacing[2] },
+              ]}
             >
               <Text
                 style={{
@@ -140,10 +159,22 @@ function Card({ children, testID }: { children: React.ReactNode; testID: string 
 type Tone = "on" | "off" | "warning";
 
 /** The one big line: a coloured dot and a short sentence. */
-function StatusLine({ tone, text, testID }: { tone: Tone; text: string; testID: string }) {
+function StatusLine({
+  tone,
+  text,
+  testID,
+}: {
+  tone: Tone;
+  text: string;
+  testID: string;
+}) {
   const { colors, typography, spacing } = useTheme();
   const dot =
-    tone === "on" ? colors.status.success : tone === "warning" ? colors.status.warning : colors.text.tertiary;
+    tone === "on"
+      ? colors.status.success
+      : tone === "warning"
+        ? colors.status.warning
+        : colors.text.tertiary;
   return (
     <View style={[styles.row, { gap: spacing[2] }]} accessibilityRole="header">
       <View style={[styles.dot, { backgroundColor: dot }]} />
@@ -204,7 +235,11 @@ function ErrorText({ text }: { text: string }) {
 }
 
 /** A failure, as one plain sentence. */
-export function deviceErrorText(code: AlertsErrorCode, t: TFunction, ios: boolean): string {
+export function deviceErrorText(
+  code: AlertsErrorCode,
+  t: TFunction,
+  ios: boolean,
+): string {
   switch (code) {
     case "denied":
       return ios ? t("alerts.device.deniedIos") : t("alerts.device.deniedBrowser");
@@ -245,13 +280,27 @@ function DeviceStatus({
     ];
     return (
       <View style={{ gap: spacing[3] }} testID="alerts-device-ios-browser">
-        <StatusLine tone="warning" text={t("alerts.device.iosBrowserTitle")} testID="alerts-device-status" />
+        <StatusLine
+          tone="warning"
+          text={t("alerts.device.iosBrowserTitle")}
+          testID="alerts-device-status"
+        />
         <Body>{t("alerts.device.iosBrowserWhy")}</Body>
         <View style={{ gap: spacing[2] }}>
           {steps.map((step, index) => (
             <View key={step} style={[styles.stepRow, { gap: spacing[2] }]}>
-              <View style={[styles.stepNumber, { backgroundColor: colors.brand.primary }]}>
-                <Text style={{ color: colors.brand.onPrimary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta, "700"), ...READING_START, fontWeight: "700" }}>
+              <View
+                style={[styles.stepNumber, { backgroundColor: colors.brand.primary }]}
+              >
+                <Text
+                  style={{
+                    color: colors.brand.onPrimary,
+                    fontSize: typography.bodyMeta.fontSize,
+                    fontFamily: nativeFontFamily(typography.bodyMeta, "700"),
+                    ...READING_START,
+                    fontWeight: "700",
+                  }}
+                >
                   {formatIntegerLocalized(index + 1, i18n.language)}
                 </Text>
               </View>
@@ -275,7 +324,10 @@ function DeviceStatus({
   }
 
   if (device.support !== "supported") {
-    const reason: Record<Exclude<PushDevice["support"], "supported" | "ios-browser">, string> = {
+    const reason: Record<
+      Exclude<PushDevice["support"], "supported" | "ios-browser">,
+      string
+    > = {
       native: t("alerts.device.native"),
       "not-configured": t("alerts.device.notConfigured"),
       unsupported: t("alerts.device.unsupported"),
@@ -283,7 +335,11 @@ function DeviceStatus({
     };
     return (
       <View style={{ gap: spacing[2] }}>
-        <StatusLine tone="warning" text={t("alerts.device.notPossible")} testID="alerts-device-status" />
+        <StatusLine
+          tone="warning"
+          text={t("alerts.device.notPossible")}
+          testID="alerts-device-status"
+        />
         <Body testID={`alerts-device-${device.support}`}>{reason[device.support]}</Body>
       </View>
     );
@@ -299,7 +355,11 @@ function DeviceStatus({
     // Settings: one button that does that.
     return (
       <View style={{ gap: spacing[3] }} testID="alerts-device-denied">
-        <StatusLine tone="warning" text={t("alerts.device.blocked")} testID="alerts-device-status" />
+        <StatusLine
+          tone="warning"
+          text={t("alerts.device.blocked")}
+          testID="alerts-device-status"
+        />
         <Body>{t("alerts.device.deniedApp")}</Body>
         <ActionButton
           primary
@@ -314,18 +374,33 @@ function DeviceStatus({
     // No button: the browser will not ask again; only its settings can.
     return (
       <View style={{ gap: spacing[2] }} testID="alerts-device-denied">
-        <StatusLine tone="warning" text={t("alerts.device.blocked")} testID="alerts-device-status" />
-        <Body>{ios ? t("alerts.device.deniedIos") : t("alerts.device.deniedBrowser")}</Body>
+        <StatusLine
+          tone="warning"
+          text={t("alerts.device.blocked")}
+          testID="alerts-device-status"
+        />
+        <Body>
+          {ios ? t("alerts.device.deniedIos") : t("alerts.device.deniedBrowser")}
+        </Body>
       </View>
     );
   }
 
-  const error = device.error && device.error !== "denied" ? deviceErrorText(device.error, t, ios) : null;
+  const error =
+    device.error && device.error !== "denied"
+      ? deviceErrorText(device.error, t, ios)
+      : null;
   return (
     <View style={{ gap: spacing[3] }}>
       <StatusLine
         tone={on ? "on" : "off"}
-        text={device.busy ? t("alerts.device.working") : on ? t("alerts.device.on") : t("alerts.device.off")}
+        text={
+          device.busy
+            ? t("alerts.device.working")
+            : on
+              ? t("alerts.device.on")
+              : t("alerts.device.off")
+        }
         testID="alerts-device-status"
       />
       <Body>{on ? t("alerts.device.onHint") : t("alerts.device.offHint")}</Body>
@@ -411,7 +486,10 @@ function TestAlert({ transport }: { transport: AlertsTransport }) {
 }
 
 /** The push service behind an endpoint, as a name a person recognises. */
-export function deviceKindLabel(device: Pick<AlertDevice, "kind" | "endpoint">, t: TFunction): string {
+export function deviceKindLabel(
+  device: Pick<AlertDevice, "kind" | "endpoint">,
+  t: TFunction,
+): string {
   if (device.kind === "expo") {
     return t("alerts.devices.phoneApp");
   }
@@ -485,7 +563,9 @@ function DeviceList({
         {t("alerts.devices.title")}
       </Text>
       {devices.isLoading ? <ActivityIndicator /> : null}
-      {devices.isError ? <Text style={meta}>{t("alerts.devices.loadFailed")}</Text> : null}
+      {devices.isError ? (
+        <Text style={meta}>{t("alerts.devices.loadFailed")}</Text>
+      ) : null}
       {!devices.isLoading && !devices.isError && list.length === 0 ? (
         <Text style={meta} testID="alerts-devices-empty">
           {t("alerts.devices.empty")}
@@ -502,32 +582,69 @@ function DeviceList({
           <View
             key={item.id}
             testID={`alerts-device-row-${item.id}`}
-            style={[styles.deviceRow, { borderTopColor: colors.border.subtle, paddingTop: spacing[3], gap: spacing[3] }]}
+            style={[
+              styles.deviceRow,
+              {
+                borderTopColor: colors.border.subtle,
+                paddingTop: spacing[3],
+                gap: spacing[3],
+              },
+            ]}
           >
             <View style={{ flex: 1, gap: spacing[1] }}>
               <View style={[styles.row, { gap: spacing[2] }]}>
-                <Text style={{ color: colors.text.primary, fontSize: typography.bodyDefault.fontSize, fontFamily: nativeFontFamily(typography.bodyDefault, "600"), ...READING_START, fontWeight: "600" }}>
+                <Text
+                  style={{
+                    color: colors.text.primary,
+                    fontSize: typography.bodyDefault.fontSize,
+                    fontFamily: nativeFontFamily(typography.bodyDefault, "600"),
+                    ...READING_START,
+                    fontWeight: "600",
+                  }}
+                >
                   {name}
                 </Text>
                 {isThis ? (
-                  <View style={[styles.chip, { borderColor: colors.status.success, paddingHorizontal: spacing[2] }]}>
-                    <Text style={{ color: colors.text.primary, fontSize: typography.labelCaption.fontSize, fontFamily: nativeFontFamily(typography.labelCaption, "700"), ...READING_START, fontWeight: "700" }}>
+                  <View
+                    style={[
+                      styles.chip,
+                      {
+                        borderColor: colors.status.success,
+                        paddingHorizontal: spacing[2],
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={{
+                        color: colors.text.primary,
+                        fontSize: typography.labelCaption.fontSize,
+                        fontFamily: nativeFontFamily(typography.labelCaption, "700"),
+                        ...READING_START,
+                        fontWeight: "700",
+                      }}
+                    >
                       {t("alerts.devices.thisDevice")}
                     </Text>
                   </View>
                 ) : null}
               </View>
               <Text style={meta}>
-                {t("alerts.devices.added", { date: formatDateOnly(item.createdAt, i18n.language, t) })}
+                {t("alerts.devices.added", {
+                  date: formatDateOnly(item.createdAt, i18n.language, t),
+                })}
               </Text>
               {item.lastOkAt !== null ? (
                 <Text style={meta}>
-                  {t("alerts.devices.lastDelivered", { date: formatDateOnly(item.lastOkAt, i18n.language, t) })}
+                  {t("alerts.devices.lastDelivered", {
+                    date: formatDateOnly(item.lastOkAt, i18n.language, t),
+                  })}
                 </Text>
               ) : null}
               {item.disabled ? (
                 <Text style={[meta, { color: colors.status.warning }]}>
-                  {item.kind === "expo" ? t("alerts.devices.stoppedPhone") : t("alerts.devices.stopped")}
+                  {item.kind === "expo"
+                    ? t("alerts.devices.stoppedPhone")
+                    : t("alerts.devices.stopped")}
                 </Text>
               ) : null}
             </View>
@@ -535,7 +652,7 @@ function DeviceList({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t("alerts.devices.removeA11y", { device: name })}
-                accessibilityState={{ disabled: removing !== null }}
+                {...a11yState({ disabled: removing !== null })}
                 disabled={removing !== null}
                 onPress={() => void remove(item, isThis)}
                 hitSlop={8}
@@ -581,7 +698,7 @@ function ActionButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled: disabled ?? false }}
+      {...a11yState({ disabled: disabled ?? false })}
       disabled={disabled}
       onPress={onPress}
       testID={testID}
@@ -616,8 +733,18 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 12 },
   dot: { width: 12, height: 12, borderRadius: 6 },
   stepRow: { flexDirection: "row", alignItems: "flex-start" },
-  stepNumber: { width: 26, height: 26, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  deviceRow: { flexDirection: "row", alignItems: "flex-start", borderTopWidth: StyleSheet.hairlineWidth },
+  stepNumber: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deviceRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
   link: { minHeight: 44, justifyContent: "center" },
   button: {
     borderWidth: 1,

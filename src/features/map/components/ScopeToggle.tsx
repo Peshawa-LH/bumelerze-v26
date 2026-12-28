@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { MAP_SCOPES, type MapScope } from "../scope";
 
@@ -45,7 +46,7 @@ export function ScopeToggle({ value, onChange }: ScopeToggleProps) {
           <Pressable
             key={scope}
             accessibilityRole="radio"
-            accessibilityState={{ selected: isActive, checked: isActive }}
+            {...a11yState({ selected: isActive, checked: isActive })}
             onPress={() => onChange(scope)}
             hitSlop={6}
             style={[

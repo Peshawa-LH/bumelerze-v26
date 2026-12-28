@@ -189,7 +189,7 @@ export default function EventDetailScreen() {
   // report for this event, if any — there is no backend to ask for a
   // felt-map/report count yet, so "your report" can only ever reflect what
   // THIS device itself already submitted (features/felt/queue.ts).
-  const ownReport = useOwnQueueItemForEvent(event?.id ?? null);
+  const ownReport = useOwnQueueItemForEvent(event?.id ?? null, event);
 
   return (
     <>

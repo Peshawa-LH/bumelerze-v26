@@ -2,7 +2,7 @@ import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 
-import { normalizeSupabaseEventRow } from "./normalize";
+import { KNOWN_EVENT_PROVIDERS, normalizeSupabaseEventRow } from "./normalize";
 import {
   lookupState,
   retryLookup,
@@ -11,7 +11,8 @@ import {
 } from "./event-lookup";
 import {
   eventsWithSourcesRowSchema,
-  primarySourceRowSchema,
+  eventSourcesRowSchema,
+  type EventSourceRecord,
 } from "./supabase-event-schema";
 import type { Event } from "./types";
 
@@ -26,6 +27,30 @@ export type { EventsWithSourcesRow, PrimarySourceRow } from "./supabase-event-sc
 export { normalizeSupabaseEventRow };
 
 /**
+ * The agency the page names as "Source": the one whose magnitude is shown
+ * (review HE-11), or the first one the app can name when it is another
+ * (`Event.provenance` knows USGS, EMSC and GEOFON).
+ */
+export function pickPrimarySource(
+  records: readonly EventSourceRecord[],
+  magnitudeSourceId: string | null,
+): EventSourceRecord | null {
+  const known = (record: EventSourceRecord) =>
+    (KNOWN_EVENT_PROVIDERS as readonly string[]).includes(record.provider);
+  const oldestFirst = [...records].sort((a, b) =>
+    a.fetched_at.localeCompare(b.fetched_at),
+  );
+  return (
+    oldestFirst.find(
+      (record) => record.source_record_id === magnitudeSourceId && known(record),
+    ) ??
+    oldestFirst.find(known) ??
+    oldestFirst[0] ??
+    null
+  );
+}
+
+/**
  * Fetches an event by its canonical bml id straight from Supabase (the
  * `/event/[id]` cold-start fallback for a bml id no cached feed knows —
  * `app/(tabs)/(home,map,sensor,profile,settings)/event/[id].tsx`'s own routing doc comment). Two selects, same shape
@@ -33,10 +58,8 @@ export { normalizeSupabaseEventRow };
  * direction:
  *  1. `events_with_sources` (migration 0023) by `bumelerze_id` — every
  *     canonical field this screen needs, in one row.
- *  2. `event_source_records` (migration 0023) by `event_id`, earliest
- *     `fetched_at` first — the ORIGINAL provider sighting, for
- *     provenance/citation (same "first-seen" ordering
- *     `events_with_sources`' own `sources` jsonb_agg uses).
+ *  2. `events` with its `event_source_records` — which agency's record to
+ *     name as the source (`pickPrimarySource`).
  * Returns `null` only when the server answered that it has no such event (or
  * Supabase is not configured). Throws when it could not answer: a link opened
  * on a bad connection must not say "not found" (review finding HE-3).
@@ -71,19 +94,21 @@ export async function fetchSupabaseEventByBumelerzeId(
   }
 
   const { data: sourceRow, error: sourceError } = await client
-    .from("event_source_records")
-    .select("provider, provider_event_id, fetched_at")
+    .from("events")
+    .select(
+      "magnitude_source_id, records:event_source_records!event_source_records_event_id_fkey(source_record_id, provider, provider_event_id, fetched_at)",
+    )
     .eq("event_id", parsedEvent.data.event_id)
-    .order("fetched_at", { ascending: true })
-    .limit(1)
     .retry(false)
     .maybeSingle();
 
   const parsedSource = sourceError
     ? null
     : (() => {
-        const result = primarySourceRowSchema.safeParse(sourceRow);
-        return result.success ? result.data : null;
+        const result = eventSourcesRowSchema.safeParse(sourceRow);
+        return result.success
+          ? pickPrimarySource(result.data.records, result.data.magnitude_source_id)
+          : null;
       })();
 
   return normalizeSupabaseEventRow(parsedEvent.data, parsedSource);

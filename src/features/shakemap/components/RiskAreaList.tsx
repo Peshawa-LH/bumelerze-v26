@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { TranslateFn } from "@/features/geo";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import type { Theme } from "@/theme";
 import type { RiskAreaLevel, RiskAreas } from "../types";
@@ -28,7 +29,12 @@ const INITIAL_ROWS = 6;
  * coarsest-first, matching the producer's own `levels` object key order;
  * this one is a presentation choice, kept local to this component rather
  * than exported, since nothing else needs it). */
-const LEVEL_SWITCH_ORDER: readonly RiskAreaLevel[] = ["city", "subdistrict", "district", "governorate"];
+const LEVEL_SWITCH_ORDER: readonly RiskAreaLevel[] = [
+  "city",
+  "subdistrict",
+  "district",
+  "governorate",
+];
 
 /** Default level: city when the event's city list is non-empty (the
  * common, most granular case), otherwise district (owner: "district is the
@@ -74,12 +80,21 @@ function pickDefaultLevel(
 function rowsWithDamage(areas: RiskAreas): RiskAreas["levels"] {
   const filtered = {} as RiskAreas["levels"];
   for (const level of LEVEL_SWITCH_ORDER) {
-    filtered[level] = areas.levels[level].filter((area) => Math.round(area.buildingsHeavy) >= 1);
+    filtered[level] = areas.levels[level].filter(
+      (area) => Math.round(area.buildingsHeavy) >= 1,
+    );
   }
   return filtered;
 }
 
-export function RiskAreaList({ areas, locale, t, colors, typography, spacing }: RiskAreaListProps) {
+export function RiskAreaList({
+  areas,
+  locale,
+  t,
+  colors,
+  typography,
+  spacing,
+}: RiskAreaListProps) {
   const levels = useMemo(() => rowsWithDamage(areas), [areas]);
   const visibleLevels = useMemo(
     () => LEVEL_SWITCH_ORDER.filter((level) => levels[level].length > 0),
@@ -97,7 +112,8 @@ export function RiskAreaList({ areas, locale, t, colors, typography, spacing }: 
   // Guards a level selected before `areas` changed out from under this
   // component (e.g. a different event's product resolving in) — falls
   // back to the first visible level rather than rendering an empty list.
-  const activeLevel = levels[level].length > 0 ? level : (visibleLevels[0] as RiskAreaLevel);
+  const activeLevel =
+    levels[level].length > 0 ? level : (visibleLevels[0] as RiskAreaLevel);
   const rows = levels[activeLevel];
 
   const worstBuildingsHeavy = rows[0]?.buildingsHeavy ?? 0;
@@ -133,7 +149,7 @@ export function RiskAreaList({ areas, locale, t, colors, typography, spacing }: 
                 key={option}
                 testID={`risk-area-level-${option}`}
                 accessibilityRole="tab"
-                accessibilityState={{ selected }}
+                {...a11yState({ selected })}
                 accessibilityLabel={t("eventDetail.risk.areaLevelA11y", {
                   level: t(`eventDetail.risk.areaLevels.${option}`),
                 })}
@@ -142,7 +158,9 @@ export function RiskAreaList({ areas, locale, t, colors, typography, spacing }: 
                 style={[
                   styles.levelOption,
                   {
-                    backgroundColor: selected ? colors.brand.primary : colors.surface.sunken,
+                    backgroundColor: selected
+                      ? colors.brand.primary
+                      : colors.surface.sunken,
                     borderRadius: 8,
                     paddingVertical: spacing[1],
                     paddingHorizontal: spacing[3],
@@ -201,7 +219,9 @@ export function RiskAreaList({ areas, locale, t, colors, typography, spacing }: 
           >
             {showAll
               ? t("eventDetail.risk.showFewer")
-              : t("eventDetail.risk.showAll", { count: localizeDigits(String(rows.length), locale) })}
+              : t("eventDetail.risk.showAll", {
+                  count: localizeDigits(String(rows.length), locale),
+                })}
           </Text>
         </Pressable>
       ) : null}
@@ -216,8 +236,12 @@ const styles = StyleSheet.create({
   },
   levelOption: {
     alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
   },
   toggle: {
     alignSelf: "flex-start",
+    justifyContent: "center",
+    minHeight: 44,
   },
 });

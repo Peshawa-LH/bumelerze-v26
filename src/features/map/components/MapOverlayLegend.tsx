@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 import { isRTLLocale } from "@/i18n";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily } from "@/theme";
 
 import {
@@ -95,10 +96,9 @@ export function MapOverlayLegend({ active, compact }: MapOverlayLegendProps) {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("map.legend.title")}
-        accessibilityState={{ expanded }}
+        {...a11yState({ expanded })}
         onPress={() => setExpanded((v) => !v)}
-        style={[styles.row, { gap: spacing[1] }]}
-        hitSlop={8}
+        style={[styles.row, styles.toggle, { gap: spacing[1] }]}
       >
         <Ionicons name="list-outline" size={14} color={colors.text.secondary} />
         <Text style={heading}>{t("map.legend.title")}</Text>
@@ -160,6 +160,8 @@ const styles = StyleSheet.create({
   right: { right: 8 },
   body: { flexShrink: 1 },
   row: { flexDirection: "row", alignItems: "center" },
+  // 44 px to tap, without making the card taller by its own padding.
+  toggle: { minHeight: 44, minWidth: 44, marginVertical: -8 },
   lineSwatch: { width: 18, height: 3, borderRadius: 2 },
   dotBox: { width: 18, alignItems: "center", justifyContent: "center" },
   boxSwatch: { width: 14, height: 10, borderRadius: 2, opacity: 0.8 },

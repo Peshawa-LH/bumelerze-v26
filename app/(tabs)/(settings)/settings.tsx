@@ -16,6 +16,7 @@ import { SettingsRow, SettingsRowBody } from "@/features/account/components/Sett
 import { GuidelinesRow } from "@/features/guidelines";
 import { SUPPORTED_LOCALES, type SupportedLocale } from "@/i18n";
 import { useLocaleSwitcher } from "@/i18n/use-locale-switcher";
+import { a11yState } from "@/lib/a11y-state";
 import { KEYBOARD_AWARE_SCROLL } from "@/lib/keyboard-scroll";
 import { confirmDialog, messageDialog } from "@/lib/dialogs";
 import { openLink } from "@/lib/open-link";
@@ -385,7 +386,7 @@ function DevicePermissionsBody() {
       {allGranted ? null : (
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: isRequesting }}
+          {...a11yState({ disabled: isRequesting })}
           disabled={isRequesting}
           onPress={requestAll}
           style={[

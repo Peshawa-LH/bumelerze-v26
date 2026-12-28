@@ -267,7 +267,7 @@ export function normalizeEmscFeature(
  * `events.provenance.${provider}` i18n tag lookup) need the narrowed value;
  * the true raw provider string is preserved verbatim for display via
  * `Event.placeName`'s own Source-section citation, never lost. */
-const KNOWN_EVENT_PROVIDERS: readonly EventProvider[] = ["usgs", "emsc", "geofon"];
+export const KNOWN_EVENT_PROVIDERS: readonly EventProvider[] = ["usgs", "emsc", "geofon"];
 
 function toEventProvider(raw: string): EventProvider {
   return (KNOWN_EVENT_PROVIDERS as readonly string[]).includes(raw)

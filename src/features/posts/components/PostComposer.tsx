@@ -12,6 +12,7 @@ import {
 import { MentionSuggestions } from "@/features/mentions/components/MentionSuggestions";
 import type { MentionsTransport } from "@/features/mentions/transport";
 import { useMentionInput } from "@/features/mentions/use-mention-input";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { POST_MAX_LENGTH } from "../constants";
@@ -133,7 +134,7 @@ export function PostComposer({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t("posts.composer.post")}
-          accessibilityState={{ disabled: !canPost, busy }}
+          {...a11yState({ disabled: !canPost, busy })}
           disabled={!canPost}
           onPress={() => void handlePost()}
           testID={`${testID}-post`}

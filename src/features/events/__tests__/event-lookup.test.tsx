@@ -3,8 +3,8 @@ import { act, renderHook, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 
 import { getSupabaseClient } from "@/lib/supabase";
-import { EVENT_LOOKUP_TIMEOUT_MS } from "../config";
-import { useEventById } from "../queries";
+import { EVENT_LOOKUP_TIMEOUT_MS, WORLD_TIMEOUT_MS } from "../config";
+import { useEventById, useWorldEvents } from "../queries";
 import { keepEventForBumelerzeId, useEventByBumelerzeId } from "../supabase-event";
 import type { Event } from "../types";
 
@@ -151,4 +151,20 @@ describe("the page switches from the agency's address to the Bumelerze one", () 
     keepEventForBumelerzeId(client, event, "bml202603gc");
     expect(client.getQueryData(["events", "byBumelerzeId", "bml202603gc"])).toBe(saved);
   });
+});
+
+it("[HE-6] World says it failed when USGS does not answer, instead of staying grey", async () => {
+  jest.useFakeTimers();
+  try {
+    answer = () => new Promise(() => undefined);
+    const { result } = await renderHook(() => useWorldEvents(), { wrapper });
+    expect(result.current.isInitialLoading).toBe(true);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(WORLD_TIMEOUT_MS + 100);
+    });
+    expect(result.current.isInitialLoading).toBe(false);
+    expect(result.current.isHardError || result.current.isOfflineIsh).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
 });

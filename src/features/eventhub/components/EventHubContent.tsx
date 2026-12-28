@@ -734,7 +734,7 @@ const styles = StyleSheet.create({
   replyBanner: { flexDirection: "row", alignItems: "center" },
   closeReply: {
     minWidth: 44,
-    minHeight: 32,
+    minHeight: 44,
     alignItems: "center",
     justifyContent: "center",
   },

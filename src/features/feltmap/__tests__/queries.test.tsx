@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react-native";
+import { act, renderHook, waitFor } from "@testing-library/react-native";
 import type { ReactNode } from "react";
 import React from "react";
 
@@ -143,5 +143,21 @@ describe("useFeltMap", () => {
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(transport.fetchFeltCells).not.toHaveBeenCalled();
+  });
+
+  it("[HE-7] keeps the map when a refresh fails: its data is still on the phone", async () => {
+    setSupabaseConfigured(true);
+    const fetchFeltCells = jest
+      .fn()
+      .mockResolvedValueOnce([row()])
+      .mockRejectedValue(new Error("offline"));
+    const { result } = await renderFeltMap("us2000bmcg", { fetchFeltCells });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => {
+      await result.current.refetch();
+    });
+    expect(fetchFeltCells).toHaveBeenCalledTimes(2);
+    expect(result.current.status).toBe("ready");
+    expect(result.current.totalReports).toBe(12);
   });
 });

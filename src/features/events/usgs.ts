@@ -157,8 +157,10 @@ export async function fetchUsgsNotableTailEvents(
  * heavier than this cheap static file), and a stale/missing world catalog
  * isn't a safety-path scenario. Revisit only if the world feed itself
  * becomes safety-critical. */
-export async function fetchUsgsWorldEvents(): Promise<UsgsFetchResult> {
-  const payload = await fetchJson(USGS_FEEDS.worldSummary);
+export async function fetchUsgsWorldEvents(
+  signal?: AbortSignal,
+): Promise<UsgsFetchResult> {
+  const payload = await fetchJson(USGS_FEEDS.worldSummary, signal);
   return parseFeatureCollection(payload, Date.now());
 }
 

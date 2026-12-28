@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { HeaderBackButton } from "@/components/HeaderBackButton";
+import { a11yState } from "@/lib/a11y-state";
 import { KEYBOARD_AWARE_SCROLL } from "@/lib/keyboard-scroll";
 import { useTheme, nativeFontFamily } from "@/theme";
 import type { PictogramName } from "../pictograms.generated";
@@ -109,7 +110,7 @@ export function OptionButton({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      {...a11yState({ selected })}
       accessibilityLabel={label}
       onPress={onPress}
       testID={testID}
@@ -158,7 +159,7 @@ export function PictureOption({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected }}
+      {...a11yState({ selected })}
       accessibilityLabel={label}
       onPress={onPress}
       testID={testID}

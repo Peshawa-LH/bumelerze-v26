@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 
 /** A row of pill chips, one selected (range 7 / 30 / 90 days / All; the
@@ -31,7 +32,7 @@ export function ChoiceChips<T extends string | number>({
           <Pressable
             key={String(option.value)}
             accessibilityRole="radio"
-            accessibilityState={{ selected, checked: selected }}
+            {...a11yState({ selected, checked: selected })}
             accessibilityLabel={option.label}
             onPress={() => onChange(option.value)}
             testID={testID ? `${testID}-${String(option.value)}` : undefined}
@@ -62,8 +63,8 @@ export function ChoiceChips<T extends string | number>({
 const styles = StyleSheet.create({
   row: { flexDirection: "row", flexWrap: "wrap" },
   chip: {
-    minHeight: 40,
-    borderRadius: 20,
+    minHeight: 44,
+    borderRadius: 22,
     borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",

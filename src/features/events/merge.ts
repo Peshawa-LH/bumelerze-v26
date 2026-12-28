@@ -25,6 +25,11 @@ import type { Event, EventProvider } from "./types";
  * orchestration around it.
  */
 
+/** What it takes to tell whether two records are one earthquake. */
+export type QuakeFacts = Pick<Event, "originTime" | "lat" | "lon"> & {
+  magnitude: { value: number };
+};
+
 /**
  * §2 step-3 spatial-temporal match: same physical earthquake when
  * |Δ origin time| <= 16 s AND epicentral distance <= 50 km AND
@@ -34,7 +39,7 @@ import type { Event, EventProvider } from "./types";
  * exists (normalize.ts drops magnitude-less features), so it is applied
  * unconditionally here.
  */
-export function isSameEarthquake(a: Event, b: Event): boolean {
+export function isSameEarthquake(a: QuakeFacts, b: QuakeFacts): boolean {
   if (Math.abs(a.originTime - b.originTime) > DEDUP_MAX_TIME_DELTA_MS) {
     return false;
   }

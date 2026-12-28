@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 /** One full-width action of the share sheet (link, image, post, copy). */
@@ -30,7 +31,7 @@ export function ShareActionButton({
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled, busy }}
+      {...a11yState({ disabled, busy })}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [

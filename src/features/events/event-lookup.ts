@@ -9,6 +9,7 @@ export class EventLookupTimeout extends Error {}
 /** Runs one lookup and gives up after `EVENT_LOOKUP_TIMEOUT_MS`. */
 export async function withLookupTimeout<T>(
   lookup: (signal: AbortSignal) => Promise<T>,
+  limitMs: number = EVENT_LOOKUP_TIMEOUT_MS,
 ): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -16,7 +17,7 @@ export async function withLookupTimeout<T>(
     timer = setTimeout(() => {
       reject(new EventLookupTimeout("The lookup took too long"));
       controller.abort();
-    }, EVENT_LOOKUP_TIMEOUT_MS);
+    }, limitMs);
   });
   try {
     return await Promise.race([lookup(controller.signal), limit]);

@@ -48,7 +48,7 @@ describe("a11y static invariants — repo-wide", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("never sets maxFontSizeMultiplier without an inline justification comment on the same or a nearby line (the design language §8: only \"with justification\")", () => {
+  it('never sets maxFontSizeMultiplier without an inline justification comment on the same or a nearby line (the design language §8: only "with justification")', () => {
     const offenders: string[] = [];
     for (const file of sourceFiles) {
       const lines = readFileSync(file, "utf8").split("\n");
@@ -63,5 +63,29 @@ describe("a11y static invariants — repo-wide", () => {
       });
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("gives nothing you tap a height just under 44 px (reviews HE-9, MP-11, SE-14, AD-9): the web ignores hitSlop", () => {
+    // Labels that only look like a button: nothing to tap.
+    const notButtons = /mark: \{[^}]*$/;
+    const small: string[] = [];
+    for (const file of sourceFiles) {
+      const text = readFileSync(file, "utf8");
+      for (const match of text.matchAll(/minHeight: (?:3\d|4[0-3])\b/g)) {
+        if (!notButtons.test(text.slice(0, match.index))) {
+          small.push(`${file}: ${match[0]}`);
+        }
+      }
+    }
+    expect(small).toEqual([]);
+  });
+
+  it("tells screen readers on the web too what is chosen or open (AD-11): `a11yState`, not `accessibilityState`", () => {
+    const silent = sourceFiles.filter(
+      (file) =>
+        !file.includes(".native.") &&
+        /^\s+accessibilityState=\{/m.test(readFileSync(file, "utf8")),
+    );
+    expect(silent).toEqual([]);
   });
 });

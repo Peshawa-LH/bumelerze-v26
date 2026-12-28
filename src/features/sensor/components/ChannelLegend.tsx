@@ -76,5 +76,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center", flexWrap: "wrap" },
   item: { flexDirection: "row", alignItems: "center" },
   dot: { width: 12, height: 12, borderRadius: 6 },
-  flip: { marginStart: "auto", minHeight: 32, borderWidth: 1, borderRadius: 16 },
+  flip: { marginStart: "auto", minHeight: 44, borderWidth: 1, borderRadius: 22 },
 });

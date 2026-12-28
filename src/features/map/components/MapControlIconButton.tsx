@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ComponentProps } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 
 interface MapControlIconButtonProps {
@@ -41,7 +42,7 @@ export function MapControlIconButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ expanded: false }}
+      {...a11yState({ expanded: false })}
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
       hitSlop={4}

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { formatDateOnly, formatMagnitudeValue, isolateNumeric } from "@/features/events";
 import { isRTLLocale } from "@/i18n";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import {
@@ -152,7 +153,7 @@ export function MapFilterPanel({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        {...a11yState({ expanded })}
         accessibilityLabel={t(
           expanded ? "map.filters.collapseA11yHint" : "map.filters.expandA11yHint",
         )}
@@ -306,7 +307,7 @@ export function MapFilterPanel({
             // `AccessibilityDisclosure.tsx` already uses for its own
             // icon+text toggle.
             accessibilityLabel={t("map.filters.reset")}
-            accessibilityState={{ disabled: !isFiltered }}
+            {...a11yState({ disabled: !isFiltered })}
             disabled={!isFiltered}
             onPress={onReset}
             hitSlop={8}
@@ -336,7 +337,8 @@ export function MapFilterPanel({
 // CSS-shaped style object, not an RN `StyleSheet` id.
 const rangeInputStyle: Record<string, string> = {
   width: "100%",
-  height: "24px",
+  height: "44px",
+  margin: "0",
 };
 
 const styles = StyleSheet.create({
@@ -350,7 +352,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 40,
+    minHeight: 44,
   },
   rowBetween: {
     flexDirection: "row",
@@ -362,7 +364,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 6,
     alignSelf: "flex-start",
-    minHeight: 32,
+    minHeight: 44,
   },
   // Compact-expanded popover — absolutely positioned against the nearest
   // positioned ancestor (`map.web.tsx`'s `controlsColumn`, an ordinary View

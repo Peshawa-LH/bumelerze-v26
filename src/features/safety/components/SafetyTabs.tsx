@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily } from "@/theme";
 import {
   SAFETY_SECTION_IDS,
@@ -46,7 +47,7 @@ export function SafetyTabs({ activeSection, onSelectSection }: SafetyTabsProps) 
           <Pressable
             key={sectionId}
             accessibilityRole="tab"
-            accessibilityState={{ selected: isActive }}
+            {...a11yState({ selected: isActive })}
             onPress={() => onSelectSection(sectionId)}
             style={[
               styles.tab,

@@ -24,6 +24,7 @@ import {
   type PhonePose,
 } from "@/features/sensor";
 import { StationsPanel } from "@/features/stations";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { useReducedMotionPreference } from "@/features/map/reduced-motion";
 import { useTabBarScroll } from "@/features/tab-bar";
@@ -124,7 +125,7 @@ export default function SensorScreen() {
             <Pressable
               key={option}
               accessibilityRole="tab"
-              accessibilityState={{ selected }}
+              {...a11yState({ selected })}
               accessibilityLabel={t(`sensor.mode.${option}`)}
               onPress={() => setMode(option)}
               style={[

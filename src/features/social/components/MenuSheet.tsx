@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-nati
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 
 export interface MenuItem {
@@ -96,7 +97,7 @@ export function MenuSheet({
                 accessibilityLabel={
                   item.detail ? `${item.label}. ${item.detail}` : item.label
                 }
-                accessibilityState={{ disabled: item.disabled === true }}
+                {...a11yState({ disabled: item.disabled === true })}
                 disabled={item.disabled === true}
                 onPress={() => {
                   onClose();

@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import {
   DEFAULT_MAP_STYLE_CATALOG_ID,
@@ -85,7 +86,7 @@ export function MapStylePicker({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        {...a11yState({ expanded })}
         accessibilityLabel={t(
           expanded ? "map.style.collapseA11yHint" : "map.style.expandA11yHint",
         )}
@@ -127,7 +128,7 @@ export function MapStylePicker({
               <Pressable
                 key={styleId}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isActive, checked: isActive }}
+                {...a11yState({ selected: isActive, checked: isActive })}
                 onPress={() => onChange(styleId)}
                 hitSlop={6}
                 style={[
@@ -192,7 +193,7 @@ export function MapStylePicker({
               <View key={layer.id}>
                 <Pressable
                   accessibilityRole="checkbox"
-                  accessibilityState={{ checked: on }}
+                  {...a11yState({ checked: on })}
                   accessibilityLabel={t(layer.titleKey)}
                   onPress={() => onToggleOverlay(layer.id, !on)}
                   hitSlop={6}
@@ -240,7 +241,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 40,
+    minHeight: 44,
   },
   chipRow: {
     flexDirection: "row",
@@ -252,12 +253,12 @@ const styles = StyleSheet.create({
   layerRow: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 40,
+    minHeight: 44,
   },
   chip: {
     borderWidth: 1.5,
     borderRadius: 999,
-    minHeight: 36,
+    minHeight: 44,
     justifyContent: "center",
   },
   // See `MapFilterPanel.tsx`'s identically-named/-reasoned style.

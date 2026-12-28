@@ -1,6 +1,6 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { useState } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Platform, Pressable, StyleSheet, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { ROLE_BADGES, ROLE_PRIORITY } from "@/features/badges/catalog";
@@ -99,6 +99,7 @@ export function RoleMark({
         // The mark stays 18/20 px beside a name; the tap area is 44 pt
         // (review B-12: 20 x 20 with no reach).
         hitSlop={roleMarkHitSlop(size)}
+        style={Platform.OS === "web" ? webTapArea(roleMarkHitSlop(size)) : undefined}
         onPress={() => setOpen(true)}
         testID={`role-mark-button-${role.role}`}
       >
@@ -115,6 +116,17 @@ export function roleMarkHitSlop(size: number): number {
 }
 
 const MIN_TAP_TARGET = 44;
+
+/** The web has no `hitSlop`: the same area as padding taken back by margins,
+ * all of it after the mark, so it never covers the name before it. */
+function webTapArea(slop: number) {
+  return {
+    paddingVertical: slop,
+    marginVertical: -slop,
+    paddingEnd: slop * 2,
+    marginEnd: -slop * 2,
+  };
+}
 
 const styles = StyleSheet.create({
   mark: { alignItems: "center", justifyContent: "center" },

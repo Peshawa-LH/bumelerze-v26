@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily } from "@/theme";
 
 export type AccountButtonTone =
@@ -55,7 +56,7 @@ export function AccountButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
+      {...a11yState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       testID={testID}

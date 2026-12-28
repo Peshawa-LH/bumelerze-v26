@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import type { TranslateFn } from "@/features/geo";
+import { a11yState } from "@/lib/a11y-state";
 import type { Theme } from "@/theme";
 import type { ShakeMapLayer } from "./ShakeMapLegend";
 import { nativeFontFamily, READING_START } from "@/theme";
@@ -41,7 +42,10 @@ export function ShakeMapLayerToggle({
   }
 
   return (
-    <View style={[styles.layerToggleRow, { gap: spacing[1] }]} accessibilityRole="tablist">
+    <View
+      style={[styles.layerToggleRow, { gap: spacing[1] }]}
+      accessibilityRole="tablist"
+    >
       {(["intensity", "damage"] as const).map((option) => {
         const selected = activeLayer === option;
         return (
@@ -49,7 +53,7 @@ export function ShakeMapLayerToggle({
             key={option}
             testID={`shakemap-layer-toggle-${option}`}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            {...a11yState({ selected })}
             onPress={() => onChange(option)}
             hitSlop={8}
             style={[

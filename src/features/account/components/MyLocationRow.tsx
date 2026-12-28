@@ -12,6 +12,7 @@ import {
 import { usePrefsStore } from "@/features/onboarding";
 import { DEFAULT_PLACE_ID } from "@/features/geo/main-towns";
 import type { Place } from "@/features/geo/place-search";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 import { SettingsRow, SettingsRowBody } from "./SettingsRow";
 
@@ -99,7 +100,7 @@ export function MyLocationRow() {
               testID="account-location-use"
               accessibilityRole="button"
               accessibilityLabel={t("myData.location.use")}
-              accessibilityState={{ disabled: requesting }}
+              {...a11yState({ disabled: requesting })}
               disabled={requesting}
               onPress={() => void handleUseLocation()}
               hitSlop={12}

@@ -37,6 +37,23 @@ function makeEvent(
 }
 
 describe("selectHomeFeedEvents", () => {
+  it("[HE-10] shows a strong earthquake once when the two lists carry it from two agencies", () => {
+    const usgs = makeEvent("us7000strong", { mag: 6.3 });
+    const emsc: Event = {
+      ...makeEvent("20260001_0000001", { mag: 6.1, originTime: usgs.originTime + 4_000 }),
+      provenance: { ...usgs.provenance, provider: "emsc", providerId: "20260001_0000001" },
+    };
+    // The live list comes first and is the fresher one.
+    const { events } = selectHomeFeedEvents([emsc, usgs], NOW);
+    expect(events.map((e) => e.id)).toEqual(["20260001_0000001"]);
+  });
+
+  it("keeps two earthquakes of one agency that follow each other within seconds", () => {
+    const first = makeEvent("us1", { mag: 6.3 });
+    const second = makeEvent("us2", { mag: 6.1, originTime: first.originTime + 9_000 });
+    expect(selectHomeFeedEvents([first, second], NOW).events).toHaveLength(2);
+  });
+
   it("shows the newest version of an earthquake that both lists carry", () => {
     // The M6+ list is kept for 12 hours, so its copy can be the older one;
     // on a phone that was offline it can also be the newer one.

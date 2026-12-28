@@ -137,6 +137,7 @@ export function RiskSection({ event }: RiskSectionProps) {
       <Pressable
         onPress={() => setDetailOpen((open) => !open)}
         accessibilityRole="button"
+        style={{ minHeight: 44, justifyContent: "center" }}
         testID="risk-detail-toggle"
       >
         <Text style={{ ...titleStyle, color: colors.text.link }}>

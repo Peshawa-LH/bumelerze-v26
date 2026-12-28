@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { formatDistanceKm, isolateNumeric } from "@/features/events";
 import { directionProps, directionStyle, inputDirectionStyle } from "@/i18n";
@@ -86,8 +87,20 @@ export function SpectrumInputsForm({
         {t("handbook.spectrum.formTitle")}
       </Text>
 
-      <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
-        {t(codeValues ? "handbook.spectrum.ssS1NoteFromCode" : "handbook.spectrum.ssS1Note")}
+      <Text
+        {...dirProps}
+        style={{
+          color: colors.text.secondary,
+          fontSize: typography.bodyMeta.fontSize,
+          fontFamily: nativeFontFamily(typography.bodyMeta),
+          ...dirStyle,
+        }}
+      >
+        {t(
+          codeValues
+            ? "handbook.spectrum.ssS1NoteFromCode"
+            : "handbook.spectrum.ssS1Note",
+        )}
       </Text>
 
       {/* Provenance for the pre-filled pair. The distance is shown because
@@ -96,7 +109,15 @@ export function SpectrumInputsForm({
        * different claims and must not read the same. */}
       {codeValues ? (
         <View style={{ gap: spacing[1] }}>
-          <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+          <Text
+            {...dirProps}
+            style={{
+              color: colors.text.secondary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...dirStyle,
+            }}
+          >
             {t(
               state.isOverriddenFromCode
                 ? "handbook.spectrum.codeValues.overridden"
@@ -108,8 +129,19 @@ export function SpectrumInputsForm({
             )}
           </Text>
           {state.isOverriddenFromCode ? (
-            <Pressable accessibilityRole="button" onPress={state.resetToCodeValues} hitSlop={8}>
-              <Text style={{ color: colors.text.link, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={state.resetToCodeValues}
+              hitSlop={8}
+            >
+              <Text
+                style={{
+                  color: colors.text.link,
+                  fontSize: typography.bodyMeta.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyMeta),
+                  ...READING_START,
+                }}
+              >
                 {t("handbook.spectrum.codeValues.reset")}
               </Text>
             </Pressable>
@@ -121,7 +153,15 @@ export function SpectrumInputsForm({
        * equations take different mapped inputs. */}
       {state.method === "ec8" ? (
         <View style={{ gap: spacing[2] }}>
-          <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+          <Text
+            {...dirProps}
+            style={{
+              color: colors.text.secondary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...dirStyle,
+            }}
+          >
             {t("handbook.spectrum.agLabel")}
           </Text>
           <TextInput
@@ -147,7 +187,15 @@ export function SpectrumInputsForm({
             ]}
           />
           {state.agError ? (
-            <Text accessibilityRole="alert" style={{ color: colors.status.danger, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Text
+              accessibilityRole="alert"
+              style={{
+                color: colors.status.danger,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t(fieldErrorKey(state.agError))}
             </Text>
           ) : null}
@@ -156,95 +204,147 @@ export function SpectrumInputsForm({
 
       {/* --- Ss --- */}
       {state.method !== "ec8" ? (
-      <View style={{ gap: spacing[2] }}>
-        <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
-          {t("handbook.spectrum.ssLabel")}
-        </Text>
-        <TextInput
-          value={state.ssText}
-          onChangeText={state.setSsText}
-          placeholder={t("handbook.spectrum.ssPlaceholder")}
-          placeholderTextColor={colors.text.tertiary}
-          accessibilityLabel={t("handbook.spectrum.ssLabel")}
-          keyboardType="default"
-          autoCorrect={false}
-          {...dirProps}
-          style={[
-            styles.input,
-            {
-              ...inputDirStyle,
-              color: colors.text.primary,
-              borderColor: state.ssError ? colors.status.danger : colors.border.default,
-              backgroundColor: colors.surface.raised,
-              fontSize: typography.bodyDefault.fontSize,
-              fontFamily: nativeFontFamily(typography.bodyDefault),
-              padding: spacing[3],
-            },
-          ]}
-        />
-        {state.ssError ? (
-          <Text accessibilityRole="alert" style={{ color: colors.status.danger, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-            {t(fieldErrorKey(state.ssError))}
+        <View style={{ gap: spacing[2] }}>
+          <Text
+            {...dirProps}
+            style={{
+              color: colors.text.secondary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...dirStyle,
+            }}
+          >
+            {t("handbook.spectrum.ssLabel")}
           </Text>
-        ) : null}
-      </View>
+          <TextInput
+            value={state.ssText}
+            onChangeText={state.setSsText}
+            placeholder={t("handbook.spectrum.ssPlaceholder")}
+            placeholderTextColor={colors.text.tertiary}
+            accessibilityLabel={t("handbook.spectrum.ssLabel")}
+            keyboardType="default"
+            autoCorrect={false}
+            {...dirProps}
+            style={[
+              styles.input,
+              {
+                ...inputDirStyle,
+                color: colors.text.primary,
+                borderColor: state.ssError ? colors.status.danger : colors.border.default,
+                backgroundColor: colors.surface.raised,
+                fontSize: typography.bodyDefault.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyDefault),
+                padding: spacing[3],
+              },
+            ]}
+          />
+          {state.ssError ? (
+            <Text
+              accessibilityRole="alert"
+              style={{
+                color: colors.status.danger,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
+              {t(fieldErrorKey(state.ssError))}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
 
       {/* --- S1 --- */}
       {state.method !== "ec8" ? (
-      <View style={{ gap: spacing[2] }}>
-        <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
-          {t("handbook.spectrum.s1Label")}
-        </Text>
-        <TextInput
-          value={state.s1Text}
-          onChangeText={state.setS1Text}
-          placeholder={t("handbook.spectrum.s1Placeholder")}
-          placeholderTextColor={colors.text.tertiary}
-          accessibilityLabel={t("handbook.spectrum.s1Label")}
-          keyboardType="default"
-          autoCorrect={false}
-          {...dirProps}
-          style={[
-            styles.input,
-            {
-              ...inputDirStyle,
-              color: colors.text.primary,
-              borderColor: state.s1Error ? colors.status.danger : colors.border.default,
-              backgroundColor: colors.surface.raised,
-              fontSize: typography.bodyDefault.fontSize,
-              fontFamily: nativeFontFamily(typography.bodyDefault),
-              padding: spacing[3],
-            },
-          ]}
-        />
-        {state.s1Error ? (
-          <Text accessibilityRole="alert" style={{ color: colors.status.danger, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-            {t(fieldErrorKey(state.s1Error))}
+        <View style={{ gap: spacing[2] }}>
+          <Text
+            {...dirProps}
+            style={{
+              color: colors.text.secondary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...dirStyle,
+            }}
+          >
+            {t("handbook.spectrum.s1Label")}
           </Text>
-        ) : null}
-      </View>
+          <TextInput
+            value={state.s1Text}
+            onChangeText={state.setS1Text}
+            placeholder={t("handbook.spectrum.s1Placeholder")}
+            placeholderTextColor={colors.text.tertiary}
+            accessibilityLabel={t("handbook.spectrum.s1Label")}
+            keyboardType="default"
+            autoCorrect={false}
+            {...dirProps}
+            style={[
+              styles.input,
+              {
+                ...inputDirStyle,
+                color: colors.text.primary,
+                borderColor: state.s1Error ? colors.status.danger : colors.border.default,
+                backgroundColor: colors.surface.raised,
+                fontSize: typography.bodyDefault.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyDefault),
+                padding: spacing[3],
+              },
+            ]}
+          />
+          {state.s1Error ? (
+            <Text
+              accessibilityRole="alert"
+              style={{
+                color: colors.status.danger,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
+              {t(fieldErrorKey(state.s1Error))}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
 
       {/* --- Site class override --- */}
       <View style={{ gap: spacing[2] }}>
-        <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+        <Text
+          {...dirProps}
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...dirStyle,
+          }}
+        >
           {t("handbook.spectrum.siteClassLabel")}
         </Text>
-        <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+        <Text
+          style={{
+            color: colors.text.tertiary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
+        >
           {derivedSiteClass
             ? t("handbook.spectrum.siteClassDerivedNote", { siteClass: derivedSiteClass })
             : t("handbook.spectrum.siteClassNoDerivedNote")}
         </Text>
-        <View style={[styles.chipRow, { gap: spacing[2] }]} accessibilityRole="radiogroup">
+        <View
+          style={[styles.chipRow, { gap: spacing[2] }]}
+          accessibilityRole="radiogroup"
+        >
           {SITE_CLASSES.map((siteClass) => {
             const isActive = state.siteClass === siteClass;
             return (
               <Pressable
                 key={siteClass}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isActive, checked: isActive }}
-                accessibilityLabel={t("handbook.spectrum.siteClassOptionA11y", { siteClass })}
+                {...a11yState({ selected: isActive, checked: isActive })}
+                accessibilityLabel={t("handbook.spectrum.siteClassOptionA11y", {
+                  siteClass,
+                })}
                 onPress={() => state.setSiteClass(siteClass)}
                 style={[
                   styles.chip,
@@ -270,8 +370,19 @@ export function SpectrumInputsForm({
           })}
         </View>
         {state.isSiteClassOverridden && derivedSiteClass ? (
-          <Pressable accessibilityRole="button" onPress={state.resetSiteClassToDerived} hitSlop={8}>
-            <Text style={{ color: colors.text.link, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={state.resetSiteClassToDerived}
+            hitSlop={8}
+          >
+            <Text
+              style={{
+                color: colors.text.link,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t("handbook.spectrum.resetSiteClass", { siteClass: derivedSiteClass })}
             </Text>
           </Pressable>
@@ -280,7 +391,15 @@ export function SpectrumInputsForm({
 
       {/* --- Importance category --- */}
       <View style={{ gap: spacing[2] }}>
-        <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+        <Text
+          {...dirProps}
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...dirStyle,
+          }}
+        >
           {t("handbook.spectrum.occupancyLabel")}
         </Text>
         <View style={{ gap: spacing[2] }} accessibilityRole="radiogroup">
@@ -290,7 +409,7 @@ export function SpectrumInputsForm({
               <Pressable
                 key={occupancy}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: isActive, checked: isActive }}
+                {...a11yState({ selected: isActive, checked: isActive })}
                 onPress={() => state.setOccupancy(occupancy)}
                 style={[
                   styles.row,
@@ -310,7 +429,10 @@ export function SpectrumInputsForm({
                   style={{
                     color: colors.text.primary,
                     fontSize: typography.bodyDefault.fontSize,
-                    fontFamily: nativeFontFamily(typography.bodyDefault, isActive ? "700" : "400"),
+                    fontFamily: nativeFontFamily(
+                      typography.bodyDefault,
+                      isActive ? "700" : "400",
+                    ),
                     ...dirStyle,
                     lineHeight: typography.bodyDefault.lineHeight,
                     fontWeight: isActive ? "700" : "400",
@@ -330,32 +452,76 @@ export function SpectrumInputsForm({
        * engineer needs downstream, plus the height limit the app can check
        * against this site's design category. */}
       <View style={{ gap: spacing[2] }}>
-        <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
-          {t(state.system ? "handbook.spectrum.systemLabel" : "handbook.spectrum.systemOptional")}
+        <Text
+          {...dirProps}
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...dirStyle,
+          }}
+        >
+          {t(
+            state.system
+              ? "handbook.spectrum.systemLabel"
+              : "handbook.spectrum.systemOptional",
+          )}
         </Text>
         {state.system ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: systemListOpen }}
+            {...a11yState({ expanded: systemListOpen })}
             onPress={() => setSystemListOpen((open) => !open)}
-            style={[styles.systemRow, { borderColor: colors.border.default, padding: spacing[3] }]}
+            style={[
+              styles.systemRow,
+              { borderColor: colors.border.default, padding: spacing[3] },
+            ]}
           >
-            <Text style={{ color: colors.text.primary, fontSize: typography.bodyDefault.fontSize, fontFamily: nativeFontFamily(typography.bodyDefault), ...READING_START }}>
+            <Text
+              style={{
+                color: colors.text.primary,
+                fontSize: typography.bodyDefault.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyDefault),
+                ...READING_START,
+              }}
+            >
               {t(`handbook.spectrum.systems.${state.system.id}`)}
             </Text>
-            <Text style={{ color: colors.text.link, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-              {t(systemListOpen ? "handbook.spectrum.systemHideList" : "handbook.spectrum.systemChange")}
+            <Text
+              style={{
+                color: colors.text.link,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
+              {t(
+                systemListOpen
+                  ? "handbook.spectrum.systemHideList"
+                  : "handbook.spectrum.systemChange",
+              )}
             </Text>
           </Pressable>
         ) : (
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ expanded: systemListOpen }}
+            {...a11yState({ expanded: systemListOpen })}
             onPress={() => setSystemListOpen((open) => !open)}
             hitSlop={8}
           >
-            <Text style={{ color: colors.text.link, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-              {t(systemListOpen ? "handbook.spectrum.systemHideList" : "handbook.spectrum.systemLookup")}
+            <Text
+              style={{
+                color: colors.text.link,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
+              {t(
+                systemListOpen
+                  ? "handbook.spectrum.systemHideList"
+                  : "handbook.spectrum.systemLookup",
+              )}
             </Text>
           </Pressable>
         )}
@@ -364,48 +530,76 @@ export function SpectrumInputsForm({
           <View style={{ gap: spacing[2] }}>
             {CATEGORY_ORDER.map((category) => (
               <View key={category} style={{ gap: spacing[1] }}>
-                <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+                <Text
+                  style={{
+                    color: colors.text.tertiary,
+                    fontSize: typography.bodyMeta.fontSize,
+                    fontFamily: nativeFontFamily(typography.bodyMeta),
+                    ...READING_START,
+                  }}
+                >
                   {t(`handbook.spectrum.systemCategories.${category}`)}
                 </Text>
-                {STRUCTURAL_SYSTEMS.filter((sys) => sys.category === category).map((sys) => {
-                  const selected = state.systemId === sys.id;
-                  return (
-                    <Pressable
-                      key={sys.id}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      onPress={() => {
-                        state.setSystemId(sys.id);
-                        setSystemListOpen(false);
-                      }}
-                      style={[
-                        styles.systemRow,
-                        {
-                          borderColor: selected ? colors.brand.primary : colors.border.default,
-                          backgroundColor: selected ? colors.surface.raised : "transparent",
-                          padding: spacing[3],
-                        },
-                      ]}
-                    >
-                      <Text style={{ color: colors.text.primary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-                        {t(`handbook.spectrum.systems.${sys.id}`)}
-                      </Text>
-                      <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
-                        {t("handbook.spectrum.systemCoefficients", {
-                          r: formatCodeCoefficient(sys.r, locale),
-                          omega0: formatCodeCoefficient(sys.omega0, locale),
-                          cd: formatCodeCoefficient(sys.cd, locale),
-                        })}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
+                {STRUCTURAL_SYSTEMS.filter((sys) => sys.category === category).map(
+                  (sys) => {
+                    const selected = state.systemId === sys.id;
+                    return (
+                      <Pressable
+                        key={sys.id}
+                        accessibilityRole="button"
+                        {...a11yState({ selected })}
+                        onPress={() => {
+                          state.setSystemId(sys.id);
+                          setSystemListOpen(false);
+                        }}
+                        style={[
+                          styles.systemRow,
+                          {
+                            borderColor: selected
+                              ? colors.brand.primary
+                              : colors.border.default,
+                            backgroundColor: selected
+                              ? colors.surface.raised
+                              : "transparent",
+                            padding: spacing[3],
+                          },
+                        ]}
+                      >
+                        <Text
+                          style={{
+                            color: colors.text.primary,
+                            fontSize: typography.bodyMeta.fontSize,
+                            fontFamily: nativeFontFamily(typography.bodyMeta),
+                            ...READING_START,
+                          }}
+                        >
+                          {t(`handbook.spectrum.systems.${sys.id}`)}
+                        </Text>
+                        <Text
+                          {...dirProps}
+                          style={{
+                            color: colors.text.secondary,
+                            fontSize: typography.bodyMeta.fontSize,
+                            fontFamily: nativeFontFamily(typography.bodyMeta),
+                            ...dirStyle,
+                          }}
+                        >
+                          {t("handbook.spectrum.systemCoefficients", {
+                            r: formatCodeCoefficient(sys.r, locale),
+                            omega0: formatCodeCoefficient(sys.omega0, locale),
+                            cd: formatCodeCoefficient(sys.cd, locale),
+                          })}
+                        </Text>
+                      </Pressable>
+                    );
+                  },
+                )}
               </View>
             ))}
 
             <Pressable
               accessibilityRole="button"
-              accessibilityState={{ selected: state.systemId === null }}
+              {...a11yState({ selected: state.systemId === null })}
               onPress={() => {
                 state.setSystemId(null);
                 setSystemListOpen(false);
@@ -413,18 +607,36 @@ export function SpectrumInputsForm({
               style={[
                 styles.systemRow,
                 {
-                  borderColor: state.systemId === null ? colors.brand.primary : colors.border.default,
-                  backgroundColor: state.systemId === null ? colors.surface.raised : "transparent",
+                  borderColor:
+                    state.systemId === null
+                      ? colors.brand.primary
+                      : colors.border.default,
+                  backgroundColor:
+                    state.systemId === null ? colors.surface.raised : "transparent",
                   padding: spacing[3],
                 },
               ]}
             >
-              <Text style={{ color: colors.text.primary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+              <Text
+                style={{
+                  color: colors.text.primary,
+                  fontSize: typography.bodyMeta.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyMeta),
+                  ...READING_START,
+                }}
+              >
                 {t("handbook.spectrum.systemOther")}
               </Text>
             </Pressable>
 
-                        <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Text
+              style={{
+                color: colors.text.tertiary,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t("handbook.spectrum.systemSubsetNote")}
             </Text>
           </View>
@@ -434,10 +646,25 @@ export function SpectrumInputsForm({
       {/* --- R, only when no system is chosen --- */}
       {state.systemId === null ? (
         <View style={{ gap: spacing[2] }}>
-          <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+          <Text
+            {...dirProps}
+            style={{
+              color: colors.text.secondary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...dirStyle,
+            }}
+          >
             {t("handbook.spectrum.rLabel")}
           </Text>
-          <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+          <Text
+            style={{
+              color: colors.text.tertiary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...READING_START,
+            }}
+          >
             {t("handbook.spectrum.rNoteFree")}
           </Text>
           <TextInput
@@ -463,7 +690,15 @@ export function SpectrumInputsForm({
             ]}
           />
           {state.rError ? (
-            <Text accessibilityRole="alert" style={{ color: colors.status.danger, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Text
+              accessibilityRole="alert"
+              style={{
+                color: colors.status.danger,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t(fieldErrorKey(state.rError))}
             </Text>
           ) : null}
@@ -472,7 +707,15 @@ export function SpectrumInputsForm({
 
       {/* --- Building height (optional) --- */}
       <View style={{ gap: spacing[2] }}>
-        <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+        <Text
+          {...dirProps}
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...dirStyle,
+          }}
+        >
           {t("handbook.spectrum.heightLabel")}
         </Text>
         <TextInput
@@ -489,7 +732,9 @@ export function SpectrumInputsForm({
             {
               ...inputDirStyle,
               color: colors.text.primary,
-              borderColor: state.heightError ? colors.status.danger : colors.border.default,
+              borderColor: state.heightError
+                ? colors.status.danger
+                : colors.border.default,
               backgroundColor: colors.surface.raised,
               fontSize: typography.bodyDefault.fontSize,
               fontFamily: nativeFontFamily(typography.bodyDefault),
@@ -498,7 +743,15 @@ export function SpectrumInputsForm({
           ]}
         />
         {state.heightError ? (
-          <Text accessibilityRole="alert" style={{ color: colors.status.danger, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+          <Text
+            accessibilityRole="alert"
+            style={{
+              color: colors.status.danger,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...READING_START,
+            }}
+          >
             {t(fieldErrorKey(state.heightError))}
           </Text>
         ) : null}

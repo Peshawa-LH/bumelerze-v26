@@ -4,6 +4,7 @@ import { AppState, type AppStateStatus } from "react-native";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 
+import { isSameEarthquake, type QuakeFacts } from "@/features/events/merge";
 import { releaseDurablePhoto } from "@/lib/durable-photo-uri";
 import { restoreQueue } from "@/lib/resume-interrupted";
 import { saveMakingRoom } from "@/lib/save-making-room";
@@ -327,6 +328,27 @@ export interface EnqueueTier1Input {
  * immediately show the confirmation state, it never needs to wait on
  * network I/O.
  */
+function registrationFacts(registration: EventRegistration | null): QuakeFacts | null {
+  return registration
+    ? { ...registration, magnitude: { value: registration.magnitude } }
+    : null;
+}
+
+/** Whether a report is for this earthquake: the same id, or another agency's
+ * record of it (the list can change from EMSC's to USGS's after the report,
+ * review HE-5). */
+function isReportFor(
+  report: Tier1Report,
+  eventId: string,
+  quake: QuakeFacts | null | undefined,
+): boolean {
+  if (report.eventId === eventId) {
+    return true;
+  }
+  const reported = registrationFacts(report.eventRegistration);
+  return Boolean(reported && quake && isSameEarthquake(reported, quake));
+}
+
 export async function enqueueTier1Report(
   input: EnqueueTier1Input,
   transport: FeltTransport = getDefaultFeltTransport(),
@@ -351,7 +373,14 @@ export async function enqueueTier1Report(
   if (tier1.eventId !== null) {
     const store = useFeltQueueStore.getState();
     for (const older of store.items) {
-      if (older.tier1.eventId === tier1.eventId && !older.withdrawnAt) {
+      if (
+        !older.withdrawnAt &&
+        isReportFor(
+          older.tier1,
+          tier1.eventId,
+          registrationFacts(tier1.eventRegistration),
+        )
+      ) {
         store._patchItem(older.tier1.reportId, { withdrawnAt: now });
       }
     }
@@ -1024,7 +1053,11 @@ export function useQueueItemState(reportId: string | null): QueueItemState | nul
  * Detail's "your report / add more detail" row (brief point 4). Only
  * ever finds LOCAL queue items (this device's own submissions), never a
  * server-side felt-map lookup — there is no backend to query yet. */
-export function useOwnQueueItemForEvent(eventId: string | null): QueueItem | null {
+export function useOwnQueueItemForEvent(
+  eventId: string | null,
+  /** The earthquake itself, to know it under another agency's id. */
+  quake?: QuakeFacts | null,
+): QueueItem | null {
   return useFeltQueueStore((state) => {
     if (!eventId) {
       return null;
@@ -1034,8 +1067,8 @@ export function useOwnQueueItemForEvent(eventId: string | null): QueueItem | nul
     let own: QueueItem | null = null;
     for (const item of state.items) {
       if (
-        item.tier1.eventId === eventId &&
         !item.withdrawnAt &&
+        isReportFor(item.tier1, eventId, quake) &&
         (!own || item.tier1.createdAt >= own.tier1.createdAt)
       ) {
         own = item;

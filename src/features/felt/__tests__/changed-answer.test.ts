@@ -102,3 +102,58 @@ it("two answers saved by an older version: the newest one is shown", async () =>
   const { result } = await renderHook(() => useOwnQueueItemForEvent("quake"));
   expect(result.current?.tier1.cartoonLevel).toBe(6);
 });
+
+describe("[HE-5] the same earthquake under another agency's id", () => {
+  const facts = {
+    originTime: Date.UTC(2026, 11, 20, 10, 0, 0),
+    lat: 35.5,
+    lon: 45.4,
+    depthKm: 10,
+    magType: "mb",
+    placeName: "near Halabja",
+  };
+  const emsc = { ...facts, provider: "emsc", providerId: "emsc-1", magnitude: 4.4 };
+  const usgs = {
+    ...facts,
+    provider: "usgs",
+    providerId: "usgs-1",
+    originTime: facts.originTime + 3_000,
+    lat: 35.6,
+    magnitude: 4.6,
+  };
+  const seen = (quake: typeof usgs) => ({
+    originTime: quake.originTime,
+    lat: quake.lat,
+    lon: quake.lon,
+    magnitude: { value: quake.magnitude },
+  });
+
+  it("is recognised as the person's own report", async () => {
+    await enqueueTier1Report(
+      { ...answer(4, "emsc-1"), eventRegistration: emsc },
+      transport("submitted").transport,
+    );
+    await settle();
+    const same = await renderHook(() => useOwnQueueItemForEvent("usgs-1", seen(usgs)));
+    expect(same.result.current?.tier1.cartoonLevel).toBe(4);
+    const aftershock = { ...usgs, originTime: usgs.originTime + 60_000 };
+    const other = await renderHook(() =>
+      useOwnQueueItemForEvent("usgs-2", seen(aftershock)),
+    );
+    expect(other.result.current).toBeNull();
+  });
+
+  it("is replaced by the second answer", async () => {
+    const online = transport("submitted");
+    await enqueueTier1Report(
+      { ...answer(4, "emsc-1"), eventRegistration: emsc },
+      online.transport,
+    );
+    await enqueueTier1Report(
+      { ...answer(6, "usgs-1"), eventRegistration: usgs },
+      online.transport,
+    );
+    await settle();
+    expect(shown()).toEqual([6]);
+  });
+});

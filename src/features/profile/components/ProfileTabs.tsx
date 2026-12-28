@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 
 export type ProfileTab = "posts" | "comments";
@@ -32,7 +33,7 @@ export function ProfileTabs({
           <Pressable
             key={tab.key}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            {...a11yState({ selected })}
             onPress={() => onChange(tab.key)}
             style={[
               styles.tab,

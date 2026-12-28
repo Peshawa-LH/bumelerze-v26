@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { AccountButton } from "@/features/account/components/AccountButton";
 import { Sheet } from "@/features/admin/people/components/Sheet";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { GUIDELINE_RULES, type GuidelinesSource } from "../constants";
 import { SupabaseGuidelinesTransport, type GuidelinesTransport } from "../transport";
@@ -105,7 +106,7 @@ export function GuidelinesSheet({
         <>
           <Pressable
             accessibilityRole="checkbox"
-            accessibilityState={{ checked: ageOk, disabled: busy }}
+            {...a11yState({ checked: ageOk, disabled: busy })}
             accessibilityLabel={t("guidelines.age")}
             disabled={busy}
             onPress={() => setAgeOk((value) => !value)}

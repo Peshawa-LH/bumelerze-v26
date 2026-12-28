@@ -4,6 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useHardwareBack } from "@/lib/use-hardware-back";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { onboardingRouteForStep } from "../routes";
@@ -175,7 +176,7 @@ export function OnboardingScreenShell({
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: primaryDisabled }}
+          {...a11yState({ disabled: primaryDisabled })}
           disabled={primaryDisabled}
           onPress={onPrimaryPress}
           style={[

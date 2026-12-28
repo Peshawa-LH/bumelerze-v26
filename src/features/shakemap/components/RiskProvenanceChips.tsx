@@ -251,6 +251,7 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     borderRadius: 999,
     borderWidth: 1,
+    minHeight: 44,
   },
   offlineRow: {
     flexDirection: "row",

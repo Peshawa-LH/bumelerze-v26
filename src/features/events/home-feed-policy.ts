@@ -5,6 +5,7 @@ import {
   HOME_FEED_NOTABLE_TIERS,
   HOME_FEED_WINDOW_STEPS_DAYS,
 } from "./config";
+import { isSameEarthquake } from "./merge";
 import type { Event } from "./types";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -99,7 +100,20 @@ export function selectHomeFeedEvents(
       dedupedById.set(event.id, event);
     }
   }
-  const regionalPool = Array.from(dedupedById.values());
+  // One agency's copy of an earthquake in the live list and another's in the
+  // M6+ one: the live one stays (review HE-10). Never within one agency,
+  // whose strong earthquakes can follow each other within seconds.
+  const regionalPool: Event[] = [];
+  for (const event of dedupedById.values()) {
+    const twin = regionalPool.some(
+      (kept) =>
+        kept.provenance.provider !== event.provenance.provider &&
+        isSameEarthquake(kept, event),
+    );
+    if (!twin) {
+      regionalPool.push(event);
+    }
+  }
 
   const baselineFloor = HOME_FEED_MAGNITUDE_FLOOR_STEPS[0];
 

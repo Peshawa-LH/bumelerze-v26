@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { useAccount } from "@/features/account/use-account";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 import { reachWho } from "../format";
@@ -101,11 +102,11 @@ export function SafeAudienceSection({
               key={choice}
               testID={`safe-audience-${choice}`}
               accessibilityRole="radio"
-              accessibilityState={{
+              {...a11yState({
                 selected: active,
                 checked: active,
                 disabled: !!pending,
-              }}
+              })}
               disabled={!!pending}
               onPress={() => void choose(choice)}
               style={[

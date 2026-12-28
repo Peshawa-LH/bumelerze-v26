@@ -16,6 +16,7 @@ import { USERNAME_MAX } from "@/features/community/constants";
 import { formatDateOnly, isolateNumeric } from "@/features/events/format";
 import { PlaceSearch } from "@/features/geo/components/PlaceSearch";
 import { placeDisplayName, type Place } from "@/features/geo/place-search";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { openLink } from "@/lib/open-link";
 import { isPhotoUnusableError } from "@/lib/photo-unusable";
@@ -635,7 +636,7 @@ function Chip({
   return (
     <Pressable
       accessibilityRole="radio"
-      accessibilityState={{ selected, checked: selected }}
+      {...a11yState({ selected, checked: selected })}
       onPress={onPress}
       testID={testID}
       style={[
@@ -677,7 +678,7 @@ function Checkbox({
   return (
     <Pressable
       accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
+      {...a11yState({ checked })}
       accessibilityLabel={text}
       onPress={onToggle}
       testID={testID}

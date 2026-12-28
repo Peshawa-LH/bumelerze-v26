@@ -7,6 +7,7 @@ import {
   useIsRestoring,
   useQuery,
   useQueryClient,
+  type UseQueryOptions,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type { PersistedClient, Persister } from "@tanstack/react-query-persist-client";
@@ -32,6 +33,7 @@ import {
   REGION_FIRST_LOAD_GRACE_MS,
   RESERVE_OLD_MS,
   USGS_REGION_TIMEOUT_MS,
+  WORLD_TIMEOUT_MS,
 } from "./config";
 import { fetchEmscRegionEvents } from "./emsc";
 import { fetchGeofonRegionEvents } from "./geofon";
@@ -251,10 +253,12 @@ function useEventsFeed(
    * taken out BEFORE the merge (`remergeWithout`). Every screen also filters
    * after it (`withoutHidden`). */
   hidden?: HiddenIndex,
+  options: Pick<UseQueryOptions<RegionFetchResult>, "retry"> = {},
 ): UseEventsFeedResult {
   const query = useQuery({
     queryKey,
     queryFn,
+    ...options,
     refetchInterval: EVENTS_REFETCH_INTERVAL_MS,
     refetchIntervalInBackground: false,
   });
@@ -569,9 +573,15 @@ export function useRegionEvents(): UseEventsFeedResult {
   return useEventsFeed(eventsQueryKeys.region, queryFn, hidden);
 }
 
+/** USGS not answering must end in "could not load", not in grey cards. */
+const fetchWorldWithLimit = () =>
+  withLookupTimeout((signal) => fetchUsgsWorldEvents(signal), WORLD_TIMEOUT_MS);
+
 /** Full world feed (World Catalog, the v1 spec §4.2). */
 export function useWorldEvents(): UseEventsFeedResult {
-  return useEventsFeed(eventsQueryKeys.world, fetchUsgsWorldEvents);
+  return useEventsFeed(eventsQueryKeys.world, fetchWorldWithLimit, undefined, {
+    retry: retryLookup,
+  });
 }
 
 export interface UseNotableTailEventsResult {
@@ -592,7 +602,11 @@ export interface UseNotableTailEventsResult {
 export function useNotableTailEvents(): UseNotableTailEventsResult {
   const query = useQuery({
     queryKey: eventsQueryKeys.notableTail,
-    queryFn: () => fetchUsgsNotableTailEvents(),
+    queryFn: () =>
+      withLookupTimeout(
+        (signal) => fetchUsgsNotableTailEvents(signal),
+        WORLD_TIMEOUT_MS,
+      ),
     staleTime: NOTABLE_TAIL_STALE_TIME_MS,
   });
 

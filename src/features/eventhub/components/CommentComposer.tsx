@@ -15,6 +15,7 @@ import type { GuidelinesTransport } from "@/features/guidelines";
 import { MentionSuggestions } from "@/features/mentions/components/MentionSuggestions";
 import type { MentionsTransport } from "@/features/mentions/transport";
 import { useMentionInput } from "@/features/mentions/use-mention-input";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 import { toHubError } from "../transport";
@@ -236,7 +237,7 @@ export function CommentComposer({
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ disabled: !canPost, busy }}
+            {...a11yState({ disabled: !canPost, busy })}
             disabled={!canPost}
             onPress={() => void handlePost()}
             testID={`${testID}-post`}
@@ -346,7 +347,7 @@ export function CommentComposer({
       <View style={[styles.buttons, { gap: spacing[2] }]}>
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ disabled: !canPost, busy }}
+          {...a11yState({ disabled: !canPost, busy })}
           disabled={!canPost}
           onPress={() => void handlePost()}
           testID={`${testID}-post`}

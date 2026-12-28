@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { AccountButton } from "@/features/account/components/AccountButton";
 import { Sheet } from "@/features/admin/people/components/Sheet";
 import { isolateNumeric } from "@/features/events";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import {
@@ -95,7 +96,7 @@ export function ReportSheet({
             <Pressable
               key={option}
               accessibilityRole="radio"
-              accessibilityState={{ selected, disabled: busy }}
+              {...a11yState({ selected, disabled: busy })}
               accessibilityLabel={t(`report.reasons.${option}`)}
               disabled={busy}
               onPress={() => setReason(option)}

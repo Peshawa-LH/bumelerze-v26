@@ -7,6 +7,7 @@ import {
   pickLocalizedName,
 } from "@/features/geo";
 import { localizeDigits } from "@/lib/format-numbers";
+import { useClock } from "@/lib/use-clock";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 import { POSSIBLE_EVENT_FRESH_MINUTES } from "../config";
@@ -38,6 +39,7 @@ export function PossibleEventCard({ event }: PossibleEventCardProps) {
       ? pickLocalizedName(nearest.city.names, locale)
       : null;
 
+  useClock(60_000, true);
   // eslint-disable-next-line react-hooks/purity -- see EventListScreen.tsx's comment on this exact pattern
   const now = Date.now();
   const fresh = now - event.firstReportAt < POSSIBLE_EVENT_FRESH_MINUTES * 60_000;

@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { localizeDigits } from "@/lib/format-numbers";
+import { useClock } from "@/lib/use-clock";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { useEventSourceAgencies } from "../source-corroboration";
 import type { Event } from "../types";
@@ -96,12 +97,10 @@ export function EventListScreen({
   const { colors, typography, spacing } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  // Relative-time math only needs a roughly-current instant (re-renders on
-  // every fetch/pull-to-refresh keep it fresh) — no live ticking clock in
-  // Phase 1 (boring choice, brief). The react-hooks/purity rule flags
-  // any `Date.now()` read during render on principle (it's aimed at making
-  // components safe for the React Compiler's memoization); this read is
-  // intentionally non-memoized so it never goes stale across re-renders.
+  // Re-rendered every minute, so the ages keep counting without a new answer
+  // (offline, review HE-8). The react-hooks/purity rule flags any
+  // `Date.now()` during render on principle; this one is meant to be fresh.
+  useClock(60_000, true);
   // eslint-disable-next-line react-hooks/purity -- see comment above
   const now = Date.now();
 

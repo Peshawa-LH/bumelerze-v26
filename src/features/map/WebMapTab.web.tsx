@@ -1247,7 +1247,11 @@ export default function MapScreenWeb() {
               >
                 {t("map.offlineDescription")}
               </Text>
-              <Pressable accessibilityRole="button" onPress={handleRetry} hitSlop={12}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={handleRetry}
+                style={styles.retry}
+              >
                 <Text
                   style={{
                     color: colors.text.link,
@@ -1401,6 +1405,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     maxWidth: 320,
   },
+  retry: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
   offlineRow: {
     flexDirection: "row",
     alignItems: "center",

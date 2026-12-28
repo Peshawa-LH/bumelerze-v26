@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { AccountButton } from "@/features/account/components/AccountButton";
 import { useAccount } from "@/features/account/use-account";
 import { withAlpha } from "@/features/badges/tones";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import {
@@ -137,7 +138,7 @@ function UsingAppGuideCard({ guide }: { guide: UsingAppGuide }) {
         testID={`using-app-${guide.id}-toggle`}
         accessibilityRole="button"
         accessibilityLabel={title}
-        accessibilityState={{ expanded }}
+        {...a11yState({ expanded })}
         onPress={() => setExpanded((current) => !current)}
         style={[styles.header, { padding: spacing[3], gap: spacing[3] }]}
       >

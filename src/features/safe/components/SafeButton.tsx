@@ -1,6 +1,7 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily } from "@/theme";
 
 /** The "I'm safe" button: the largest control on its screen (at least 64 dp
@@ -25,7 +26,7 @@ export function SafeButton({
       accessibilityRole="button"
       accessibilityLabel={label}
       {...(accessibilityHint ? { accessibilityHint } : {})}
-      accessibilityState={{ disabled }}
+      {...a11yState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       testID={testID}

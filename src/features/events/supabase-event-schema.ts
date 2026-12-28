@@ -34,3 +34,10 @@ export const primarySourceRowSchema = z.object({
   fetched_at: z.string(),
 });
 export type PrimarySourceRow = z.infer<typeof primarySourceRowSchema>;
+
+/** `public.events` with its agency records: which one gave the magnitude. */
+export const eventSourcesRowSchema = z.object({
+  magnitude_source_id: z.string().nullable(),
+  records: z.array(primarySourceRowSchema.extend({ source_record_id: z.string() })),
+});
+export type EventSourceRecord = z.infer<typeof eventSourcesRowSchema>["records"][number];

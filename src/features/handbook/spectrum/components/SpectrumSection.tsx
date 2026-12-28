@@ -3,6 +3,7 @@ import { Platform, Pressable, Text, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { directionProps, directionStyle } from "@/i18n";
@@ -125,7 +126,10 @@ export function SpectrumSection({
       s12475: reading.values?.s12475 ?? state.inputs.s1,
       pga2475: reading.values?.pga2475 ?? 0,
       nearestDistrict: nearest
-        ? { name: districtDisplayName(nearest.district, locale), distanceKm: nearest.distanceKm }
+        ? {
+            name: districtDisplayName(nearest.district, locale),
+            distanceKm: nearest.distanceKm,
+          }
         : null,
       zone: reading.zoneLabel,
       vs30MS,
@@ -207,7 +211,10 @@ export function SpectrumSection({
           s12475: reading.values?.s12475 ?? state.inputs.s1,
           pga2475: reading.values?.pga2475 ?? 0,
           nearestDistrict: nearest
-            ? { name: districtDisplayName(nearest.district, locale), distanceKm: nearest.distanceKm }
+            ? {
+                name: districtDisplayName(nearest.district, locale),
+                distanceKm: nearest.distanceKm,
+              }
             : null,
           zone: reading.zoneLabel,
           vs30MS,
@@ -231,7 +238,8 @@ export function SpectrumSection({
   const tMax = showFullRange ? CHART_EXTENDED_T_MAX : CHART_DEFAULT_T_MAX;
 
   const params = state.inputs ? computeSpectrumParameters(state.inputs) : null;
-  const iscCurve = state.inputs && params ? buildSpectrumCurve(params, state.inputs.r, tMax) : null;
+  const iscCurve =
+    state.inputs && params ? buildSpectrumCurve(params, state.inputs.r, tMax) : null;
 
   // EC8 replaces the curve rather than overlaying it: the engineer picked a
   // method, so that method's spectrum is THE spectrum. It has no reduced
@@ -266,7 +274,14 @@ export function SpectrumSection({
        * above the method selector because it decides the inputs the method
        * then operates on. */}
       <View style={{ gap: spacing[2] }}>
-        <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+        <Text
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
+        >
           {t("handbook.spectrum.sourceLabel")}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing[2] }}>
@@ -276,7 +291,7 @@ export function SpectrumSection({
               <Pressable
                 key={source.id}
                 accessibilityRole="button"
-                accessibilityState={{ selected }}
+                {...a11yState({ selected })}
                 onPress={() => setSourceId(source.id)}
                 style={{
                   borderWidth: 1,
@@ -304,7 +319,14 @@ export function SpectrumSection({
             );
           })}
         </View>
-        <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+        <Text
+          style={{
+            color: colors.text.tertiary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
+        >
           {t(`handbook.spectrum.sourceNote.${sourceId}`)}
         </Text>
       </View>
@@ -312,7 +334,14 @@ export function SpectrumSection({
       {/* Method selector: whose EQUATIONS turn those mapped values into a
        * spectrum. Orthogonal to the source above. */}
       <View style={{ gap: spacing[2] }}>
-        <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+        <Text
+          style={{
+            color: colors.text.secondary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
+        >
           {t("handbook.spectrum.methodLabel")}
         </Text>
         <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing[2] }}>
@@ -323,7 +352,7 @@ export function SpectrumSection({
               <Pressable
                 key={m.id}
                 accessibilityRole="button"
-                accessibilityState={{ selected, disabled }}
+                {...a11yState({ selected, disabled })}
                 disabled={disabled}
                 onPress={() => state.setMethod(m.id)}
                 style={{
@@ -353,21 +382,46 @@ export function SpectrumSection({
             );
           })}
         </View>
-        <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+        <Text
+          style={{
+            color: colors.text.tertiary,
+            fontSize: typography.bodyMeta.fontSize,
+            fontFamily: nativeFontFamily(typography.bodyMeta),
+            ...READING_START,
+          }}
+        >
           {t("handbook.spectrum.methodReturnPeriod", {
             // Localized, not interpolated raw: a bare 2475 renders in Latin
             // digits inside an otherwise Eastern Arabic-Indic Sorani or
             // Arabic sentence. Caught in RTL verification, 2026-08-31.
-            years: formatCodeCoefficient(spectrumMethod(state.method).returnPeriodYears, locale),
+            years: formatCodeCoefficient(
+              spectrumMethod(state.method).returnPeriodYears,
+              locale,
+            ),
           })}
         </Text>
         {methodDuplicatesIsc(state.method) ? (
-          <Text {...dirProps} style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+          <Text
+            {...dirProps}
+            style={{
+              color: colors.text.tertiary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...dirStyle,
+            }}
+          >
             {t("handbook.spectrum.methodNote.asce710")}
           </Text>
         ) : null}
         {isEc8 && reading.ec8Ag ? (
-          <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+          <Text
+            style={{
+              color: colors.text.tertiary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...READING_START,
+            }}
+          >
             {t("handbook.spectrum.methodNote.ec8Ag", {
               years: formatCodeCoefficient(reading.ec8Ag.returnPeriodYears, locale),
             })}
@@ -401,164 +455,260 @@ export function SpectrumSection({
         </Text>
         {bannerOpen ? (
           <>
-            <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Text
+              style={{
+                color: colors.text.secondary,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t("handbook.spectrum.banner.notOfRecord")}
             </Text>
-            <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Text
+              style={{
+                color: colors.text.secondary,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t(
                 state.codeValues
                   ? "handbook.spectrum.banner.ssS1FromCode"
                   : "handbook.spectrum.banner.ssS1Source",
               )}
             </Text>
-            <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Text
+              style={{
+                color: colors.text.secondary,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t("handbook.spectrum.banner.vs30Proxy")}
             </Text>
           </>
         ) : null}
         <Pressable
           accessibilityRole="button"
-          accessibilityState={{ expanded: bannerOpen }}
+          {...a11yState({ expanded: bannerOpen })}
           onPress={() => setBannerOpen((open) => !open)}
           hitSlop={8}
         >
-          <Text style={{ color: colors.text.link, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-            {t(bannerOpen ? "handbook.spectrum.banner.hide" : "handbook.spectrum.banner.show")}
+          <Text
+            style={{
+              color: colors.text.link,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...READING_START,
+            }}
+          >
+            {t(
+              bannerOpen
+                ? "handbook.spectrum.banner.hide"
+                : "handbook.spectrum.banner.show",
+            )}
           </Text>
         </Pressable>
       </View>
 
-      <SpectrumInputsForm state={state} derivedSiteClass={derivedSiteClass} locale={locale} />
+      <SpectrumInputsForm
+        state={state}
+        derivedSiteClass={derivedSiteClass}
+        locale={locale}
+      />
 
       {/* --- System coefficients and the height-limit check ---
        * The height limit is the part an arithmetic calculator cannot give:
        * the app already knows this site's design category, so it can say
        * the chosen system is not permitted here at all, which is a
        * compliance answer rather than a number. */}
-      {!isEc8 && params && (state.system || state.heightM !== null) ? (
-        (() => {
-          const check = state.system
-            ? checkHeight(state.system, params.seismicDesignCategory, state.heightM)
-            : null;
-          const blocked = check?.status === "notPermitted" || check?.status === "overLimit";
-          return (
-            <View
-              style={{
-                borderWidth: 1,
-                borderRadius: 12,
-                borderColor: blocked ? colors.status.danger : colors.border.default,
-                backgroundColor: colors.surface.raised,
-                padding: spacing[4],
-                gap: spacing[2],
-              }}
-            >
-              {/* The system's NAME is not repeated here: the picker above
-               * already shows it, and this block is about what follows from
-               * it. */}
-              {state.system ? (
+      {!isEc8 && params && (state.system || state.heightM !== null)
+        ? (() => {
+            const check = state.system
+              ? checkHeight(state.system, params.seismicDesignCategory, state.heightM)
+              : null;
+            const blocked =
+              check?.status === "notPermitted" || check?.status === "overLimit";
+            return (
+              <View
+                style={{
+                  borderWidth: 1,
+                  borderRadius: 12,
+                  borderColor: blocked ? colors.status.danger : colors.border.default,
+                  backgroundColor: colors.surface.raised,
+                  padding: spacing[4],
+                  gap: spacing[2],
+                }}
+              >
+                {/* The system's NAME is not repeated here: the picker above
+                 * already shows it, and this block is about what follows from
+                 * it. */}
+                {state.system ? (
+                  <Text
+                    {...dirProps}
+                    style={{
+                      color: colors.text.primary,
+                      fontSize: typography.bodyMeta.fontSize,
+                      fontFamily: nativeFontFamily(typography.bodyMeta, "600"),
+                      fontWeight: "600",
+                      ...dirStyle,
+                    }}
+                  >
+                    {t("handbook.spectrum.systemCoefficients", {
+                      r: formatCodeCoefficient(state.system.r, locale),
+                      omega0: formatCodeCoefficient(state.system.omega0, locale),
+                      cd: formatCodeCoefficient(state.system.cd, locale),
+                    })}
+                  </Text>
+                ) : null}
+                {check ? (
+                  <Text
+                    accessibilityRole={blocked ? "alert" : undefined}
+                    style={{
+                      color: blocked ? colors.status.danger : colors.text.secondary,
+                      fontSize: typography.bodyMeta.fontSize,
+                      fontFamily: nativeFontFamily(typography.bodyMeta),
+                      ...READING_START,
+                    }}
+                  >
+                    {check.status === "notPermitted"
+                      ? t("handbook.spectrum.heightCheck.notPermitted", {
+                          sdc: params.seismicDesignCategory,
+                        })
+                      : check.status === "unlimited"
+                        ? t("handbook.spectrum.heightCheck.unlimited", {
+                            sdc: params.seismicDesignCategory,
+                          })
+                        : check.status === "overLimit"
+                          ? t("handbook.spectrum.heightCheck.overLimit", {
+                              sdc: params.seismicDesignCategory,
+                              limit: formatCodeCoefficient(check.limitM, locale),
+                            })
+                          : t("handbook.spectrum.heightCheck.withinLimit", {
+                              sdc: params.seismicDesignCategory,
+                              limit: formatCodeCoefficient(check.limitM, locale),
+                            })}
+                  </Text>
+                ) : null}
+                {/* Period and the governing Cs, both of which need a height.
+                 * Without one the app shows neither rather than guessing a
+                 * building size. */}
+                {state.heightM !== null && state.inputs ? (
+                  (() => {
+                    const period = computePeriod(state.system, state.heightM, params.sd1);
+                    // Designed at Ta itself, which the code permits and which
+                    // is the conservative choice: Cu*Ta is only a ceiling for
+                    // a period obtained by modal analysis, which this app does
+                    // not do.
+                    const cs = governingCs(params, state.inputs.r, period.ta);
+                    return (
+                      <View style={{ gap: spacing[1] }}>
+                        <Text
+                          style={{
+                            color: colors.text.secondary,
+                            fontSize: typography.bodyMeta.fontSize,
+                            fontFamily: nativeFontFamily(typography.bodyMeta),
+                            ...READING_START,
+                          }}
+                        >
+                          {t("handbook.spectrum.period.ta", {
+                            ta: formatPeriodSeconds(period.ta, locale),
+                            ct: formatCodeCoefficient(period.ct, locale),
+                            x: formatCodeCoefficient(period.x, locale),
+                          })}
+                        </Text>
+                        <Text
+                          style={{
+                            color: colors.text.secondary,
+                            fontSize: typography.bodyMeta.fontSize,
+                            fontFamily: nativeFontFamily(typography.bodyMeta),
+                            ...READING_START,
+                          }}
+                        >
+                          {t("handbook.spectrum.period.cuTa", {
+                            cuTa: formatPeriodSeconds(period.cuTa, locale),
+                            cu: formatCodeCoefficient(period.cu, locale),
+                          })}
+                        </Text>
+                        <Text
+                          style={{
+                            color: colors.text.primary,
+                            fontSize: typography.bodyMeta.fontSize,
+                            fontFamily: nativeFontFamily(typography.bodyMeta, "600"),
+                            ...READING_START,
+                            fontWeight: "600",
+                          }}
+                        >
+                          {t("handbook.spectrum.period.cs", {
+                            cs: formatCoefficient(cs.cs, locale),
+                            governedBy: t(
+                              `handbook.spectrum.period.governedBy.${cs.governedBy}`,
+                            ),
+                          })}
+                        </Text>
+                      </View>
+                    );
+                  })()
+                ) : (
+                  <Text
+                    style={{
+                      color: colors.text.tertiary,
+                      fontSize: typography.bodyMeta.fontSize,
+                      fontFamily: nativeFontFamily(typography.bodyMeta),
+                      ...READING_START,
+                    }}
+                  >
+                    {t("handbook.spectrum.period.needsHeight")}
+                  </Text>
+                )}
+
                 <Text
-                  {...dirProps}
-                  style={{ color: colors.text.primary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta, "600"), fontWeight: "600", ...dirStyle }}
-                >
-                  {t("handbook.spectrum.systemCoefficients", {
-                    r: formatCodeCoefficient(state.system.r, locale),
-                    omega0: formatCodeCoefficient(state.system.omega0, locale),
-                    cd: formatCodeCoefficient(state.system.cd, locale),
-                  })}
-                </Text>
-              ) : null}
-              {check ? (
-                <Text
-                  accessibilityRole={blocked ? "alert" : undefined}
                   style={{
-                    color: blocked ? colors.status.danger : colors.text.secondary,
+                    color: colors.text.secondary,
                     fontSize: typography.bodyMeta.fontSize,
                     fontFamily: nativeFontFamily(typography.bodyMeta),
                     ...READING_START,
                   }}
                 >
-                  {check.status === "notPermitted"
-                    ? t("handbook.spectrum.heightCheck.notPermitted", {
-                        sdc: params.seismicDesignCategory,
-                      })
-                    : check.status === "unlimited"
-                      ? t("handbook.spectrum.heightCheck.unlimited", {
-                          sdc: params.seismicDesignCategory,
-                        })
-                      : check.status === "overLimit"
-                        ? t("handbook.spectrum.heightCheck.overLimit", {
-                            sdc: params.seismicDesignCategory,
-                            limit: formatCodeCoefficient(check.limitM, locale),
-                          })
-                        : t("handbook.spectrum.heightCheck.withinLimit", {
-                            sdc: params.seismicDesignCategory,
-                            limit: formatCodeCoefficient(check.limitM, locale),
-                          })}
+                  {t("handbook.spectrum.driftLimit", {
+                    ratio: formatCodeCoefficient(
+                      allowableDrift(state.system, state.occupancy).ratio,
+                      locale,
+                    ),
+                  })}
                 </Text>
-              ) : null}
-              {/* Period and the governing Cs, both of which need a height.
-               * Without one the app shows neither rather than guessing a
-               * building size. */}
-              {state.heightM !== null && state.inputs ? (
-                (() => {
-                  const period = computePeriod(state.system, state.heightM, params.sd1);
-                  // Designed at Ta itself, which the code permits and which
-                  // is the conservative choice: Cu*Ta is only a ceiling for
-                  // a period obtained by modal analysis, which this app does
-                  // not do.
-                  const cs = governingCs(params, state.inputs.r, period.ta);
-                  return (
-                    <View style={{ gap: spacing[1] }}>
-                      <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-                        {t("handbook.spectrum.period.ta", {
-                          ta: formatPeriodSeconds(period.ta, locale),
-                          ct: formatCodeCoefficient(period.ct, locale),
-                          x: formatCodeCoefficient(period.x, locale),
-                        })}
-                      </Text>
-                      <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-                        {t("handbook.spectrum.period.cuTa", {
-                          cuTa: formatPeriodSeconds(period.cuTa, locale),
-                          cu: formatCodeCoefficient(period.cu, locale),
-                        })}
-                      </Text>
-                      <Text style={{ color: colors.text.primary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta, "600"), ...READING_START, fontWeight: "600" }}>
-                        {t("handbook.spectrum.period.cs", {
-                          cs: formatCoefficient(cs.cs, locale),
-                          governedBy: t(`handbook.spectrum.period.governedBy.${cs.governedBy}`),
-                        })}
-                      </Text>
-                    </View>
-                  );
-                })()
-              ) : (
-                <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-                  {t("handbook.spectrum.period.needsHeight")}
+
+                <Text
+                  style={{
+                    color: colors.text.tertiary,
+                    fontSize: typography.bodyMeta.fontSize,
+                    fontFamily: nativeFontFamily(typography.bodyMeta),
+                    ...READING_START,
+                    fontStyle: "italic",
+                  }}
+                >
+                  {t("handbook.spectrum.systemCitation")}
                 </Text>
-              )}
-
-              <Text style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
-                {t("handbook.spectrum.driftLimit", {
-                  ratio: formatCodeCoefficient(
-                    allowableDrift(state.system, state.occupancy).ratio,
-                    locale,
-                  ),
-                })}
-              </Text>
-
-              <Text style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START, fontStyle: "italic" }}>
-                {t("handbook.spectrum.systemCitation")}
-              </Text>
-            </View>
-          );
-        })()
-      ) : null}
+              </View>
+            );
+          })()
+        : null}
 
       {state.inputs && params && curve ? (
         <View style={{ gap: spacing[4] }}>
           <ErrorBoundary
             fallback={() => (
-              <Text style={{ color: colors.status.danger, fontSize: typography.bodyDefault.fontSize, fontFamily: nativeFontFamily(typography.bodyDefault), ...READING_START }}>
+              <Text
+                style={{
+                  color: colors.status.danger,
+                  fontSize: typography.bodyDefault.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyDefault),
+                  ...READING_START,
+                }}
+              >
                 {t("handbook.spectrum.chartError")}
               </Text>
             )}
@@ -578,7 +728,15 @@ export function SpectrumSection({
             />
           </ErrorBoundary>
 
-          <Text {...dirProps} style={{ color: colors.text.tertiary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+          <Text
+            {...dirProps}
+            style={{
+              color: colors.text.tertiary,
+              fontSize: typography.bodyMeta.fontSize,
+              fontFamily: nativeFontFamily(typography.bodyMeta),
+              ...dirStyle,
+            }}
+          >
             {t(`handbook.spectrum.methodNote.${state.method}`, {
               groundType: ec8GroundType ?? "-",
               // The ISC note names the maps the values came off, which is
@@ -589,11 +747,18 @@ export function SpectrumSection({
 
           <Pressable
             accessibilityRole="button"
-            accessibilityState={{ selected: showFullRange }}
+            {...a11yState({ selected: showFullRange })}
             onPress={() => setShowFullRange((value) => !value)}
             hitSlop={8}
           >
-            <Text style={{ color: colors.text.link, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...READING_START }}>
+            <Text
+              style={{
+                color: colors.text.link,
+                fontSize: typography.bodyMeta.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyMeta),
+                ...READING_START,
+              }}
+            >
               {t(
                 showFullRange
                   ? "handbook.spectrum.rangeToggle.showDefault"
@@ -604,10 +769,26 @@ export function SpectrumSection({
 
           {isEc8 && ec8GroundType && state.agValue !== null ? (
             <View style={{ gap: spacing[1] }}>
-              <Text style={{ color: colors.text.primary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta, "600"), ...READING_START, fontWeight: "600" }}>
+              <Text
+                style={{
+                  color: colors.text.primary,
+                  fontSize: typography.bodyMeta.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyMeta, "600"),
+                  ...READING_START,
+                  fontWeight: "600",
+                }}
+              >
                 {t("handbook.spectrum.ec8.paramsTitle")}
               </Text>
-              <Text {...dirProps} style={{ color: colors.text.secondary, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), ...dirStyle }}>
+              <Text
+                {...dirProps}
+                style={{
+                  color: colors.text.secondary,
+                  fontSize: typography.bodyMeta.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyMeta),
+                  ...dirStyle,
+                }}
+              >
                 {t("handbook.spectrum.ec8.params", {
                   ag: formatCoefficient(state.agValue, locale),
                   groundType: ec8GroundType,
@@ -615,12 +796,19 @@ export function SpectrumSection({
                   tb: formatCodeCoefficient(ec8Parameters(ec8GroundType).tb, locale),
                   tc: formatCodeCoefficient(ec8Parameters(ec8GroundType).tc, locale),
                   td: formatCodeCoefficient(ec8Parameters(ec8GroundType).td, locale),
-                  plateau: formatCoefficient(state.agValue * ec8Parameters(ec8GroundType).s * 2.5, locale),
+                  plateau: formatCoefficient(
+                    state.agValue * ec8Parameters(ec8GroundType).s * 2.5,
+                    locale,
+                  ),
                 })}
               </Text>
             </View>
           ) : (
-            <SpectrumControlPointTable inputs={state.inputs} params={params} locale={locale} />
+            <SpectrumControlPointTable
+              inputs={state.inputs}
+              params={params}
+              locale={locale}
+            />
           )}
 
           {/* The whole parameter set as pasteable text, each line naming its
@@ -640,7 +828,14 @@ export function SpectrumSection({
               justifyContent: "center",
             }}
           >
-            <Text style={{ color: colors.text.link, fontSize: typography.bodyDefault.fontSize, fontFamily: nativeFontFamily(typography.bodyDefault), ...READING_START }}>
+            <Text
+              style={{
+                color: colors.text.link,
+                fontSize: typography.bodyDefault.fontSize,
+                fontFamily: nativeFontFamily(typography.bodyDefault),
+                ...READING_START,
+              }}
+            >
               {t(sheetCopied ? "handbook.sheet.copied" : "handbook.sheet.copy")}
             </Text>
           </Pressable>
@@ -652,7 +847,7 @@ export function SpectrumSection({
             <Pressable
               accessibilityRole="button"
               onPress={handleDownloadReport}
-              accessibilityState={{ disabled: buildingPdf, busy: buildingPdf }}
+              {...a11yState({ disabled: buildingPdf, busy: buildingPdf })}
               style={{
                 borderWidth: 1,
                 borderRadius: 12,
@@ -684,13 +879,28 @@ export function SpectrumSection({
               onPress={handlePrintReport}
               hitSlop={8}
               // A 44 pt row on the phone; the web line is unchanged.
-              style={Platform.OS === "web" ? undefined : { minHeight: 44, justifyContent: "center" }}
+              style={
+                Platform.OS === "web"
+                  ? undefined
+                  : { minHeight: 44, justifyContent: "center" }
+              }
             >
               {/* The web's line explains why to print rather than download
                * (its PDF is a picture of the page); a phone's PDF keeps live
                * text, so there it is simply "Or print it". */}
-              <Text style={{ color: colors.text.link, fontSize: typography.bodyMeta.fontSize, fontFamily: nativeFontFamily(typography.bodyMeta), textAlign: "center" }}>
-                {t(Platform.OS === "web" ? "handbook.report.print" : "handbook.report.printNative")}
+              <Text
+                style={{
+                  color: colors.text.link,
+                  fontSize: typography.bodyMeta.fontSize,
+                  fontFamily: nativeFontFamily(typography.bodyMeta),
+                  textAlign: "center",
+                }}
+              >
+                {t(
+                  Platform.OS === "web"
+                    ? "handbook.report.print"
+                    : "handbook.report.printNative",
+                )}
               </Text>
             </Pressable>
           ) : null}

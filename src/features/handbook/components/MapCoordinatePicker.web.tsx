@@ -16,6 +16,7 @@ import {
 import { regionBboxToLngLatBounds } from "@/features/map/marker-helpers";
 import { shouldRequestRTLTextPlugin } from "@/features/map/rtl-plugin";
 import { resolveMapStyle, type MapStyleProviderId } from "@/features/map/style-provider";
+import { a11yState } from "@/lib/a11y-state";
 import { formatFixedLocalized } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { ensureMapTouchControlStyle } from "@/lib/map-touch-controls";
@@ -231,7 +232,11 @@ export function MapCoordinatePicker({
 
   return (
     <>
-      <Pressable accessibilityRole="button" onPress={handleOpen} style={styles.openButton}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={handleOpen}
+        style={styles.openButton}
+      >
         <Text
           style={{
             color: colors.text.link,
@@ -346,7 +351,7 @@ export function MapCoordinatePicker({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ disabled: !selected }}
+                {...a11yState({ disabled: !selected })}
                 disabled={!selected}
                 onPress={handleConfirm}
                 style={[

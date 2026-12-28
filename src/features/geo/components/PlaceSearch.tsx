@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 // Concrete module, not the `@/features/location` barrel: the barrel pulls in
 // the prefs store, which imports geo (a require cycle).
 import { useUserDistanceAnchor } from "@/features/location/use-user-distance-anchor";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { MAIN_TOWNS } from "../main-towns";
 import { placeDetailLine, isolateName } from "../place-detail";
@@ -174,7 +175,7 @@ export function PlaceSearch({
               name: isolateName(name),
               detail,
             })}
-            accessibilityState={{ selected: isActive }}
+            {...a11yState({ selected: isActive })}
             onPress={() => onSelect(place)}
             testID={`${testID}-result-${place.id}`}
             style={[

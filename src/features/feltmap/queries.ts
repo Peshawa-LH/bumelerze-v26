@@ -87,7 +87,8 @@ export function useFeltMap(
     };
   }
 
-  if (query.isError) {
+  // Only without data: after one failed refresh the map stays (HE-7).
+  if (query.isError && !data) {
     return {
       status: "offline",
       cells: [],

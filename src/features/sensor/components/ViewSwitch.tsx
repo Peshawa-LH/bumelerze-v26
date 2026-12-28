@@ -2,6 +2,7 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import type { SensorView } from "../types";
 
@@ -39,7 +40,7 @@ export function ViewSwitch({ value, onChange }: ViewSwitchProps) {
           <Pressable
             key={view}
             accessibilityRole="tab"
-            accessibilityState={{ selected }}
+            {...a11yState({ selected })}
             accessibilityLabel={t(`sensor.view.${view}`)}
             onPress={() => onChange(view)}
             style={[

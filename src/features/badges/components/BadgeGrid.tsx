@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme } from "@/theme";
 
@@ -87,7 +88,7 @@ export function BadgeGrid({
           testID={`badge-${entry.key}`}
           accessibilityRole="button"
           accessibilityLabel={label}
-          accessibilityState={{ disabled: false }}
+          {...a11yState({ disabled: false })}
           hitSlop={4}
           onPress={() => setSelectedKey(entry.key)}
           style={({ pressed }) => [
@@ -140,7 +141,7 @@ export function BadgeGrid({
         <Pressable
           testID="badges-toggle"
           accessibilityRole="button"
-          accessibilityState={{ expanded }}
+          {...a11yState({ expanded })}
           onPress={() => setExpanded((open) => !open)}
           hitSlop={8}
           style={[styles.toggle, { paddingTop: spacing[2] }]}

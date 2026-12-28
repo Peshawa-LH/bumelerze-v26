@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 import { withAlpha } from "@/features/badges/tones";
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme } from "@/theme";
 import { useTextDir } from "./text-dir";
 
@@ -54,7 +55,7 @@ export function GridButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
-      accessibilityState={{ disabled }}
+      {...a11yState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       testID={testID}

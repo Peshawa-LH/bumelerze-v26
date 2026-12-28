@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 import { SAFETY_ARTWORK } from "../artwork";
 import { safetyAccessibilityKeys, type SafetyAccessibilityVariant } from "../content";
@@ -45,7 +46,7 @@ export function AccessibilityDisclosure({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityState={{ expanded }}
+        {...a11yState({ expanded })}
         accessibilityLabel={t("safety.accessibilityToggleLabel")}
         onPress={() => setExpanded((current) => !current)}
         style={[styles.toggle, { padding: spacing[3] }]}
@@ -75,10 +76,7 @@ export function AccessibilityDisclosure({
           {variants.map((variant) => {
             const { labelKey, bodyKey } = safetyAccessibilityKeys(cardId, variant.id);
             return (
-              <View
-                key={variant.id}
-                style={[styles.variantRow, { gap: spacing[3] }]}
-              >
+              <View key={variant.id} style={[styles.variantRow, { gap: spacing[3] }]}>
                 {variant.image ? (
                   <Image
                     testID="accessibility-variant-artwork"

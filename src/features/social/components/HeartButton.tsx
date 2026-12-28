@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { isolateNumeric } from "@/features/events/format";
+import { a11yState } from "@/lib/a11y-state";
 import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
@@ -83,7 +84,7 @@ export function HeartButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected: liked, disabled }}
+      {...a11yState({ selected: liked, disabled })}
       accessibilityHint={
         liked ? t("social.heart.unlikeHint") : t("social.heart.likeHint")
       }

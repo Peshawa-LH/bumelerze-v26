@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 export interface ActionButtonProps {
@@ -24,7 +25,7 @@ export function ActionButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ disabled, selected }}
+      {...a11yState({ disabled, selected })}
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}

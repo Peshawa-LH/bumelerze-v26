@@ -2,6 +2,7 @@ import { getSupabaseClient } from "@/lib/supabase";
 import {
   fetchSupabaseEventByBumelerzeId,
   normalizeSupabaseEventRow,
+  pickPrimarySource,
   type EventsWithSourcesRow,
   type PrimarySourceRow,
 } from "../supabase-event";
@@ -36,6 +37,31 @@ const PRIMARY_SOURCE: PrimarySourceRow = {
   provider_event_id: "us6000jlqa",
   fetched_at: "2023-02-06T10:30:00.000Z",
 };
+
+describe("[HE-11] pickPrimarySource", () => {
+  const record = (id: string, provider: string, minute: number) => ({
+    source_record_id: id,
+    provider,
+    provider_event_id: `${provider}-1`,
+    fetched_at: `2026-12-01T00:0${minute}:00.000Z`,
+  });
+  const geofon = record("a", "geofon", 1);
+  const emsc = record("b", "emsc", 2);
+  const isc = record("c", "isc", 3);
+
+  it("names the agency whose magnitude is shown, not the one that came first", () => {
+    expect(pickPrimarySource([geofon, emsc], "b")?.provider).toBe("emsc");
+  });
+
+  it("names the first agency when the magnitude's one is none the app can name", () => {
+    expect(pickPrimarySource([isc, emsc, geofon], "c")?.provider).toBe("geofon");
+  });
+
+  it("falls back to whatever there is", () => {
+    expect(pickPrimarySource([isc], null)?.provider).toBe("isc");
+    expect(pickPrimarySource([], "a")).toBeNull();
+  });
+});
 
 describe("normalizeSupabaseEventRow", () => {
   it("populates bumelerzeId directly from the row — never null when the row has one", () => {
@@ -118,18 +144,20 @@ describe("fetchSupabaseEventByBumelerzeId", () => {
           })),
         };
       }
-      if (table === "event_source_records") {
+      if (table === "events") {
         return {
           select: jest.fn(() => ({
             eq: jest.fn((_col: string, eventId: string) => ({
-              order: jest.fn(() => ({
-                limit: jest.fn(() => ({
-                  retry: jest.fn().mockReturnThis(),
-                  maybeSingle: jest.fn(async () => ({
-                    data: eventId === row.event_id ? PRIMARY_SOURCE : null,
-                    error: null as { message: string } | null,
-                  })),
-                })),
+              retry: jest.fn().mockReturnThis(),
+              maybeSingle: jest.fn(async () => ({
+                data:
+                  eventId === row.event_id
+                    ? {
+                        magnitude_source_id: "record-1",
+                        records: [{ source_record_id: "record-1", ...PRIMARY_SOURCE }],
+                      }
+                    : null,
+                error: null as { message: string } | null,
               })),
             })),
           })),

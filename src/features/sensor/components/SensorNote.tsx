@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 /**
@@ -38,7 +39,7 @@ export function SensorNote({
           testID={testID ? `${testID}-info` : undefined}
           accessibilityRole="button"
           accessibilityLabel={t("sensor.infoToggle")}
-          accessibilityState={{ expanded: open }}
+          {...a11yState({ expanded: open })}
           onPress={() => setOpen((value) => !value)}
           hitSlop={8}
           style={styles.info}

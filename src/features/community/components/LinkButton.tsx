@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 
+import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily, READING_START } from "@/theme";
 
 /** Text-style action, at least 44 px tall. */
@@ -23,7 +24,7 @@ export function LinkButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled }}
+      {...a11yState({ disabled })}
       disabled={disabled}
       onPress={onPress}
       hitSlop={4}

@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   },
   count: { fontVariant: ["tabular-nums"] },
   felt: {
-    minHeight: 40,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
