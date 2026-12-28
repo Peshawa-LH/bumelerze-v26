@@ -5,6 +5,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-n
 
 import { isRTLLocale } from "@/i18n";
 import { a11yState } from "@/lib/a11y-state";
+import { localizeDigits } from "@/lib/format-numbers";
 import { useTheme, nativeFontFamily } from "@/theme";
 
 import {
@@ -13,24 +14,36 @@ import {
   SITE_CLASS_COLORS,
   type OverlayLayerId,
 } from "../layer-registry";
+import { OLDER_PIN_DAYS } from "../marker-helpers";
 import { VS30_OVERLAY_CLASSES } from "../vs30-overlay";
 
 interface MapOverlayLegendProps {
   active: readonly OverlayLayerId[];
   /** Phone width: start collapsed so the legend never covers the map. */
   compact: boolean;
+  /** How far back the pins on the map reach. */
+  periodDays: number;
 }
 
+/** The pin colours by magnitude, as the event cards colour them. */
+const MAGNITUDE_BANDS = [
+  ["minor", "<4"],
+  ["light", "4"],
+  ["moderate", "5"],
+  ["strong", "6"],
+  ["major", "7+"],
+] as const;
+
 /**
- * What the switched-on context layers mean: fault slip families (shared by
+ * What the pins mean (period, paler ones, magnitude colours; review MP-8), and
+ * the switched-on context layers: fault slip families (shared by
  * AFEAD and GEM), past-earthquake eras, ground site classes. Only the
- * sections for active layers appear; nothing renders when none is on.
+ * sections for active layers appear.
  */
-export function MapOverlayLegend({ active, compact }: MapOverlayLegendProps) {
+export function MapOverlayLegend({ active, compact, periodDays }: MapOverlayLegendProps) {
   const { t, i18n } = useTranslation();
   const { colors, scheme, spacing, typography } = useTheme();
   const [expanded, setExpanded] = useState(!compact);
-  if (active.length === 0) return null;
 
   const rtl = isRTLLocale(i18n.language);
   const showFaults = active.includes("faults-afead") || active.includes("faults-gem");
@@ -110,6 +123,33 @@ export function MapOverlayLegend({ active, compact }: MapOverlayLegendProps) {
       </Pressable>
       {expanded ? (
         <ScrollView style={styles.body} contentContainerStyle={{ gap: spacing[2] }}>
+          <View style={{ gap: spacing[1] }}>
+            <Text style={heading}>{t("map.layers.events")}</Text>
+            <View style={[styles.row, styles.bands, { gap: spacing[2] }]}>
+              {MAGNITUDE_BANDS.map(([band, text]) => (
+                <View key={band} style={[styles.row, { gap: spacing[1] }]}>
+                  <View
+                    style={[
+                      styles.bandDot,
+                      { backgroundColor: colors.magnitudeBand[band] },
+                    ]}
+                  />
+                  <Text style={label}>{localizeDigits(text, i18n.language)}</Text>
+                </View>
+              ))}
+            </View>
+            <Text style={note}>
+              {t(
+                periodDays > OLDER_PIN_DAYS
+                  ? "map.legend.periodPaler"
+                  : "map.legend.period",
+                {
+                  days: localizeDigits(String(periodDays), i18n.language),
+                  older: localizeDigits(String(OLDER_PIN_DAYS), i18n.language),
+                },
+              )}
+            </Text>
+          </View>
           {showFaults ? (
             <View style={{ gap: spacing[1] }}>
               <Text style={heading}>{t("map.legend.faults")}</Text>
@@ -149,7 +189,8 @@ export function MapOverlayLegend({ active, compact }: MapOverlayLegendProps) {
 const styles = StyleSheet.create({
   card: {
     position: "absolute",
-    bottom: 28,
+    // Clear of the 30 px MapTiler name in the same corner of the web map.
+    bottom: 38,
     maxWidth: 240,
     // Never taller than most of the map: three sections overflow a phone.
     maxHeight: "62%",
@@ -162,6 +203,8 @@ const styles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   // 44 px to tap, without making the card taller by its own padding.
   toggle: { minHeight: 44, minWidth: 44, marginVertical: -8 },
+  bands: { flexWrap: "wrap" },
+  bandDot: { width: 10, height: 10, borderRadius: 5 },
   lineSwatch: { width: 18, height: 3, borderRadius: 2 },
   dotBox: { width: 18, alignItems: "center", justifyContent: "center" },
   boxSwatch: { width: 14, height: 10, borderRadius: 2, opacity: 0.8 },

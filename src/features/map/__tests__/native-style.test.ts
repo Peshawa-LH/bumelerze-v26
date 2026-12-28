@@ -77,7 +77,7 @@ describe("prepareNativeMapStyle", () => {
     }
   });
 
-  it("keeps the style's own labels in English and Kurmanji, and never edits the input", () => {
+  it("[MP-12] asks for Latin labels in English and Kurmanji, and never edits the input", () => {
     const doc = styleDoc();
     for (const locale of ["en", "kmr"]) {
       const { style } = prepareNativeMapStyle(doc, {
@@ -87,7 +87,13 @@ describe("prepareNativeMapStyle", () => {
       });
       expect(
         style.layers.find((layer) => layer.id === "place-city")?.layout?.["text-field"],
-      ).toEqual(["coalesce", ["get", "name:en"], ["get", "name"]]);
+      ).toEqual([
+        "coalesce",
+        ["get", "name:en"],
+        ["get", "name_en"],
+        ["get", "name:latin"],
+        ["get", "name"],
+      ]);
     }
     prepareNativeMapStyle(doc, { locale: "ckb", scheme: "dark", terrain: true });
     expect(doc.layers).toHaveLength(5);
@@ -233,7 +239,9 @@ describe("loadStyleDocument", () => {
     async (status) => {
       // The saved copy's tile URLs need the same refused key (a used-up
       // monthly quota): opening it would show an empty basemap.
-      const storage = memoryStorage({ [styleStorageKey(URL)]: JSON.stringify(styleDoc()) });
+      const storage = memoryStorage({
+        [styleStorageKey(URL)]: JSON.stringify(styleDoc()),
+      });
       const refused = jest.fn(async () => ({ ok: false, status }) as Response);
       await expect(
         loadStyleDocument(URL, { fetchImpl: refused as never, storage }),

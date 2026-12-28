@@ -107,6 +107,19 @@ describe("buildRegionMarkers", () => {
     expect(markers.map((marker) => marker.id)).toEqual(["a", "b", "c"]);
   });
 
+  it("[MP-8] marks what is older than 30 days, for a paler pin", () => {
+    const now = 1_800_000_000_000;
+    const day = 24 * 60 * 60_000;
+    const markers = buildRegionMarkers(
+      [
+        makeEvent({ id: "fresh", originTime: now - 29 * day }),
+        makeEvent({ id: "old", originTime: now - 31 * day }),
+      ],
+      now,
+    );
+    expect(markers.map((marker) => marker.isOlder)).toEqual([false, true]);
+  });
+
   it("flags only the most-recently-originated event as isMostRecent", () => {
     const markers = buildRegionMarkers([
       makeEvent({ id: "old", originTime: Date.UTC(2026, 7, 15, 12, 0, 0) }),

@@ -8,17 +8,27 @@ import type { MapBackgroundStatus } from "../use-map-background";
 interface MapBackgroundNoteProps {
   status: MapBackgroundStatus;
   onRetry: () => void;
+  /** The earthquake list behind the pins: without any answer the map would be
+   * empty without a word (review MP-9). */
+  events?: { isHardError: boolean; refetch: () => unknown };
   /** Distance from the top of the map area, below its controls. */
   topPx: number;
 }
 
 /** One small line over the map while its background is loading or missing.
  * The pins stay visible and usable the whole time. */
-export function MapBackgroundNote({ status, onRetry, topPx }: MapBackgroundNoteProps) {
+export function MapBackgroundNote({
+  status,
+  onRetry,
+  topPx,
+  events,
+}: MapBackgroundNoteProps) {
   const { t } = useTranslation();
   const { colors, spacing, typography } = useTheme();
-  if (status === "ready") return null;
-  const failed = status === "failed";
+  // The missing earthquakes count more than a missing background.
+  const eventsFailed = events?.isHardError === true;
+  if (status === "ready" && !eventsFailed) return null;
+  const failed = eventsFailed || status === "failed";
   return (
     <View
       pointerEvents="box-none"
@@ -49,10 +59,16 @@ export function MapBackgroundNote({ status, onRetry, topPx }: MapBackgroundNoteP
             ...READING_START,
           }}
         >
-          {t(failed ? "map.backgroundFailed" : "map.loading")}
+          {eventsFailed
+            ? t("events.errorTitle")
+            : t(failed ? "map.backgroundFailed" : "map.loading")}
         </Text>
         {failed ? (
-          <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => (eventsFailed ? events.refetch() : onRetry())}
+            style={styles.retry}
+          >
             <Text
               style={{
                 color: colors.text.link,
@@ -62,7 +78,7 @@ export function MapBackgroundNote({ status, onRetry, topPx }: MapBackgroundNoteP
                 textAlign: "center",
               }}
             >
-              {t("map.retry")}
+              {t(eventsFailed ? "events.retry" : "map.retry")}
             </Text>
           </Pressable>
         ) : null}

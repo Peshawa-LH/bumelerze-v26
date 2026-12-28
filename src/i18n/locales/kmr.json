@@ -305,7 +305,9 @@
       "siteClassC": "C · axa tîr, kevirê nerm",
       "siteClassD": "D · axa hişk",
       "siteClassE": "E · axa nerm",
-      "siteNote": "Texmîn ji meylê, ne ji bo sêwiranê"
+      "siteNote": "Texmîn ji meylê, ne ji bo sêwiranê",
+      "periodPaler": "{{days}} rojên dawî. Kaltir: ji {{older}} rojan kevntir",
+      "period": "{{days}} rojên dawî"
     },
     "overlayInfo": {
       "close": "Bigire",

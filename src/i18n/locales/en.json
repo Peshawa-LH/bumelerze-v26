@@ -305,7 +305,9 @@
       "siteClassC": "C · dense soil, soft rock",
       "siteClassD": "D · stiff soil",
       "siteClassE": "E · soft soil",
-      "siteNote": "Slope estimate, not for design"
+      "siteNote": "Slope estimate, not for design",
+      "periodPaler": "Last {{days}} days. Paler: older than {{older}} days",
+      "period": "Last {{days}} days"
     },
     "overlayInfo": {
       "close": "Close",

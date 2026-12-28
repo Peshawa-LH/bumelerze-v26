@@ -170,13 +170,12 @@ describe("MapScreenWeb terrain hillshade", () => {
 });
 
 describe("MapScreenWeb label localization", () => {
-  it("leaves the default text-field alone for a non-Arabic-script locale (en)", async () => {
+  it("[MP-12] asks for Latin names for a non-Arabic-script locale (en)", async () => {
     await renderWithProviders(<MapScreenWeb />);
 
     await waitFor(() => {
       expect(mockMapSetLayoutProperty).toHaveBeenCalled();
     });
-    // Restores/keeps the layer's OWN original text-field, not the Arabic one.
     const [layerId, name, value] = mockMapSetLayoutProperty.mock.calls[0] as [
       string,
       string,
@@ -184,7 +183,13 @@ describe("MapScreenWeb label localization", () => {
     ];
     expect(layerId).toBe("place-labels");
     expect(name).toBe("text-field");
-    expect(value).toEqual(["get", "name"]);
+    expect(value).toEqual([
+      "coalesce",
+      ["get", "name:en"],
+      ["get", "name_en"],
+      ["get", "name:latin"],
+      ["get", "name"],
+    ]);
   });
 
   it("switches name-labeling layers to coalesce(name:ar, name) for ckb", async () => {
@@ -232,7 +237,13 @@ describe("MapScreenWeb label localization", () => {
       expect(mockMapSetLayoutProperty).toHaveBeenCalledWith(
         "place-labels",
         "text-field",
-        ["get", "name"],
+        [
+          "coalesce",
+          ["get", "name:en"],
+          ["get", "name_en"],
+          ["get", "name:latin"],
+          ["get", "name"],
+        ],
       );
     });
   });

@@ -26,7 +26,7 @@ import {
   type MapOverlayState,
   type OverlayLayerId,
 } from "./layer-registry";
-import type { RegionMapMarker } from "./marker-helpers";
+import { OLDER_PIN_OPACITY, type RegionMapMarker } from "./marker-helpers";
 import { toMapLibreNativeLabel } from "./native-label-text";
 import type { OwnLabelFeatureCollection } from "./own-labels";
 
@@ -306,6 +306,7 @@ export function buildEventMarkerFeatureCollection(
       core: markerCoreDiameterPx(marker.diameterPx),
       tone: marker.tone,
       recent: marker.isMostRecent,
+      older: marker.isOlder,
     },
     geometry: { type: "Point", coordinates: [marker.lon, marker.lat] },
   }));
@@ -356,6 +357,13 @@ export function buildEventMarkerLayers(colors: EventMarkerColors): NativeLayerPr
   const tone = toneColorExpression(colors);
   const haloRadius = ["/", ["get", "d"], 2];
   const isRecent = ["==", ["get", "recent"], true];
+  /** An opacity, or its paler version for an older earthquake. */
+  const paler = (full: number) => [
+    "case",
+    ["==", ["get", "older"], true],
+    full * OLDER_PIN_OPACITY,
+    full,
+  ];
   const ringWidth = ["case", isRecent, RECENT_RING_PX, RING_PX];
   return [
     {
@@ -366,7 +374,7 @@ export function buildEventMarkerLayers(colors: EventMarkerColors): NativeLayerPr
       paint: {
         "circle-radius": ["+", haloRadius, RING_PX + 1],
         "circle-color": "#000000",
-        "circle-opacity": 0.22,
+        "circle-opacity": paler(0.22),
         "circle-blur": 0.6,
         "circle-translate": [0, 1],
       },
@@ -389,10 +397,10 @@ export function buildEventMarkerLayers(colors: EventMarkerColors): NativeLayerPr
       paint: {
         "circle-radius": haloRadius,
         "circle-color": tone,
-        "circle-opacity": 0.32,
+        "circle-opacity": paler(0.32),
         "circle-stroke-width": ringWidth,
         "circle-stroke-color": ["case", isRecent, colors.felt, colors.ring],
-        "circle-stroke-opacity": 1,
+        "circle-stroke-opacity": paler(1),
       },
     },
     {
@@ -402,7 +410,7 @@ export function buildEventMarkerLayers(colors: EventMarkerColors): NativeLayerPr
       paint: {
         "circle-radius": ["/", ["get", "core"], 2],
         "circle-color": tone,
-        "circle-opacity": 1,
+        "circle-opacity": paler(1),
       },
     },
   ];

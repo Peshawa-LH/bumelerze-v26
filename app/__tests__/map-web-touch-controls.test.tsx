@@ -8,7 +8,12 @@
  * minimum. See `map-web-creation.test.tsx`'s doc comment for the
  * jsdom-environment/mocking rationale shared by every map test file.
  */
-import { cleanup, render, waitFor, type RenderResult } from "@testing-library/react-native";
+import {
+  cleanup,
+  render,
+  waitFor,
+  type RenderResult,
+} from "@testing-library/react-native";
 import type { ReactElement } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -85,7 +90,8 @@ function hostElements(
   if (node == null || typeof node === "string") {
     return [];
   }
-  const own = node.type === type ? [{ props: node.props as Record<string, unknown> }] : [];
+  const own =
+    node.type === type ? [{ props: node.props as Record<string, unknown> }] : [];
   const children = (node.children ?? []) as ReturnType<RenderResult["toJSON"]>[];
   return own.concat(...children.map((child) => hostElements(child, type)));
 }
@@ -119,6 +125,8 @@ describe("MapScreenWeb 44 pt MapLibre controls (review A-9/B-12)", () => {
       (node) => node.props.className === CONTAINER_CLASS,
     );
     expect(container).toBeTruthy();
+    // [MP-10] The map's own controls stay below the preview and the layer list.
+    expect((container?.props.style as { isolation?: string }).isolation).toBe("isolate");
 
     const css = document.getElementById(STYLE_ID)?.textContent ?? "";
     // Group buttons (zoom, if ever added here) become 44 px squares.

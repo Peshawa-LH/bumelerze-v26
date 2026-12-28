@@ -17,7 +17,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { z } from "zod";
 
 import {
-  buildArabicNameTextField,
+  nameTextField,
   findNameLabelLayerIds,
   shouldLocalizeToArabicScript,
   type StyleLayerLike,
@@ -96,7 +96,7 @@ function fontOf(layer: StyleLayer | undefined): readonly string[] {
 
 /**
  * The web's load-time edits, applied to a copy of `doc`:
- * - for ckb/ar, every name label reads `coalesce(name:ar, name)` (the web's
+ * - every name label in the reader's script (`nameTextField`, the web's
  *   `applyLocaleLabels`);
  * - with `terrain`, the AWS terrarium DEM and its hillshade, under the
  *   first line/symbol layer, unless the style ships its own relief (the
@@ -113,10 +113,13 @@ export function prepareNativeMapStyle(
   const firstNameLabel = style.layers.find((layer) => nameLabelLayerIds.has(layer.id));
   const ownLabelsFont = fontOf(firstNameLabel);
 
-  if (options.localizeLabels !== false && shouldLocalizeToArabicScript(options.locale)) {
+  if (options.localizeLabels !== false) {
     for (const layer of style.layers) {
       if (nameLabelLayerIds.has(layer.id)) {
-        layer.layout = { ...layer.layout, "text-field": buildArabicNameTextField() };
+        layer.layout = {
+          ...layer.layout,
+          "text-field": nameTextField(options.locale, layer.layout?.["text-field"]),
+        };
       }
     }
   }

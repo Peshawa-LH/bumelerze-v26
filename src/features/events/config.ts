@@ -96,6 +96,9 @@ export const GEOFON_FEEDS = {
  */
 export const REGION_FEED_WINDOW_DAYS = 180;
 
+/** The world feed is the USGS list of one week (`worldSummary` below). */
+export const WORLD_FEED_WINDOW_DAYS = 7;
+
 /**
  * Home DISPLAY floor (owner directive 2026-08-16): the Home list shows only
  * events people plausibly felt — EMSC's dense Turkish-network coverage

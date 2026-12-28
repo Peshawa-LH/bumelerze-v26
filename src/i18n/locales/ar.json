@@ -309,7 +309,9 @@
       "siteClassC": "C · تربة كثيفة، صخر لين",
       "siteClassD": "D · تربة متماسكة",
       "siteClassE": "E · تربة لينة",
-      "siteNote": "تقدير من الانحدار، ليس للتصميم"
+      "siteNote": "تقدير من الانحدار، ليس للتصميم",
+      "periodPaler": "آخر {{days}} يوماً. الأفتح: أقدم من {{older}} يوماً",
+      "period": "آخر {{days}} أيام"
     },
     "overlayInfo": {
       "close": "إغلاق",

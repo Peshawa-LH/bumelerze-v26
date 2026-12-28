@@ -47,6 +47,7 @@ function marker(overrides: Partial<RegionMapMarker> & { id: string }): RegionMap
     tone: magnitudeTone(4),
     diameterPx: 20,
     isMostRecent: false,
+    isOlder: false,
     stackOrder: 1,
     ...overrides,
   };
@@ -271,8 +272,20 @@ describe("event markers", () => {
     expect(collection.features[2]).toEqual({
       type: "Feature",
       id: "a",
-      properties: { id: "a", d: 34, core: 19, tone: "major", recent: true },
+      properties: { id: "a", d: 34, core: 19, tone: "major", recent: true, older: false },
       geometry: { type: "Point", coordinates: [44, 36] },
+    });
+  });
+
+  it("[MP-8] draws older earthquakes paler", () => {
+    const layers = buildEventMarkerLayers({
+      magnitudeBand: magnitudePalette,
+      felt: "#E11D2E",
+      ring: "#FFFFFF",
+    });
+    const core = layers.find((layer) => layer.id === EVENT_MARKERS_CORE_LAYER_ID);
+    expect(core?.paint).toMatchObject({
+      "circle-opacity": ["case", ["==", ["get", "older"], true], 0.45, 1],
     });
   });
 
@@ -306,7 +319,7 @@ describe("event markers", () => {
     const halo = layers[2]?.paint ?? {};
     // The web's halo: 32 % of the tone colour, felt-red 2.5 px ring on the
     // most recent event, 1.5 px surface ring otherwise.
-    expect(halo["circle-opacity"]).toBe(0.32);
+    expect((halo["circle-opacity"] as unknown[]).at(-1)).toBe(0.32);
     expect(halo["circle-color"]).toEqual([
       "match",
       ["get", "tone"],
@@ -335,7 +348,7 @@ describe("event markers", () => {
       "#FFFFFF",
     ]);
     expect(layers[3]?.paint?.["circle-radius"]).toEqual(["/", ["get", "core"], 2]);
-    expect(layers[3]?.paint?.["circle-opacity"]).toBe(1);
+    expect((layers[3]?.paint?.["circle-opacity"] as unknown[]).at(-1)).toBe(1);
   });
 });
 

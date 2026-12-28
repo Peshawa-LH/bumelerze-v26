@@ -2,6 +2,7 @@ import {
   buildArabicNameTextField,
   findNameLabelLayerIds,
   isNameLabelLayer,
+  nameTextField,
   shouldLocalizeToArabicScript,
   type StyleLayerLike,
 } from "../labels";
@@ -100,5 +101,35 @@ describe("findNameLabelLayerIds", () => {
   it("returns an empty array when there are no name-labeling layers", () => {
     const layers: StyleLayerLike[] = [{ id: "land", type: "fill" }];
     expect(findNameLabelLayerIds(layers)).toEqual([]);
+  });
+
+  describe("[MP-12] nameTextField", () => {
+    const latin = [
+      "coalesce",
+      ["get", "name:en"],
+      ["get", "name_en"],
+      ["get", "name:latin"],
+      ["get", "name"],
+    ];
+
+    it("asks for Latin names in English and Kurmanji, whatever the style draws", () => {
+      const bothScripts = [
+        "case",
+        ["has", "name:nonlatin"],
+        ["concat", ["get", "name:latin"], "\n", ["get", "name:nonlatin"]],
+        ["get", "name"],
+      ];
+      expect(nameTextField("en", bothScripts)).toEqual(latin);
+      expect(nameTextField("kmr", ["get", "name"])).toEqual(latin);
+    });
+
+    it("keeps a label that says more than a name (a peak with its height)", () => {
+      const peak = ["concat", ["get", "name"], " ", ["get", "ele"]];
+      expect(nameTextField("en", peak)).toBe(peak);
+    });
+
+    it("keeps Arabic-script names for Sorani and Arabic", () => {
+      expect(nameTextField("ckb", ["get", "name"])).toEqual(buildArabicNameTextField());
+    });
   });
 });

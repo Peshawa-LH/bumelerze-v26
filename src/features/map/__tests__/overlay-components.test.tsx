@@ -14,11 +14,30 @@ describe("map overlay legend and card", () => {
     });
   });
 
-  it("renders nothing without active layers, and only the active sections otherwise", async () => {
-    const { toJSON } = await render(<MapOverlayLegend active={[]} compact={false} />);
-    expect(toJSON()).toBeNull();
+  it("[MP-8] always explains the pins: period, paler ones and the magnitude colours", async () => {
+    await render(<MapOverlayLegend active={[]} compact={false} periodDays={180} />);
+    expect(screen.getByText("Last 180 days. Paler: older than 30 days")).toBeTruthy();
+    for (const band of ["<4", "4", "5", "6", "7+"]) {
+      expect(screen.getByText(band)).toBeTruthy();
+    }
+  });
+
+  it("[MP-8] World: a week, nothing older to explain; digits of the reader's language", async () => {
+    await act(async () => {
+      await i18n.changeLanguage("ckb");
+    });
+    await render(<MapOverlayLegend active={[]} compact={false} periodDays={7} />);
+    expect(screen.getByText(/٧ ڕۆژ/)).toBeTruthy();
+    expect(screen.queryByText(/٣٠/)).toBeNull();
+  });
+
+  it("shows only the sections of active layers", async () => {
     await render(
-      <MapOverlayLegend active={["faults-afead", "site-vs30"]} compact={false} />,
+      <MapOverlayLegend
+        active={["faults-afead", "site-vs30"]}
+        compact={false}
+        periodDays={180}
+      />,
     );
     expect(screen.getByText(i18n.t("map.legend.faults"))).toBeTruthy();
     expect(screen.getByText(i18n.t("map.legend.afeadConfidence"))).toBeTruthy();
@@ -33,7 +52,7 @@ describe("map overlay legend and card", () => {
     const original = Platform.OS;
     Platform.OS = "web";
     try {
-      await render(<MapOverlayLegend active={["site-vs30"]} compact />);
+      await render(<MapOverlayLegend active={["site-vs30"]} compact periodDays={180} />);
       const style = StyleSheet.flatten(
         screen.getByTestId("map-overlay-legend").props.style,
       );
@@ -48,7 +67,7 @@ describe("map overlay legend and card", () => {
     await act(async () => {
       await i18n.changeLanguage("ckb");
     });
-    await render(<MapOverlayLegend active={["site-vs30"]} compact />);
+    await render(<MapOverlayLegend active={["site-vs30"]} compact periodDays={180} />);
     const style = StyleSheet.flatten(
       screen.getByTestId("map-overlay-legend").props.style,
     );
@@ -56,7 +75,9 @@ describe("map overlay legend and card", () => {
   });
 
   it("starts collapsed on a phone and opens on tap", async () => {
-    await render(<MapOverlayLegend active={["historical-quakes"]} compact />);
+    await render(
+      <MapOverlayLegend active={["historical-quakes"]} compact periodDays={180} />,
+    );
     expect(screen.queryByText(i18n.t("map.legend.quakes"))).toBeNull();
     await act(async () => {
       fireEvent.press(screen.getByRole("button", { name: i18n.t("map.legend.title") }));

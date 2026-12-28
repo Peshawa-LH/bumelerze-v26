@@ -15,7 +15,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-native";
 import { createRef, type ReactElement } from "react";
-import { Platform } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -404,6 +404,8 @@ describe("EventPreviewSheet: keyboard and focus (web)", () => {
     expect(dialog.props["aria-modal"]).toBe(false);
     expect(dialog.props["aria-label"]).toBeTruthy();
     expect(dialog.props.tabIndex).toBe(-1);
+    // [MP-14] The app moves focus here itself: Safari drew a blue frame.
+    expect(StyleSheet.flatten(dialog.props.style).outlineWidth).toBe(0);
   });
 
   // The focus-move-in/focus-restore-on-unmount MECHANICS themselves

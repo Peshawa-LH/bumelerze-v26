@@ -15,14 +15,15 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import {
   formatMagnitudeValue,
   REGION_BBOX,
+  REGION_FEED_WINDOW_DAYS,
   useRegionEvents,
   useWorldEvents,
+  WORLD_FEED_WINDOW_DAYS,
   type Event,
 } from "@/features/events";
 import { useHiddenEarthquakes, withoutHidden } from "@/features/home-extras";
 import { parseKurdishPlaces, placeLine, type KurdishPlace } from "@/features/geo";
 import {
-  buildArabicNameTextField,
   buildMergedOwnLabelFeatureCollection,
   buildOwnLabelsLayer,
   buildOwnLabelsSource,
@@ -38,6 +39,7 @@ import {
   findHillshadeBeforeLayerId,
   findNameLabelLayerIds,
   hexToRgba,
+  homeBbox,
   isCompactMapControlsWidth,
   KURDISH_PLACES_CORE,
   MAP_FIT_BOUNDS_PADDING_PX,
@@ -60,6 +62,8 @@ import {
   type OverlayInfo,
   type OverlayLayerId,
   MapTilerAttributionLogo,
+  nameTextField,
+  OLDER_PIN_OPACITY,
   openDateSelection,
   openMagnitudeSelection,
   OWN_LABELS_DEFAULT_FONT,
@@ -70,7 +74,6 @@ import {
   ScopeToggle,
   selectedPinOffsetPx,
   SHEET_PEEK_HEIGHT_FRACTION,
-  shouldLocalizeToArabicScript,
   shouldRequestRTLTextPlugin,
   styleHasRasterDemSource,
   TERRAIN_DEM_SOURCE_ID,
@@ -248,7 +251,7 @@ function primeTerrainAndLabelCache(
  * `Map.setLayoutProperty`'s TS overload constrains `"text-field"`'s value to
  * MapLibre's own `DataDrivenPropertyValueSpecification<Formatted>` type; the
  * values handled here are always either a hand-built expression
- * (`buildArabicNameTextField()`) or a style's own pre-existing text-field
+ * (`nameTextField`) or a style's own pre-existing text-field
  * expression read back via `getLayoutProperty` moments earlier — both are
  * valid MapLibre expression JSON at runtime, just not something TS can prove
  * from an `unknown`-typed cache value without an explicit assertion. One
@@ -262,7 +265,7 @@ function setTextField(map: MapLibreMap, layerId: string, value: unknown): void {
   );
 }
 
-/** Applies (or reverts) Arabic-script place names on every cached
+/** Applies the place names of the reader's script on every cached
  * name-labeling layer for the given locale — the single place both the
  * initial load and later locale switches funnel through, so the two never
  * drift out of sync. */
@@ -271,13 +274,8 @@ function applyLocaleLabels(
   locale: string,
   originalTextFields: Map<string, unknown>,
 ): void {
-  const useArabicNames = shouldLocalizeToArabicScript(locale);
   originalTextFields.forEach((originalTextField, layerId) => {
-    setTextField(
-      map,
-      layerId,
-      useArabicNames ? buildArabicNameTextField() : originalTextField,
-    );
+    setTextField(map, layerId, nameTextField(locale, originalTextField));
   });
 }
 
@@ -352,21 +350,15 @@ function useIsCompactMapControls(): boolean {
  * hides which events it stands for isn't worth the tidiness). No shakemap
  * overlay, felt cells, or fault lines yet (follow-up waves).
  */
-/** ~150 km around a point: the reader's own area at a glance. Lat/lon
- * half-spans are fixed degrees rather than a projection: at this latitude
- * 0.7° lat and 0.9° lon are both ~75–80 km, and Home is a framing, not a
- * measurement. */
-export function homeBboxAround(lat: number, lon: number) {
-  return { minLat: lat - 0.7, maxLat: lat + 0.7, minLon: lon - 0.9, maxLon: lon + 0.9 };
-}
-
 export default function MapScreenWeb() {
   const { t, i18n } = useTranslation();
   const { colors, scheme, spacing, typography } = useTheme();
   const insets = useSafeAreaInsets();
 
-  const { events: regionEvents, dataUpdatedAt: regionDataUpdatedAt } = useRegionEvents();
-  const { events: worldEvents, dataUpdatedAt: worldDataUpdatedAt } = useWorldEvents();
+  const regionFeed = useRegionEvents();
+  const { events: regionEvents, dataUpdatedAt: regionDataUpdatedAt } = regionFeed;
+  const worldFeed = useWorldEvents();
+  const { events: worldEvents, dataUpdatedAt: worldDataUpdatedAt } = worldFeed;
   const hiddenEarthquakes = useHiddenEarthquakes();
 
   // Event-preview sheet (map-UX wave: "the map doesn't close fully, but a
@@ -415,9 +407,13 @@ export default function MapScreenWeb() {
   const { hasFix: hasUserFix, lat: userLat, lon: userLon } = userAnchor;
   const homeBounds = useMemo(
     () =>
-      hasUserFix && userLat !== null && userLon !== null
-        ? regionBboxToLngLatBounds(homeBboxAround(userLat, userLon))
-        : regionBboxToLngLatBounds(REGION_BBOX),
+      regionBboxToLngLatBounds(
+        homeBbox(
+          hasUserFix && userLat !== null && userLon !== null
+            ? { lat: userLat, lon: userLon }
+            : null,
+        ),
+      ),
     [hasUserFix, userLat, userLon],
   );
   // Earthquakes Bumelerze hid for everyone (migration 0085) get no marker.
@@ -908,7 +904,7 @@ export default function MapScreenWeb() {
     // preserves accessibility (role=button, keyboard activation, an
     // aria-label built from magnitude + place — `map-web-interaction.test.tsx`
     // covers this).
-    const markers = buildRegionMarkers(filteredEvents);
+    const markers = buildRegionMarkers(filteredEvents, Date.now());
     for (const marker of markers) {
       const sourceEvent = eventById.get(marker.id);
       const magnitudeLabel = t("events.magnitudeA11yLabel", {
@@ -929,6 +925,7 @@ export default function MapScreenWeb() {
       hitEl.style.alignItems = "center";
       hitEl.style.justifyContent = "center";
       hitEl.style.cursor = "pointer";
+      if (marker.isOlder) hitEl.style.opacity = String(OLDER_PIN_OPACITY);
       // Newest on top; the page order stays the feed's (newest first) for
       // keyboards and screen readers.
       hitEl.style.zIndex = String(marker.stackOrder);
@@ -1119,6 +1116,7 @@ export default function MapScreenWeb() {
             status={background.status}
             onRetry={background.retry}
             topPx={controlsHeightPx}
+            events={scope === "world" ? worldFeed : regionFeed}
           />
         ) : null}
 
@@ -1195,6 +1193,9 @@ export default function MapScreenWeb() {
           <MapOverlayLegend
             active={activeOverlayIds(overlays)}
             compact={isCompactControls}
+            periodDays={
+              scope === "world" ? WORLD_FEED_WINDOW_DAYS : REGION_FEED_WINDOW_DAYS
+            }
           />
         ) : null}
 
@@ -1433,10 +1434,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
+  // Bottom left in every language: MapLibre's (i) button is bottom right in
+  // every language and lay over the name (review MP-10).
   attributionLogo: {
     position: "absolute",
     bottom: 0,
-    end: 0,
+    left: 0,
   },
   controlsBackdrop: {
     position: "absolute",

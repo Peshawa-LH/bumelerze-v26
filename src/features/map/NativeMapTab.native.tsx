@@ -20,8 +20,10 @@ import { APP_ORIGIN } from "@/config/urls";
 import {
   formatMagnitudeValue,
   REGION_BBOX,
+  REGION_FEED_WINDOW_DAYS,
   useRegionEvents,
   useWorldEvents,
+  WORLD_FEED_WINDOW_DAYS,
   type Event,
 } from "@/features/events";
 import { useHiddenEarthquakes, withoutHidden } from "@/features/home-extras";
@@ -34,6 +36,7 @@ import {
   type EventPreviewSheetHandle,
 } from "@/features/map/components/EventPreviewSheet";
 import { MapOverlayInfoCard } from "@/features/map/components/MapOverlayInfoCard";
+import { MapBackgroundNote } from "@/features/map/components/MapBackgroundNote";
 import { MapOverlayLegend } from "@/features/map/components/MapOverlayLegend";
 import { MapStylePicker } from "@/features/map/components/MapStylePicker";
 import { NativeMapCredits } from "@/features/map/components/NativeMapCredits";
@@ -52,7 +55,7 @@ import {
   type DateSelection,
   type MagnitudeSelection,
 } from "@/features/map/filters";
-import { homeBboxAround } from "@/features/map/home-view";
+import { homeBbox } from "@/features/map/home-view";
 import { mapBackTarget } from "@/features/map/map-back";
 import {
   activeOverlayIds,
@@ -206,8 +209,10 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
   const isCompactControls = isCompactMapControlsWidth(windowWidth);
   const prefersReducedMotion = useReducedMotionPreference();
 
-  const { events: regionEvents, dataUpdatedAt: regionDataUpdatedAt } = useRegionEvents();
-  const { events: worldEvents, dataUpdatedAt: worldDataUpdatedAt } = useWorldEvents();
+  const regionFeed = useRegionEvents();
+  const { events: regionEvents, dataUpdatedAt: regionDataUpdatedAt } = regionFeed;
+  const worldFeed = useWorldEvents();
+  const { events: worldEvents, dataUpdatedAt: worldDataUpdatedAt } = worldFeed;
   const hiddenEarthquakes = useHiddenEarthquakes();
 
   const eventSheet = useEventSheetController();
@@ -355,9 +360,13 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
   const { hasFix: hasUserFix, lat: userLat, lon: userLon } = useUserDistanceAnchor();
   const homeBounds = useMemo(
     () =>
-      hasUserFix && userLat !== null && userLon !== null
-        ? toCameraBounds(homeBboxAround(userLat, userLon))
-        : toCameraBounds(REGION_BBOX),
+      toCameraBounds(
+        homeBbox(
+          hasUserFix && userLat !== null && userLon !== null
+            ? { lat: userLat, lon: userLon }
+            : null,
+        ),
+      ),
     [hasUserFix, userLat, userLon],
   );
 
@@ -652,6 +661,15 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
         ) : null}
 
         {isReady ? (
+          <MapBackgroundNote
+            status="ready"
+            onRetry={() => undefined}
+            topPx={spacing[3] * 2 + 44}
+            events={scope === "world" ? worldFeed : regionFeed}
+          />
+        ) : null}
+
+        {isReady ? (
           <View
             style={[styles.controlsRow, { padding: spacing[3] }]}
             pointerEvents="box-none"
@@ -711,6 +729,9 @@ function NativeMapScreen({ mapLibre }: { mapLibre: MapLibreModule }) {
             <MapOverlayLegend
               active={activeOverlayIds(overlays)}
               compact={isCompactControls}
+              periodDays={
+                scope === "world" ? WORLD_FEED_WINDOW_DAYS : REGION_FEED_WINDOW_DAYS
+              }
             />
           </View>
         ) : null}

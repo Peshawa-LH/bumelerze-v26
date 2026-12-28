@@ -13,6 +13,7 @@ export {
 } from "./config";
 export {
   buildRegionMarkers,
+  OLDER_PIN_OPACITY,
   hexToRgba,
   magnitudeToMarkerDiameterPx,
   regionBboxToLngLatBounds,
@@ -46,10 +47,12 @@ export {
   type StyleLayerTypeInfo,
   type StyleSourceTypeInfo,
 } from "./terrain";
+export { homeBbox } from "./home-view";
 export {
   buildArabicNameTextField,
   findNameLabelLayerIds,
   isNameLabelLayer,
+  nameTextField,
   shouldLocalizeToArabicScript,
   type StyleLayerLike,
 } from "./labels";

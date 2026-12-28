@@ -39,10 +39,17 @@ export interface RegionMapMarker {
    * drives the distinct "what just happened" outline (`map.web.tsx`'s
    * marker-build effect). */
   isMostRecent: boolean;
+  /** Older than `OLDER_PIN_DAYS`: drawn paler, so July does not look like
+   * today (review MP-8). */
+  isOlder: boolean;
   /** 1 for the oldest event of the set, highest for the newest: newer pins
    * lie on top, so "what just happened" is never buried. */
   stackOrder: number;
 }
+
+/** From this age on a pin is paler; the legend says so. */
+export const OLDER_PIN_DAYS = 30;
+export const OLDER_PIN_OPACITY = 0.45;
 
 /** The most recently-originated event's id in `events` (`null` for an
  * empty set) — a plain linear scan, cheap at this app's real data volume
@@ -86,7 +93,11 @@ export function magnitudeToMarkerDiameterPx(magnitudeValue: number): number {
  * traced to it: overlap at low zoom is an accepted trade rather than a
  * problem to solve with grouping).
  */
-export function buildRegionMarkers(events: readonly Event[]): RegionMapMarker[] {
+export function buildRegionMarkers(
+  events: readonly Event[],
+  now: number = Date.now(),
+): RegionMapMarker[] {
+  const olderBefore = now - OLDER_PIN_DAYS * 24 * 60 * 60_000;
   const mostRecentId = findMostRecentEventId(events);
   const stackOrderById = new Map(
     [...events]
@@ -101,6 +112,7 @@ export function buildRegionMarkers(events: readonly Event[]): RegionMapMarker[] 
     tone: magnitudeTone(event.magnitude.value),
     diameterPx: magnitudeToMarkerDiameterPx(event.magnitude.value),
     isMostRecent: event.id === mostRecentId,
+    isOlder: event.originTime < olderBefore,
     stackOrder: stackOrderById.get(event.id) ?? 1,
   }));
 }

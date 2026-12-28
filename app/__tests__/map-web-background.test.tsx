@@ -381,4 +381,18 @@ describe("Map: a location that arrives late", () => {
     await settle();
     expect(mockMapFitBounds).not.toHaveBeenCalled();
   });
+
+  it("[MP-9] says so, with Retry, when no source of earthquakes answers", async () => {
+    const refetch = jest.fn();
+    mockUseRegionEvents.mockReturnValue({
+      events: [],
+      dataUpdatedAt: 0,
+      isHardError: true,
+      refetch,
+    });
+    await renderMap();
+    expect(await screen.findByText(i18n.t("events.errorTitle"))).toBeTruthy();
+    fireEvent.press(screen.getByRole("button", { name: i18n.t("events.retry") }));
+    expect(refetch).toHaveBeenCalled();
+  });
 });

@@ -393,6 +393,19 @@ describe("Native Map tab on MapLibre Native", () => {
     expect(screen.getByLabelText("MapTiler")).toBeTruthy();
   });
 
+  it("[MP-9] says so, with Retry, when no source of earthquakes answers", async () => {
+    const refetch = jest.fn();
+    mockUseRegionEvents.mockReturnValue({
+      events: [],
+      dataUpdatedAt: 0,
+      isHardError: true,
+      refetch,
+    });
+    await loadMap();
+    fireEvent.press(await screen.findByRole("button", { name: i18n.t("events.retry") }));
+    expect(refetch).toHaveBeenCalled();
+  });
+
   it("draws every event from ONE source, with the most recent last", async () => {
     await loadMap();
     const events = mockSources.get(EVENT_MARKERS_SOURCE_ID);

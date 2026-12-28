@@ -45,6 +45,37 @@ export function buildArabicNameTextField(): unknown[] {
   return ["coalesce", ["get", "name:ar"], ["get", "name"]];
 }
 
+/** Fields of a name label that hold nothing but the name. */
+function drawsOnlyNames(expression: unknown): boolean {
+  if (!Array.isArray(expression)) return true;
+  if (expression[0] === "get" || expression[0] === "has") {
+    return typeof expression[1] === "string" && expression[1].startsWith("name");
+  }
+  return expression.every((item) => drawsOnlyNames(item));
+}
+
+/**
+ * The text of a basemap name label for the reader's script. English and
+ * Kurmanji ask for Latin names: the styles themselves add or fall back to the
+ * local one, so Tabriz and Tikrit stood there in Arabic script (review
+ * MP-12). A label that says more than a name keeps the style's own text.
+ */
+export function nameTextField(locale: string, original: unknown): unknown {
+  if (shouldLocalizeToArabicScript(locale)) {
+    return buildArabicNameTextField();
+  }
+  if (!drawsOnlyNames(original)) {
+    return original;
+  }
+  return [
+    "coalesce",
+    ["get", "name:en"],
+    ["get", "name_en"],
+    ["get", "name:latin"],
+    ["get", "name"],
+  ];
+}
+
 /**
  * Recursively checks whether a MapLibre expression contains a `["get",
  * "<field>"]` targeting a name-ish field (`name`, `name_en`, `name:latin`,

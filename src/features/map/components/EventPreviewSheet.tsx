@@ -681,6 +681,8 @@ const styles = StyleSheet.create({
   },
   dialogContent: {
     maxHeight: "100%",
+    // The app moves focus here itself; Safari framed the sheet in blue.
+    outlineWidth: 0,
   },
   handleRow: {
     alignItems: "center",
