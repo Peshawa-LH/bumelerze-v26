@@ -109,9 +109,12 @@ export default function TabLayout() {
         tabBarItemStyle: { paddingHorizontal: 2 },
         // The button inside the item keeps another 5 px a side, which left
         // 50 of the 64 px, and ڕێکخستنەکان needs 59 at 11 px (measured at
-        // 320 px, 2026-12-28): the label may use that padding.
+        // 320 px, 2026-12-28): the label may use that padding. React
+        // Navigation also caps it at 100 % of those 50 px, hence 120 %.
         tabBarLabelStyle:
-          Platform.OS === "web" ? { ...labelStyle, marginHorizontal: -5 } : labelStyle,
+          Platform.OS === "web"
+            ? { ...labelStyle, marginHorizontal: -5, maxWidth: "120%" }
+            : labelStyle,
         ...(Platform.OS === "web" ? {} : nativeTabBarLabel(labelStyle)),
       }}
     >

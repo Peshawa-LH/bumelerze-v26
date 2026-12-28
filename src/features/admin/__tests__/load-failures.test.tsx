@@ -64,6 +64,14 @@ describe("[AD-1] permissions that could not be read", () => {
     expect(await screen.findByTestId("admin-queue")).toBeTruthy();
   });
 
+  it("say 'Loading…' while they are on their way, not a blank page", async () => {
+    const hub = makeTransport({ permissions: MODERATOR });
+    hub.fetchMyPermissions.mockReturnValue(new Promise(() => undefined));
+    await renderWithProviders(<StatsContent hubTransport={hub} />);
+    expect(screen.getByTestId("admin-access-loading")).toHaveTextContent("Loading…");
+    expect(screen.queryByTestId("stats-no-access")).toBeNull();
+  });
+
   it("while the phone is offline they are not known, not missing", async () => {
     onlineManager.setOnline(false);
     try {

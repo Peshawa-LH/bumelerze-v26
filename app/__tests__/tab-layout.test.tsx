@@ -25,7 +25,8 @@ interface ScreenProps {
   };
 }
 const declared: ScreenProps[] = [];
-let mockScreenOptions: { tabBarLabelStyle?: { marginHorizontal?: number } } | undefined;
+let mockScreenOptions:
+  { tabBarLabelStyle?: { marginHorizontal?: number; maxWidth?: string } } | undefined;
 jest.mock("expo-router", () => {
   const Screen = (props: ScreenProps) => {
     declared.push(props);
@@ -73,6 +74,8 @@ describe("tab bar", () => {
     try {
       await renderTabs();
       expect(mockScreenOptions?.tabBarLabelStyle?.marginHorizontal).toBe(-5);
+      // React Navigation caps the label at 100 % of the padded button.
+      expect(mockScreenOptions?.tabBarLabelStyle?.maxWidth).toBe("120%");
     } finally {
       os.restore();
     }
