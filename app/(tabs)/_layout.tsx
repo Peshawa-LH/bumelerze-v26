@@ -107,7 +107,11 @@ export default function TabLayout() {
         // 2 px padding and 11 px for Arabic-script labels make it fit;
         // phone widths from 375 px never needed either.
         tabBarItemStyle: { paddingHorizontal: 2 },
-        tabBarLabelStyle: labelStyle,
+        // The button inside the item keeps another 5 px a side, which left
+        // 50 of the 64 px, and ڕێکخستنەکان needs 59 at 11 px (measured at
+        // 320 px, 2026-12-28): the label may use that padding.
+        tabBarLabelStyle:
+          Platform.OS === "web" ? { ...labelStyle, marginHorizontal: -5 } : labelStyle,
         ...(Platform.OS === "web" ? {} : nativeTabBarLabel(labelStyle)),
       }}
     >

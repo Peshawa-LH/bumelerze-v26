@@ -1,4 +1,5 @@
 import { cleanup, render } from "@testing-library/react-native";
+import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import i18n from "@/i18n";
@@ -24,14 +25,21 @@ interface ScreenProps {
   };
 }
 const declared: ScreenProps[] = [];
+let mockScreenOptions: { tabBarLabelStyle?: { marginHorizontal?: number } } | undefined;
 jest.mock("expo-router", () => {
   const Screen = (props: ScreenProps) => {
     declared.push(props);
     return null;
   };
-  const Tabs = Object.assign(({ children }: { children: unknown }) => children as never, {
-    Screen,
-  });
+  const Tabs = Object.assign(
+    ({ children, screenOptions }: { children: unknown; screenOptions?: object }) => {
+      mockScreenOptions = screenOptions as typeof mockScreenOptions;
+      return children as never;
+    },
+    {
+      Screen,
+    },
+  );
   return { Tabs };
 });
 
@@ -59,6 +67,16 @@ describe("tab bar", () => {
       </SafeAreaProvider>,
     );
   }
+
+  it("lets a label use the tab button's own padding, so Sorani's longest fits at 320 px", async () => {
+    const os = jest.replaceProperty(Platform, "OS", "web");
+    try {
+      await renderTabs();
+      expect(mockScreenOptions?.tabBarLabelStyle?.marginHorizontal).toBe(-5);
+    } finally {
+      os.restore();
+    }
+  });
 
   it("is Home, Map, Sensor, Profile, Settings, in that order, with no Safety tab", async () => {
     await renderTabs();

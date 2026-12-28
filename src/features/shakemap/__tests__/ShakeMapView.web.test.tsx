@@ -57,6 +57,7 @@ let mockMapErrorQueue: boolean[] = [];
 class MockMap {
   options: Record<string, unknown>;
   handlers: Record<string, () => void> = {};
+  static last: MockMap | null = null;
   private shouldError: boolean =
     mockMapErrorQueue.length > 0
       ? (mockMapErrorQueue.shift() as boolean)
@@ -65,6 +66,7 @@ class MockMap {
   constructor(options: Record<string, unknown>) {
     this.options = options;
     mockMapConstructorOptions.push(options);
+    MockMap.last = this;
   }
 
   on(event: string, handler: () => void) {
@@ -424,6 +426,15 @@ describe("ShakeMapView.web", () => {
 describe("ShakeMapView (web): bands sit beneath the basemap's labels", () => {
   beforeEach(() => {
     resetMocks();
+  });
+
+  it("keeps the finished map when one background tile fails later (a weak connection)", async () => {
+    await renderMap();
+    expect(mockMarkerAddTo).toHaveBeenCalled();
+    mockMapRemove.mockClear();
+    await act(async () => MockMap.last?.handlers.error?.());
+    expect(mockMapRemove).not.toHaveBeenCalled();
+    expect(mockMapConstructorOptions).toHaveLength(1);
   });
 
   it("inserts every band layer before the style's first symbol layer", async () => {

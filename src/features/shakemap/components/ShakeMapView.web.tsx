@@ -311,7 +311,10 @@ export function ShakeMapView(props: ShakeMapViewProps) {
         });
 
         map.on("error", () => {
-          if (cancelled) {
+          // After the map is drawn, an error is one background tile that did
+          // not arrive (a weak connection): the bands are there, so the map
+          // stays. It used to be replaced by the simple drawing.
+          if (cancelled || hasLoaded) {
             return;
           }
           const action = decideMapErrorAction({
