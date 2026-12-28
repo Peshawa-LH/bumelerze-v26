@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useTranslation } from "react-i18next";
 
 // Deep imports, not "@/features/map": the index also pulls in the map
 // screen's sheet (gesture-handler + Reanimated), which this view never uses.
@@ -123,6 +124,7 @@ function createStationMap(
   library: MapLibreModule,
   container: HTMLDivElement,
   latest: { readonly current: Latest },
+  words: Record<string, string>,
 ): import("maplibre-gl").Map {
   const { stations, scheme } = latest.current;
   const lons = stations.map((s) => s.lon);
@@ -136,6 +138,10 @@ function createStationMap(
     ],
     fitBoundsOptions: { padding: 24 },
     attributionControl: false,
+    // One finger scrolls the page, two move the map: it fills most of a
+    // phone's width, and a swipe that began on it held the page (SE-12).
+    cooperativeGestures: true,
+    locale: words,
   });
   map.addControl(new library.AttributionControl({ compact: true }));
   // MapLibre opens the credits by itself when the first one arrives, unless
@@ -175,7 +181,11 @@ export function StationsMap({
   onSelect,
   accessibilityLabel,
 }: StationsMapProps) {
+  const { t } = useTranslation();
   const { colors, scheme } = useTheme();
+  const twoFingers = t("stations.mapTwoFingers");
+  const ctrlScroll = t("stations.mapScrollZoom", { key: "Ctrl" });
+  const commandScroll = t("stations.mapScrollZoom", { key: "⌘" });
   const styleId = useMapPreferencesStore((state) => state.styleId);
   const hasStyleHydrated = useMapPreferencesStore((state) => state.hasHydrated);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -206,7 +216,11 @@ export function StationsMap({
     loadMapLibre()
       .then((library) => {
         if (cancelled || !containerRef.current) return;
-        created = createStationMap(library, containerRef.current, latest);
+        created = createStationMap(library, containerRef.current, latest, {
+          "CooperativeGesturesHandler.MobileHelpText": twoFingers,
+          "CooperativeGesturesHandler.WindowsHelpText": ctrlScroll,
+          "CooperativeGesturesHandler.MacHelpText": commandScroll,
+        });
         setMap(created);
       })
       .catch(() => {
@@ -217,7 +231,7 @@ export function StationsMap({
       setMap(null);
       created?.remove();
     };
-  }, [attempt]);
+  }, [attempt, twoFingers, ctrlScroll, commandScroll]);
 
   const retryAll = useCallback(() => {
     setHasFailed(false);

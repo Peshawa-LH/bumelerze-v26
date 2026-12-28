@@ -152,6 +152,18 @@ describe("StationsMap (web)", () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
+  it("[SE-12] leaves a one-finger swipe to the page, and says how to move the map", async () => {
+    await render(ui());
+    await waitFor(() => expect(mockMapInstances).toHaveLength(1));
+    expect(map().options.cooperativeGestures).toBe(true);
+    const words = map().options.locale as Record<string, string>;
+    expect(words["CooperativeGesturesHandler.MobileHelpText"]).toBe(
+      i18n.t("stations.mapTwoFingers"),
+    );
+    expect(words["CooperativeGesturesHandler.WindowsHelpText"]).toContain("Ctrl");
+    expect(words["CooperativeGesturesHandler.MacHelpText"]).toContain("⌘");
+  });
+
   it("offers a retry when the map cannot start, and removes it when closed", async () => {
     setMockMapConstructorFails(true);
     const view = await render(ui());

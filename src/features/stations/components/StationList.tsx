@@ -7,6 +7,7 @@ import { isolateName } from "@/features/geo";
 import { directionProps, directionStyle } from "@/i18n";
 import { a11yState } from "@/lib/a11y-state";
 import { useTheme, nativeFontFamily } from "@/theme";
+import { freshnessFromCatalog } from "../freshness";
 import type { LiveStation, StationFreshness } from "../types";
 import { freshnessColor } from "./colors";
 
@@ -20,7 +21,17 @@ interface StationListProps {
   onSelect: (id: string) => void;
 }
 
-/** The catalogue as a list, nearest first — the whole view on native
+/** Nothing current to show: such a station comes after the others. Before its
+ * check the last sighting decides, so that rows do not jump about. */
+function isSilent(station: LiveStation, tier: StationFreshness | undefined): boolean {
+  return (
+    (tier === undefined || tier === "unknown"
+      ? freshnessFromCatalog(station.lastSeenAt)
+      : tier) === "silent"
+  );
+}
+
+/** The catalogue as a list, stations with data first, each part nearest first — the whole view on native
  * (no map without the dev build) and the picker under the map on web.
  *
  * Station names are the operators' own FDSN site names ("Kirkuk, 1",
@@ -43,9 +54,15 @@ export function StationList({
   const dirProps = directionProps(locale);
   const dirStyle = directionStyle(locale);
 
+  const silent = (station: LiveStation) => isSilent(station, tiers[station.id]);
+  const ordered = [
+    ...stations.filter((station) => !silent(station)),
+    ...stations.filter(silent),
+  ];
+
   return (
     <View style={{ gap: spacing[1] }}>
-      {stations.map((station) => {
+      {ordered.map((station) => {
         const selected = station.id === selectedId;
         const tier = tiers[station.id] ?? "unknown";
         const meta = [

@@ -16,7 +16,7 @@ interface SpectrumChartProps {
 }
 
 const HEIGHT = 240;
-const PAD = { top: 12, right: 12, bottom: 28, left: 40 };
+const PAD = { top: 12, right: 12, bottom: 42, left: 40 };
 const AXES: readonly AxisKey[] = ["x", "y", "z"];
 const PERIOD_TICKS = [0.1, 0.5, 1, 2, 4];
 /** Below this the plot is flat noise; the scale never shrinks past it. */
@@ -106,14 +106,14 @@ export function SpectrumChart({
             <SvgText
               key={period}
               x={xOf(period)}
-              y={HEIGHT - 12}
+              y={HEIGHT - 26}
               textAnchor="middle"
               {...tick}
             >
               {String(period)}
             </SvgText>
           ))}
-          <SvgText x={PAD.left + plotW / 2} y={HEIGHT - 1} textAnchor="middle" {...tick}>
+          <SvgText x={PAD.left + plotW / 2} y={HEIGHT - 10} textAnchor="middle" {...tick}>
             {periodAxisLabel}
           </SvgText>
           <SvgText x={PAD.left - 4} y={PAD.top + 4} textAnchor="end" {...tick}>

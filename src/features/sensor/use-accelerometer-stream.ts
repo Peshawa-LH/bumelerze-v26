@@ -88,6 +88,9 @@ export interface UseAccelerometerStreamResult {
    * a user gesture by the time the permission prompt fires. A no-op on
    * native platforms. */
   requestWebPermission: () => void;
+  /** This browser has a question to ask before it gives motion data: a button
+   * for it makes sense (web only). */
+  canAskWebPermission: boolean;
 }
 
 /** Standard gravity, m/s² per g. `SensorSample` is in g (native
@@ -189,7 +192,13 @@ function hasWebMotionPermissionApi(): boolean {
  * flow can't just ask like native does — see `SensorStreamStatus`'s doc
  * comment for the full state breakdown.
  */
-export function useAccelerometerStream(): UseAccelerometerStreamResult {
+export function useAccelerometerStream({
+  active = true,
+}: {
+  /** False while something else fills the screen (the live stations): the
+   * sensor rests then, after a recording that is still running (SE-15). */
+  active?: boolean;
+} = {}): UseAccelerometerStreamResult {
   const [status, setStatus] = useState<SensorStreamStatus>("checking");
   const [frame, setFrame] = useState<{ samples: SensorSample[]; at: number }>({
     samples: [],
@@ -231,14 +240,14 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
   const activeRef = useRef(false);
 
   // Set by `requestWebPermission` once `requestPermissionsAsync()` resolves
-  // "granted", then consumed (and cleared) the next time the focus effect
-  // below runs. We deliberately do NOT subscribe directly from the button's
-  // `onPress` promise chain — that would hand ownership of the
-  // subscription's cleanup to a closure that isn't the one React actually
-  // tears down on blur/unmount, since it was created before the button was
-  // ever pressed. Bumping `restartTick` instead makes the *same*
-  // `useFocusEffect` run again (and register a fresh, correctly-owned
-  // cleanup) with this flag already set.
+  // "granted", and kept while the page is open: browsers keep the grant that
+  // long, but `getPermissionsAsync()` goes on answering "undetermined", so
+  // without this every return to the tab asked again (review SE-11). We
+  // deliberately do NOT subscribe directly from the button's `onPress` promise
+  // chain — that would hand ownership of the subscription's cleanup to a
+  // closure that isn't the one React actually tears down on blur/unmount.
+  // Bumping `restartTick` instead makes the *same* `useFocusEffect` run again
+  // (and register a fresh, correctly-owned cleanup) with this flag set.
   const webGrantedRef = useRef(false);
   const [restartTick, setRestartTick] = useState(0);
 
@@ -391,6 +400,7 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
         .then((permission) => {
           if (!activeRef.current) return;
           if (permission.status !== "granted") {
+            webGrantedRef.current = false;
             setStatus("permission-denied");
             return;
           }
@@ -409,8 +419,10 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
     }
   }, []);
 
+  const running = active || recording !== null;
   useFocusEffect(
     useCallback(() => {
+      if (!running) return undefined;
       let cancelled = false;
       activeRef.current = true;
 
@@ -530,13 +542,11 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
         await probeAvailabilityThenStream();
       }
 
-      // A grant from the web "enable" button bumped `restartTick` to get us
-      // re-invoked here — go straight to streaming instead of re-running
+      // Granted by the web "enable" button since the page was opened — go straight to streaming instead of re-running
       // the permission checks (which, on a browser with a
       // `requestPermission` API, would just read "undetermined" again
       // forever; see `startWeb`'s doc comment below).
       if (webGrantedRef.current) {
-        webGrantedRef.current = false;
         beginStreamingWeb();
         return () => {
           cancelled = true;
@@ -575,6 +585,7 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
       beginStreamingWeb,
       endRecording,
       stopStreaming,
+      running,
       restartTick,
     ]),
   );
@@ -605,5 +616,6 @@ export function useAccelerometerStream(): UseAccelerometerStreamResult {
     stopRecording,
     discardRecording,
     requestWebPermission,
+    canAskWebPermission: Platform.OS === "web" && hasWebMotionPermissionApi(),
   };
 }

@@ -376,7 +376,8 @@
     "web": {
       "enableButton": "تفعيل مستشعر الحركة",
       "enableHint": "اضغط على الزر واسمح بالوصول إلى الحركة لرؤية العرض المباشر.",
-      "explanation": "هذا المتصفح لا يرسل بيانات الحركة.\n١. على آيفون، اضغط على الزر واختر «السماح».\n٢. إذا رفضت سابقًا، أغلق هذا التبويب، وافتح app.bumelerze.com من جديد واسمح به.",
+      "explanation": "هذا المتصفح لا يرسل بيانات الحركة.",
+      "explanationSteps": "١. على آيفون، اضغط على الزر واختر «السماح».\n٢. إذا رفضت سابقًا، أغلق هذا التبويب، وافتح app.bumelerze.com من جديد واسمح به.",
       "desktop": "يحتاج العرض المباشر إلى مستشعر حركة الهاتف. افتح app.bumelerze.com على هاتفك لتجربته."
     },
     "view": {
@@ -406,11 +407,11 @@
     "recording": {
       "title": "تسجيل",
       "hint": "احفظ الحركة الخام كملف نصي لاستخدامك الخاص.",
-      "duration": "{{seconds}} ث",
+      "duration": "{{seconds, digits}} ث",
       "start": "تسجيل",
       "stop": "إيقاف",
-      "countdown": "جارٍ التسجيل… {{seconds}} ث",
-      "summary": "{{seconds}} ث · {{count}} عينة · {{hz}} هرتز مقيس · الذروة {{peak}} g",
+      "countdown": "جارٍ التسجيل… {{seconds, digits}} ث",
+      "summary": "{{seconds, digits}} ث · {{count, digits}} عينة · {{hz, digits}} هرتز مقيس · الذروة {{peak, digits}} g",
       "save": "حفظ .txt",
       "saved": "تم الحفظ",
       "discard": "تجاهل",
@@ -1868,8 +1869,10 @@
     "chartA11yLabel": "آخر عشر دقائق من حركة الأرض في {{name}}",
     "listTitle": "{{count, digits}} محطة",
     "webOnlyMap": "خريطة المحطات تحتاج إلى تطبيق الويب حاليًا؛ القائمة أدناه تعمل في كل مكان.",
-    "lastSampleSeconds": "آخر عينة قبل {{seconds, digits}} ثانية · يتحدث كل ٣٠ ثانية",
-    "streaming": "بث مباشر · آخر عينة قبل {{seconds, digits}} ثانية"
+    "lastSampleSeconds": "آخر عينة قبل {{seconds, digits}} ثانية · يتحدث كل ١٥ ثانية",
+    "streaming": "بث مباشر · آخر عينة قبل {{seconds, digits}} ثانية",
+    "mapTwoFingers": "استخدم إصبعين لتحريك الخريطة",
+    "mapScrollZoom": "استخدم {{key}} + التمرير لتكبير الخريطة"
   },
   "account": {
     "signIn": {

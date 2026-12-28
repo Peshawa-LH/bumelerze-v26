@@ -178,7 +178,9 @@ describe("Sensor screen", () => {
     expect(info.props.accessibilityState).toEqual({ expanded: false });
     await pressAndFlush(info);
     expect(screen.getByText(i18n.t("sensor.motionNoteDetail"))).toBeTruthy();
-    expect(screen.getByLabelText(i18n.t("sensor.infoToggle")).props.accessibilityState).toEqual({
+    expect(
+      screen.getByLabelText(i18n.t("sensor.infoToggle")).props.accessibilityState,
+    ).toEqual({
       expanded: true,
     });
 
@@ -202,7 +204,7 @@ describe("Sensor screen", () => {
     expect(en("sensor.motionNoteDetail")).toContain("±0.5 g");
     expect(en("sensor.spectrum.noteDetail")).toContain("5 % damping");
     expect(en("sensor.web.explanation")).not.toMatch(/\bWe\b/);
-    expect(en("sensor.web.explanation").split("\n")).toHaveLength(3);
+    expect(en("sensor.web.explanationSteps").split("\n")).toHaveLength(2);
   });
 
   it("renders the explainer text and title in Sorani (RTL)", async () => {

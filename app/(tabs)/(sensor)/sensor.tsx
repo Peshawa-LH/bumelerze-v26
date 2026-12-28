@@ -44,6 +44,7 @@ export default function SensorScreen() {
   const { colors, typography, spacing } = useTheme();
   const insets = useSafeAreaInsets();
 
+  const [mode, setMode] = useState<SensorMode>("phone");
   const {
     status,
     samples,
@@ -55,10 +56,10 @@ export default function SensorScreen() {
     stopRecording,
     discardRecording,
     requestWebPermission,
-  } = useAccelerometerStream();
+    canAskWebPermission,
+  } = useAccelerometerStream({ active: mode === "phone" });
   const [view, setView] = useState<SensorView>("traces");
   const [pose, setPose] = useState<PhonePose>("standing");
-  const [mode, setMode] = useState<SensorMode>("phone");
   const isWeb = Platform.OS === "web";
 
   // Brings a view of this page to the top of the screen. Its place on the page
@@ -79,6 +80,43 @@ export default function SensorScreen() {
       });
     },
     [scrollRef, reducedMotion, paddingTop, insets.top, spacing],
+  );
+
+  const notRunning =
+    mode === "phone" && (status === "unavailable" || status === "permission-denied");
+  const bodyText = {
+    color: colors.text.secondary,
+    fontSize: typography.bodyDefault.fontSize,
+    fontFamily: nativeFontFamily(typography.bodyDefault),
+    ...READING_START,
+    lineHeight: typography.bodyDefault.lineHeight,
+  };
+  const enableButton = (
+    <Pressable
+      accessibilityRole="button"
+      onPress={requestWebPermission}
+      style={({ pressed }) => [
+        styles.enableButton,
+        {
+          backgroundColor: colors.brand.primary,
+          opacity: pressed ? 0.85 : 1,
+          paddingVertical: spacing[3],
+        },
+      ]}
+    >
+      <Text
+        style={{
+          color: colors.brand.onPrimary,
+          fontSize: typography.h3.fontSize,
+          fontFamily: nativeFontFamily(typography.h3, typography.labelButton.fontWeight),
+          ...READING_START,
+          lineHeight: typography.h3.lineHeight,
+          fontWeight: typography.labelButton.fontWeight,
+        }}
+      >
+        {t("sensor.web.enableButton")}
+      </Text>
+    </Pressable>
   );
 
   return (
@@ -154,19 +192,7 @@ export default function SensorScreen() {
 
       {mode === "stations" ? <StationsPanel onShowDetails={showOnPage} /> : null}
 
-      {mode === "phone" ? (
-        <Text
-          style={{
-            color: colors.text.secondary,
-            fontSize: typography.bodyDefault.fontSize,
-            fontFamily: nativeFontFamily(typography.bodyDefault),
-            ...READING_START,
-            lineHeight: typography.bodyDefault.lineHeight,
-          }}
-        >
-          {t("sensor.phone.lead")}
-        </Text>
-      ) : null}
+      {mode === "phone" ? <Text style={bodyText}>{t("sensor.phone.lead")}</Text> : null}
 
       {mode === "phone" && status === "checking" ? (
         <View style={{ flexDirection: "row", alignItems: "center", gap: spacing[3] }}>
@@ -187,83 +213,35 @@ export default function SensorScreen() {
       ) : null}
 
       {mode === "phone" && status === "desktop" ? (
-        <Text
-          accessibilityRole="alert"
-          style={{
-            color: colors.text.secondary,
-            fontSize: typography.bodyDefault.fontSize,
-            fontFamily: nativeFontFamily(typography.bodyDefault),
-            ...READING_START,
-            lineHeight: typography.bodyDefault.lineHeight,
-          }}
-        >
+        <Text accessibilityRole="alert" style={bodyText}>
           {t("sensor.web.desktop")}
         </Text>
       ) : null}
 
-      {(mode === "phone" && status === "unavailable") ||
-      status === "permission-denied" ? (
-        <Text
-          accessibilityRole="alert"
-          style={{
-            color: colors.text.secondary,
-            fontSize: typography.bodyDefault.fontSize,
-            fontFamily: nativeFontFamily(typography.bodyDefault),
-            ...READING_START,
-            lineHeight: typography.bodyDefault.lineHeight,
-          }}
-        >
-          {isWeb
-            ? t("sensor.web.explanation")
-            : t(
-                status === "unavailable"
-                  ? "sensor.unavailable"
-                  : "sensor.permissionDenied",
-              )}
+      {notRunning && !isWeb ? (
+        <Text accessibilityRole="alert" style={bodyText}>
+          {t(status === "unavailable" ? "sensor.unavailable" : "sensor.permissionDenied")}
         </Text>
+      ) : null}
+
+      {/* The steps say "tap the button", so they come with it (review SE-10);
+          a browser that has nothing to ask gets the first sentence alone. */}
+      {notRunning && isWeb ? (
+        <View style={{ gap: spacing[3] }}>
+          <View accessibilityRole="alert">
+            <Text style={bodyText}>{t("sensor.web.explanation")}</Text>
+            {canAskWebPermission ? (
+              <Text style={bodyText}>{t("sensor.web.explanationSteps")}</Text>
+            ) : null}
+          </View>
+          {canAskWebPermission ? enableButton : null}
+        </View>
       ) : null}
 
       {mode === "phone" && status === "permission-required" ? (
         <View style={{ gap: spacing[3] }}>
-          <Text
-            style={{
-              color: colors.text.secondary,
-              fontSize: typography.bodyDefault.fontSize,
-              fontFamily: nativeFontFamily(typography.bodyDefault),
-              ...READING_START,
-              lineHeight: typography.bodyDefault.lineHeight,
-            }}
-          >
-            {t("sensor.web.enableHint")}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={requestWebPermission}
-            style={({ pressed }) => [
-              styles.enableButton,
-              {
-                backgroundColor: colors.brand.primary,
-                opacity: pressed ? 0.85 : 1,
-                paddingVertical: spacing[3],
-              },
-            ]}
-          >
-            <Text
-              style={{
-                color: colors.brand.onPrimary,
-                fontSize: typography.h3.fontSize,
-                fontFamily: nativeFontFamily(
-                  typography.h3,
-                  typography.labelButton.fontWeight,
-                ),
-                ...READING_START,
-                lineHeight: typography.h3.lineHeight,
-                fontWeight: typography.labelButton.fontWeight,
-              }}
-            >
-              {t("sensor.web.enableButton")}
-            </Text>
-          </Pressable>
+          <Text style={bodyText}>{t("sensor.web.enableHint")}</Text>
+          {enableButton}
         </View>
       ) : null}
 
@@ -318,7 +296,7 @@ export default function SensorScreen() {
       ) : null}
 
       {/* A finished recording stays here to be saved also when the sensor is
-          not running: an iPhone browser asks for it again after each return. */}
+          not running (refused, or gone since). */}
       {mode === "phone" && (status === "streaming" || lastRecording) ? (
         <RecordingPanel
           recording={recording}

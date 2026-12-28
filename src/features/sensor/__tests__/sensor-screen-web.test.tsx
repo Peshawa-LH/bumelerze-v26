@@ -65,6 +65,9 @@ jest.mock("expo-sensors", () => ({
   },
 }));
 
+// The live stations have tests of their own; here only the switch matters.
+jest.mock("@/features/stations", () => ({ StationsPanel: () => null }));
+
 // Imported after the mocks above so the mocked module graph is in place.
 // eslint-disable-next-line import/first -- see comment above
 import SensorScreen from "../../../../app/(tabs)/(sensor)/sensor";
@@ -188,14 +191,15 @@ describe("Sensor screen on web", () => {
     expect(screen.getByText(i18n.t("sensor.axisX"))).toBeTruthy();
   });
 
-  it("shows the web explanation (no button) when permission is already denied and can't be re-asked", async () => {
+  it("[SE-10] shows the web explanation with its button when permission is already denied", async () => {
     mockGetPermissionsAsync.mockResolvedValue(deniedResponse());
 
     await renderWithProviders(<SensorScreen />);
     await flush();
 
     expect(screen.getByText(i18n.t("sensor.web.explanation"))).toBeTruthy();
-    expect(screen.queryByText(i18n.t("sensor.web.enableButton"))).toBeNull();
+    expect(screen.getByText(i18n.t("sensor.web.explanationSteps"))).toBeTruthy();
+    expect(screen.getByText(i18n.t("sensor.web.enableButton"))).toBeTruthy();
     expect(mockRequestPermissionsAsync).not.toHaveBeenCalled();
     expect(mockAddListener).not.toHaveBeenCalled();
   });
@@ -211,6 +215,36 @@ describe("Sensor screen on web", () => {
 
     expect(screen.getByText(i18n.t("sensor.web.explanation"))).toBeTruthy();
     expect(mockAddListener).not.toHaveBeenCalled();
+    // The text says "tap the button": it is there, and it works.
+    mockRequestPermissionsAsync.mockResolvedValue(grantedResponse());
+    await pressAndFlush(screen.getByText(i18n.t("sensor.web.enableButton")));
+    expect(motionListeners).toHaveLength(1);
+  });
+
+  it("[SE-10] says nothing about the phone's sensor under the live stations", async () => {
+    mockGetPermissionsAsync.mockResolvedValue(deniedResponse());
+    await renderWithProviders(<SensorScreen />);
+    await flush();
+    await pressAndFlush(screen.getByText(i18n.t("sensor.mode.stations")));
+    expect(screen.queryByText(i18n.t("sensor.web.explanation"))).toBeNull();
+    expect(screen.queryByText(i18n.t("sensor.web.enableButton"))).toBeNull();
+  });
+
+  it("[SE-11, SE-15] rests behind the live stations and comes back without asking again", async () => {
+    mockGetPermissionsAsync.mockResolvedValue(undeterminedResponse());
+    mockRequestPermissionsAsync.mockResolvedValue(grantedResponse());
+    await renderWithProviders(<SensorScreen />);
+    await flush();
+    await pressAndFlush(screen.getByText(i18n.t("sensor.web.enableButton")));
+    expect(motionListeners).toHaveLength(1);
+
+    await pressAndFlush(screen.getByText(i18n.t("sensor.mode.stations")));
+    expect(motionListeners).toHaveLength(0);
+
+    await pressAndFlush(screen.getByText(i18n.t("sensor.mode.phone")));
+    expect(motionListeners).toHaveLength(1);
+    expect(screen.queryByText(i18n.t("sensor.web.enableButton"))).toBeNull();
+    expect(mockRequestPermissionsAsync).toHaveBeenCalledTimes(1);
   });
 
   it("keeps streaming once a devicemotion sample arrives (the watchdog stands down)", async () => {
@@ -300,6 +334,8 @@ describe("Sensor screen on web", () => {
       });
 
       expect(screen.getByText(i18n.t("sensor.web.explanation"))).toBeTruthy();
+      // Nothing to tap here, so no step says so.
+      expect(screen.queryByText(i18n.t("sensor.web.explanationSteps"))).toBeNull();
       expect(mockAddListener).not.toHaveBeenCalled();
       expect(screen.queryByText(i18n.t("sensor.web.enableButton"))).toBeNull();
     });

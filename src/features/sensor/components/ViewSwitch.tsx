@@ -1,5 +1,5 @@
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useTranslation } from "react-i18next";
 
 import { a11yState } from "@/lib/a11y-state";
@@ -20,10 +20,14 @@ const OPTIONS: readonly {
   { view: "spectrum", icon: "stats-chart-outline" },
 ];
 
-/** Two-way switch between the trace stack and the 3D view. */
+/** On a narrower screen the names need the room of the pictures (SE-13). */
+const ICONS_FROM_PX = 360;
+
+/** Switch between the trace stack, the 3D view and the spectrum. */
 export function ViewSwitch({ value, onChange }: ViewSwitchProps) {
   const { t } = useTranslation();
   const { colors, typography, spacing } = useTheme();
+  const hasIcons = useWindowDimensions().width >= ICONS_FROM_PX;
 
   return (
     <View
@@ -52,7 +56,9 @@ export function ViewSwitch({ value, onChange }: ViewSwitchProps) {
               },
             ]}
           >
-            <Ionicons name={icon} size={18} color={fg} />
+            {hasIcons ? (
+              <Ionicons name={icon} size={18} color={fg} testID="view-switch-icon" />
+            ) : null}
             <Text
               style={{
                 color: fg,
@@ -79,7 +85,10 @@ const styles = StyleSheet.create({
     padding: 3,
   },
   option: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: "auto",
+    paddingHorizontal: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",

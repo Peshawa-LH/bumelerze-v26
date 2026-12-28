@@ -59,6 +59,9 @@ jest.mock("../save-recording", () => ({
   saveRecordingText: (text: string, name: string) => mockSave(text, name),
 }));
 
+// The live stations have tests of their own; here only the switch matters.
+jest.mock("@/features/stations", () => ({ StationsPanel: () => null }));
+
 // eslint-disable-next-line import/first -- after the mocks above
 import SensorScreen from "../../../../app/(tabs)/(sensor)/sensor";
 
@@ -208,6 +211,45 @@ describe("Sensor recording panel", () => {
 
     expect(screen.getByText(/^2\.0 s · 100 samples/)).toBeTruthy();
     expect(screen.getByText(i18n.t("sensor.recording.stoppedByLeaving"))).toBeTruthy();
+  });
+
+  it("[SE-15] finishes a running recording behind the live stations", async () => {
+    await recordTwoSeconds();
+    await press(screen.getByText(i18n.t("sensor.mode.stations")));
+    expect(listener).not.toBeNull();
+    await act(async () => {
+      for (let i = 0; i < 450; i += 1) {
+        jest.advanceTimersByTime(20);
+        listener?.({ x: 0.02, y: 0, z: 1 });
+      }
+    });
+    // Done: only now does the sensor rest.
+    expect(listener).toBeNull();
+    await press(screen.getByText(i18n.t("sensor.mode.phone")));
+    expect(screen.getByText(/^10\.0 s · (499|500) samples/)).toBeTruthy();
+    expect(screen.queryByText(i18n.t("sensor.recording.stoppedByLeaving"))).toBeNull();
+  });
+
+  it("[SE-14] writes Sorani digits", async () => {
+    await i18n.changeLanguage("ckb");
+    try {
+      await renderScreen(<SensorScreen />);
+      await flush();
+      expect(screen.getByText(/٣٠ چرکە/)).toBeTruthy();
+      await press(screen.getByRole("button", { name: i18n.t("sensor.recording.start") }));
+      expect(screen.getByText(/تۆمار دەکرێت… .*[٠-٩]+ چرکە/)).toBeTruthy();
+      await act(async () => {
+        listener?.({ x: 0.02, y: 0, z: 1 });
+        jest.advanceTimersByTime(20);
+        listener?.({ x: 0.02, y: 0, z: 1 });
+      });
+      await press(screen.getByText(i18n.t("sensor.recording.stop")));
+      const summary = screen.getByText(/نموونە/);
+      expect(String(summary.props.children)).not.toMatch(/[0-9]/);
+    } finally {
+      await cleanup();
+      await i18n.changeLanguage("en");
+    }
   });
 
   it("says nothing about leaving when the recording was stopped by hand", async () => {

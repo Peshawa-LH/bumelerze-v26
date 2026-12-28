@@ -2,8 +2,10 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react-
 
 import { pretendNativeMapLibre } from "@/features/map/__fixtures__/native-maplibre-mock";
 import i18n from "@/i18n";
-import { listLiveStations } from "../catalog";
+import { findLiveStation, listLiveStations } from "../catalog";
 import { StationsPanel } from "../components/StationsPanel";
+import { freshnessFromCatalog } from "../freshness";
+import type { StationFreshness } from "../types";
 import type { UseStationFreshnessResult, UseStationTraceResult } from "../queries";
 
 jest.mock(
@@ -137,6 +139,45 @@ describe("StationsPanel", () => {
       expect(screen.getByText(i18n.t(text))).toBeTruthy();
     },
   );
+
+  it("[SE-16] names the refresh it really has: 15 s for a station that is up to date", async () => {
+    const trace = { startMs: 0, endMs: 1, samples: [1, 2], sps: 1 } as never;
+    mockTrace.mockReturnValue({ ...IDLE, status: "ready", trace, lagMs: 12_000 });
+    const view = await render(<StationsPanel />);
+    await press(screen.getByTestId(`station-meta-${first.id}`));
+    expect(screen.getByText(/12 s ago · refreshes every 15 s/)).toBeTruthy();
+    mockTrace.mockReturnValue({ ...IDLE, status: "ready", trace, lagMs: 300_000 });
+    await view.rerender(<StationsPanel />);
+    expect(screen.getByText(/5 min ago · refreshes every 30 s/)).toBeTruthy();
+  });
+
+  it("[D-q] lists stations with data first, then the silent ones, each nearest first", async () => {
+    const order = () =>
+      screen
+        .getAllByTestId(/^station-meta-/)
+        .map((node) => String(node.props.testID).replace("station-meta-", ""));
+    const ids = listLiveStations().map((station) => station.id);
+    const tiers = Object.fromEntries(ids.map((id) => [id, "live"])) as Record<
+      string,
+      StationFreshness
+    >;
+    tiers[ids[0]!] = "silent";
+    tiers[ids[2]!] = "silent";
+    tiers[ids[3]!] = "recent";
+    mockFreshness.mockReturnValue({ tiers, checking: false, offline: false });
+    await render(<StationsPanel />);
+    expect(order()).toEqual([ids[1], ...ids.slice(3), ids[0], ids[2]]);
+  });
+
+  it("[D-q] keeps the place a station had at its last sighting until it is checked", async () => {
+    await render(<StationsPanel />);
+    const shown = screen
+      .getAllByTestId(/^station-meta-/)
+      .map((node) => String(node.props.testID).replace("station-meta-", ""));
+    const silent = (id: string) =>
+      freshnessFromCatalog(findLiveStation(id)!.lastSeenAt) === "silent";
+    expect(shown.map(silent)).toEqual([...shown.map(silent)].sort());
+  });
 
   it("tells both downloads when the tab is left", async () => {
     await render(<StationsPanel />);
